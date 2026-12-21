@@ -15,7 +15,9 @@ sealed class SpinnersWheelSelect(BossModule module) : BossComponent(module)
             _ => Branch.None
         };
         if (branch != Branch.None)
+        {
             SelectedBranch = branch;
+        }
     }
 }
 
@@ -44,6 +46,23 @@ abstract class SpinnersWheelGaze(BossModule module, bool inverted, uint aid, uin
             _affected.Set(slot);
         }
     }
+
+    public override void OnStatusLose(Actor actor, ref ActorStatus status)
+    {
+        if (status.ID == sid && Raid.FindSlot(actor.InstanceID) is var slot && slot >= 0)
+        {
+            _affected.Clear(slot);
+        }
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        if (spell.Action.ID == WatchedAction)
+        {
+            _affected = default;
+        }
+    }
 }
 sealed class SpinnersWheelArcaneAttraction(BossModule module) : SpinnersWheelGaze(module, false, (uint)AID.SpinnersWheelArcaneAttraction, (uint)SID.ArcaneAttraction);
 sealed class SpinnersWheelAttractionReversed(BossModule module) : SpinnersWheelGaze(module, true, (uint)AID.SpinnersWheelAttractionReversed, (uint)SID.AttractionReversed);
@@ -58,11 +77,17 @@ sealed class SpinnersWheelStayMove(BossModule module) : Components.StayMove(modu
         {
             case (uint)SID.ArcaneFever:
                 if (Raid.FindSlot(actor.InstanceID) is var feverSlot && feverSlot >= 0 && feverSlot < PlayerStates.Length)
+                {
                     PlayerStates[feverSlot] = new(Requirement.Stay, status.Extra == 0x28 ? WorldState.FutureTime(1.7d) : status.ExpireAt);
+                }
+
                 break;
             case (uint)SID.FeverReversed:
                 if (Raid.FindSlot(actor.InstanceID) is var revSlot && revSlot >= 0 && revSlot < PlayerStates.Length)
+                {
                     PlayerStates[revSlot] = new(Requirement.Move, status.Extra == 0x28 ? WorldState.FutureTime(1.7d) : status.ExpireAt);
+                }
+
                 break;
             case (uint)SID.Pyretic:
             case (uint)SID.FreezingUp:

@@ -9,16 +9,23 @@ sealed class TEAStates : StateMachineBuilder
         _module = module;
         SimplePhase(0u, Phase1LivingLiquid, "P1: Living Liquid")
             .ActivateOnEnter<P1HandOfPain>()
+            .ActivateOnEnter<P1NaurProteans>()
             .Raw.Update = () => Module.PrimaryActor.IsDeadOrDestroyed; // phase 1 ends either with wipe (everything destroyed) or success (boss dies, then is destroyed few seconds into next phase)
         SimplePhase(1u, Phase2BruteJusticeCruiseChaser, "P2: BJ+CC")
+            .ActivateOnEnter<P2NaurHints>()
             .Raw.Update = () =>
             {
                 var bj = _module.BruteJustice();
                 var cc = _module.CruiseChaser();
                 if (bj == null || cc == null)
+                {
                     return true; // shouldn't happen - BJ & CC should exist from the start
+                }
+
                 if (Module.PrimaryActor.IsDestroyed && bj.IsDestroyed && cc.IsDestroyed)
+                {
                     return true; // wipe in p1/p2 => all actors are destroyed; BJ/CC are not destroyed otherwise
+                }
                 // BJ/CC start untargetable, then both become targetable after intermission and stay targetable until the end
                 // when either reaches 1hp, it becomes untargetable, and the remaining one starts casting enrage
                 // some time after becoming untargetable, BJ/CC get healed to full - so the pass condition is: both untargetable and at least one at non-full hp (this prevents triggering during intermission)
@@ -29,9 +36,14 @@ sealed class TEAStates : StateMachineBuilder
             {
                 var alex = _module.AlexPrime();
                 if (alex == null)
+                {
                     return true; // shouldn't happen - alex should exist from the start
+                }
+
                 if (Module.PrimaryActor.IsDestroyed && alex.IsDestroyed)
+                {
                     return true; // wipe in p1/p2/p3 => all actors are destroyed; alex is not destroyed otherwise
+                }
                 // alex swaps between targetable and untargetable state; consider that state transition happens at 1hp when enrage cast is interrupted
                 return alex.HPMP.CurHP <= 1u && alex.CastInfo == null;
             };

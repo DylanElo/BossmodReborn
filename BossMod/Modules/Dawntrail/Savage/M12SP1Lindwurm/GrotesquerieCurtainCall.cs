@@ -1,4 +1,4 @@
-namespace BossMod.Dawntrail.Savage.M12SLindwurm;
+﻿namespace BossMod.Dawntrail.Savage.M12SLindwurm;
 
 sealed class GrotesquerieCurtainCall(BossModule module) : Components.UniformStackSpread(module, default, 6f)
 {
@@ -15,7 +15,9 @@ sealed class GrotesquerieCurtainCall(BossModule module) : Components.UniformStac
     {
         var slot = Raid.FindSlot(actor.InstanceID);
         if (slot < 0 || slot >= 8)
+        {
             return;
+        }
 
         if (status.ID == (uint)SID.BurstingGrotesquerie)
         {
@@ -32,7 +34,9 @@ sealed class GrotesquerieCurtainCall(BossModule module) : Components.UniformStac
             _hasBondsAlpha[slot] = true;
             // Set chain activation time when first bond is detected
             if (_chainActivationTime == default)
+            {
                 _chainActivationTime = status.ExpireAt;
+            }
         }
         else if (status.ID is (uint)SID.UnbreakableFlesh0 or (uint)SID.UnbreakableFlesh1)
         {
@@ -44,7 +48,9 @@ sealed class GrotesquerieCurtainCall(BossModule module) : Components.UniformStac
     {
         var slot = Raid.FindSlot(actor.InstanceID);
         if (slot < 0 || slot >= 8)
+        {
             return;
+        }
 
         if (status.ID == (uint)SID.BurstingGrotesquerie)
         {
@@ -70,7 +76,9 @@ sealed class GrotesquerieCurtainCall(BossModule module) : Components.UniformStac
                 }
             }
             if (!anyBondsRemaining)
+            {
                 _chainActivationTime = default;
+            }
         }
         else if (status.ID is (uint)SID.UnbreakableFlesh0 or (uint)SID.UnbreakableFlesh1)
         {
@@ -139,11 +147,17 @@ sealed class GrotesquerieCurtainCall(BossModule module) : Components.UniformStac
         base.AddHints(slot, actor, hints);
 
         if (_hasBurstingGrotesquerie[slot])
+        {
             hints.Add("Spread and avoid cone!", false);
+        }
         else if (_hasRottingFlesh[slot])
+        {
             hints.Add("Spread and get hit by cone!", false);
+        }
 
         if (_hasUnbreakableAlpha[slot])
+        {
             hints.Add("Break chains!", false);
+        }
     }
 }

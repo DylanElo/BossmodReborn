@@ -1,4 +1,4 @@
-﻿namespace BossMod.Dawntrail.Ultimate.FRU;
+namespace BossMod.Dawntrail.Ultimate.FRU;
 
 sealed class P4AkhRhai(BossModule module) : Components.GenericAOEs(module, (uint)AID.AkhRhaiAOE)
 {
@@ -14,7 +14,7 @@ sealed class P4AkhRhai(BossModule module) : Components.GenericAOEs(module, (uint
         {
             // preposition for baits - note that this is very arbitrary...
             var center = Arena.Center;
-            if (Service.Config.Get<FRUConfig>().P4ManaStrategy)
+            if (Service.Config.Get<FRUConfig>().ManaP4Active)
             {
                 var boss = ((FRU)Module).BossP4Usurper();
                 if (boss == null)

@@ -114,7 +114,7 @@ sealed class P3TenstrikeEarthShaker : P3EarthShaker
 
     public P3TenstrikeEarthShaker(UCOB module) : base(module)
     {
-        var assignments = Service.Config.Get<UCOBConfig>().P3QuickmarchTrioAssignments.Resolve(Raid);
+        var assignments = Service.Config.Get<UCOBConfig>().QuickmarchTrioAssignments.Resolve(Raid);
         var count = assignments.Count;
         for (var i = 0; i < count; ++i)
         {
@@ -212,7 +212,9 @@ sealed class P3EarthShakerVoidzone(BossModule module) : Components.VoidzoneAtCas
         var enemies = module.Enemies((uint)OID.VoidzoneEarthShaker);
         var count = enemies.Count;
         if (count == 0)
+        {
             return [];
+        }
 
         var voidzones = new Actor[count];
         var index = 0;

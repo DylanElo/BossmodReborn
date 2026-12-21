@@ -10,7 +10,7 @@ sealed class P5ParadiseLost(BossModule module) : Components.CastCounter(module, 
 sealed class P5PandorasBoxHint(BossModule module) : Components.CastHint(module, (uint)AID.PandorasBox, "Tank LB3 required before Pandora's Box resolves", true);
 sealed class P5EnrageLBHint(BossModule module) : Components.CastHint(module, (uint)AID.ParadiseLostP5, "Assigned melee: LB3 when Ryne refills the gauge", true);
 
-[ModuleInfo(BossModuleInfo.Maturity.Verified, PrimaryActorOID = (uint)OID.BossP1, GroupType = BossModuleInfo.GroupType.CFC, GroupID = 1006, NameID = 9707, PlanLevel = 100)]
+[ModuleInfo(BossModuleInfo.Maturity.Verified, Contributors = "veyn (ported from upstream and modified by The Combat Reborn Team - Malediktus, LTS)", PrimaryActorOID = (uint)OID.BossP1, GroupType = BossModuleInfo.GroupType.CFC, GroupID = 1006, NameID = 9707, PlanLevel = 100)]
 public sealed class FRU : BossModule
 {
     public FRU(WorldState ws, Actor primary) : this(ws, primary, BuildArena()) { }

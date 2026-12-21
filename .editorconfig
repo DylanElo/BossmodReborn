@@ -369,3 +369,7 @@ dotnet_naming_style.begins_with_i.required_prefix = I
 dotnet_naming_style.begins_with_i.required_suffix = 
 dotnet_naming_style.begins_with_i.word_separator = 
 dotnet_naming_style.begins_with_i.capitalization = pascal_case
+
+# Keep existing custom encounter LINQ visible as warnings; these strategies are regression-tested.
+[BossMod/Modules/Dawntrail/{Savage/M09SVampFatale/HellInACell.cs,Savage/M10STheXtremes/RedHot.cs,Savage/M11STheTyrant/SharedAOEs.cs,Savage/M12SP1Lindwurm/M12SLindwurmStates.cs,Savage/M12SP2Lindwurm/BloodMana.cs,Savage/M12SP2Lindwurm/Replication1.cs,Savage/M12SP2Lindwurm/StagingAssignments.cs,Ultimate/DMU/Phase2.cs,Ultimate/DMU/Phase3.cs,Ultimate/DMU/Phase4.cs,Ultimate/DMU/Phase5.cs,Ultimate/FRU/P2AbsoluteZero.cs,Ultimate/FRU/P2DiamondDust.cs,Ultimate/FRU/P2LightRampant.cs,Ultimate/FRU/P3UltimateRelativity.cs,Ultimate/FRU/P4CrystallizeTime.cs,Ultimate/FRU/P4DarklitDragonsong.cs,Ultimate/FRU/P4MornAfah.cs,Ultimate/FRU/P5ParadiseRegained.cs}]
+dotnet_diagnostic.RS0030.severity = warning

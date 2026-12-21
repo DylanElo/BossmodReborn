@@ -174,6 +174,17 @@ internal static partial class EncounterChecks
         for (var i = 0; i < expected.Length; ++i)
             Check(Math.Abs(actions[i].ActivationIn - expected[i]) < 0.01f,
                 $"M12 native PlanExecution preserves mitigation at {expected[i]:F1}s (actual {actions[i].ActivationIn:F3})");
+        var markerPlan = plan.MakeClone();
+        var mch = markerPlan.Modules.Single(m => m.Type == typeof(ClassMCHUtility));
+        mch.Tracks[(int)ClassMCHUtility.Track.Burst].Add(new Plan.Entry(new StrategyValueTrack { Option = (int)ClassMCHUtility.BurstOption.WindowWithPotion })
+        {
+            StateID = 0,
+            TimeSinceActivation = 10,
+            WindowLength = 20,
+        });
+        var marker = new PlanExecution(f.Module, markerPlan).GetUpcomingPlannedActions(f.World, 0, 500).Single(a => a.TrackName == "Burst");
+        Check(marker.ActionId == 0 && marker.ActionType == 0 && marker.OptionName == "WindowWithPotion" && Math.Abs(marker.ActivationIn - 10) < 0.01f,
+            "RSR receives planned burst timing without a castable action after planner migration");
         foreach (var (id, time) in new[] { (0u, 15.6f), (0x90u, 107.3f), (0x1F0u, 188.2f), (0x280u, 239.6f), (0x2C0u, 288.5f), (0x10000u, 340.9f), (0x20000u, 369.8f), (0x30000u, 398.7f) })
         {
             f.EnterState(0, id);

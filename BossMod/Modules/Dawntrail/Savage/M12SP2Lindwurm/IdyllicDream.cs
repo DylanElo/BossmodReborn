@@ -1,4 +1,4 @@
-#pragma warning disable IDE0028
+﻿#pragma warning disable IDE0028
 namespace BossMod.Dawntrail.Savage.M12S2Lindwurm;
 
 sealed class IdyllicDreamStaging(BossModule module) : StagingAssignment<Replication3Role>(module, playerGroupSize: 4, cloneGroupSize: 2, hasBossTether: false)
@@ -39,7 +39,9 @@ sealed class IdyllicDreamStaging(BossModule module) : StagingAssignment<Replicat
     protected override IEnumerable<string> GetHelpHints(int slot, Actor actor)
     {
         if (WurmsFinished)
+        {
             return [];
+        }
 
         var wurm = WurmsBySlot[slot];
         if (wurm != null)
@@ -93,7 +95,9 @@ sealed class IdyllicDreamPowerGusherSnakingKick(BossModule module) : Components.
     public override ReadOnlySpan<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
         if (!Visible || _predicted.Count == 0)
+        {
             return default;
+        }
 
         var span = CollectionsMarshal.AsSpan(_predicted);
         for (var i = 0; i < span.Length; ++i)
@@ -139,7 +143,9 @@ sealed class IdyllicDreamPowerGusherSnakingKick(BossModule module) : Components.
         }
 
         if (!WatchTeleport)
+        {
             return;
+        }
 
         if (aid == (uint)AID.TemporalTearEnter)
         {
@@ -162,7 +168,9 @@ sealed class IdyllicDreamPowerGusherSnakingKick(BossModule module) : Components.
 
             var span = CollectionsMarshal.AsSpan(_portaled);
             for (var i = 0; i < span.Length; ++i)
+            {
                 _predicted.Add(span[i] with { Origin = newPos });
+            }
 
             _portaled.Clear();
         }
@@ -175,7 +183,9 @@ sealed class IdyllicDreamPowerGusherSnakingKick(BossModule module) : Components.
             for (var i = 0; i < span.Length; ++i)
             {
                 if (span[i].Origin.AlmostEqual(oldPos, 1))
+                {
                     span[i] = span[i] with { Origin = newPos };
+                }
             }
         }
     }
@@ -233,7 +243,9 @@ sealed class IdyllicDreamWurmStackSpread : Components.UniformStackSpread
 
         var count = Stored.Count;
         if (count == 0)
+        {
             return;
+        }
 
         var limit = count > 2 ? 2 : count;
 
@@ -242,9 +254,13 @@ sealed class IdyllicDreamWurmStackSpread : Components.UniformStackSpread
             var entry = Stored[i];
 
             if (entry.Shape == CloneShape.Spread)
+            {
                 AddSpread(entry.Target, entry.Activation);
+            }
             else
+            {
                 AddStack(entry.Target, entry.Activation);
+            }
         }
     }
 
@@ -278,7 +294,9 @@ sealed class IdyllicDreamManaBurstPlayer(BossModule module) : Components.Generic
     {
         var count = _predicted.Count;
         if (count == 0)
+        {
             return default;
+        }
 
         var span = CollectionsMarshal.AsSpan(_predicted);
         for (var i = 0; i < span.Length; ++i)
@@ -327,10 +345,14 @@ sealed class IdyllicDreamManaBurstPlayer(BossModule module) : Components.Generic
             }
 
             if (playerClone.SpawnOrder != spawnOrder)
+            {
                 continue;
+            }
 
             if (wurmClone.Shape != CloneShape.Spread)
+            {
                 continue;
+            }
 
             _predicted.Add(new AOEInstance(
                 new AOEShapeCircle(20f),
@@ -362,14 +384,18 @@ sealed class IdyllicDreamManaBurstPlayer(BossModule module) : Components.Generic
         if (_spawnOrder == 1 && caster.OID == (uint)OID.Lindschrat && spell.Action.ID == (uint)AID.TemporalTearExit)
             SetActivation(WorldState.FutureTime(1.2f));
         if (spell.Action.ID != (uint)AID.ManaBurstReplay)
+        {
             return;
+        }
 
         var pos = caster.Position;
 
         for (var i = _predicted.Count - 1; i >= 0; --i)
         {
             if (_predicted[i].Origin.AlmostEqual(pos, 1f))
+            {
                 _predicted.RemoveAt(i);
+            }
         }
 
         NumCasts++;
@@ -429,10 +455,14 @@ sealed class IdyllicDreamHeavySlamPlayer(BossModule module) : Components.Generic
             }
 
             if (playerClone.SpawnOrder != spawnOrder)
+            {
                 continue;
+            }
 
             if (wurmClone.Shape != CloneShape.Stack)
+            {
                 continue;
+            }
 
             Towers.Add(new(
                 playerClone.Actor.Position,
@@ -468,14 +498,18 @@ sealed class IdyllicDreamHeavySlamPlayer(BossModule module) : Components.Generic
         if (_spawnOrder == 1 && caster.OID == (uint)OID.Lindschrat && spell.Action.ID == (uint)AID.TemporalTearExit)
             SetActivation(WorldState.FutureTime(1.4f));
         if (spell.Action.ID != (uint)AID.HeavySlamReplay)
+        {
             return;
+        }
 
         var pos = caster.Position;
 
         for (var i = Towers.Count - 1; i >= 0; --i)
         {
             if (Towers[i].Position.AlmostEqual(pos, 1f))
+            {
                 Towers.RemoveAt(i);
+            }
         }
 
         ++NumCasts;

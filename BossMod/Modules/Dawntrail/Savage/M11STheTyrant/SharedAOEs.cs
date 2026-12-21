@@ -1,4 +1,4 @@
-#pragma warning disable IDE0028
+﻿#pragma warning disable IDE0028
 namespace BossMod.Dawntrail.Savage.M11STheTyrant;
 
 sealed class Cometite : Components.SimpleAOEs
@@ -99,7 +99,9 @@ sealed class MaelstromGustCones(BossModule module) : Components.GenericAOEs(modu
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
         if (spell.Action.ID == (uint)AID.PowerfulGust)
+        {
             _resolved = true;
+        }
     }
 
     private readonly List<Actor> _sortedParty = new(PartyState.MaxPartySize);
@@ -107,7 +109,9 @@ sealed class MaelstromGustCones(BossModule module) : Components.GenericAOEs(modu
     public override ReadOnlySpan<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
         if (_resolved)
+        {
             return default;
+        }
 
         _maelstroms.Clear();
 
@@ -115,7 +119,9 @@ sealed class MaelstromGustCones(BossModule module) : Components.GenericAOEs(modu
         _maelstroms.AddRange(Module.Enemies((uint)OID.Maelstrom));
 
         if (_maelstroms.Count < 4)
+        {
             return default;
+        }
 
         _aoes.Clear();
 
@@ -190,8 +196,12 @@ sealed class MaelstromBaitSafeSpots(BossModule module) : BossComponent(module)
 
         var count = 0;
         foreach (var a in WorldState.Actors)
+        {
             if (a.OID == (uint)OID.Maelstrom)
+            {
                 ++count;
+            }
+        }
 
         if (count < 4)
             return null;
@@ -199,7 +209,9 @@ sealed class MaelstromBaitSafeSpots(BossModule module) : BossComponent(module)
         foreach (var a in WorldState.Actors)
         {
             if (a.OID != (uint)OID.Maelstrom)
+            {
                 continue;
+            }
 
             var pos = a.Position;
             var delta = pos - Module.Center;
@@ -213,33 +225,49 @@ sealed class MaelstromBaitSafeSpots(BossModule module) : BossComponent(module)
             if (Math.Abs(dx) > Math.Abs(dy) && dx < 0f)
             {
                 if (role == PartyRolesConfig.Assignment.H1)
+                {
                     spot = Offset(pos, (-135f).Degrees());
+                }
                 else if (role == PartyRolesConfig.Assignment.M1)
+                {
                     spot = Offset(pos, (-45f).Degrees());
+                }
             }
             // EAST
             else if (Math.Abs(dx) > Math.Abs(dy) && dx > 0f)
             {
                 if (role == PartyRolesConfig.Assignment.R2)
+                {
                     spot = Offset(pos, 135f.Degrees());
+                }
                 else if (role == PartyRolesConfig.Assignment.H2)
+                {
                     spot = Offset(pos, 45f.Degrees());
+                }
             }
             // NORTH
             else if (dy < 0f)
             {
                 if (role == PartyRolesConfig.Assignment.R1)
+                {
                     spot = Offset(pos, (-135f).Degrees());
+                }
                 else if (role == PartyRolesConfig.Assignment.MT)
+                {
                     spot = Offset(pos, 135f.Degrees());
+                }
             }
             // SOUTH
             else
             {
                 if (role == PartyRolesConfig.Assignment.M2)
+                {
                     spot = Offset(pos, 45f.Degrees());
+                }
                 else if (role == PartyRolesConfig.Assignment.OT)
+                {
                     spot = Offset(pos, (-45f).Degrees());
+                }
             }
 
             if (spot != default)
@@ -313,11 +341,15 @@ sealed class AtomicImpactBaitPath(BossModule module) : BossComponent(module)
     private void TryLockQuadrant()
     {
         if (_quadrantLocked || _meteors == null)
+        {
             return;
+        }
 
         var aoes = _meteors.ActiveCasters;
         if (aoes.Length < 2)
+        {
             return;
+        }
 
         var nw = false;
 
@@ -339,32 +371,48 @@ sealed class AtomicImpactBaitPath(BossModule module) : BossComponent(module)
     public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
     {
         if (iconID != (uint)IconID.AtomicImpactIcon)
+        {
             return;
+        }
 
         var slot = Raid.FindSlot(actor.InstanceID);
         if (slot < 0)
+        {
             return;
+        }
 
         if (slot == _baitSlot1 || slot == _baitSlot2)
+        {
             return;
+        }
 
         if (_baitSlot1 < 0)
+        {
             _baitSlot1 = slot;
+        }
         else
+        {
             _baitSlot2 = slot;
+        }
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
         if (spell.Action.ID != (uint)AID.AtomicImpact)
+        {
             return;
+        }
 
         var slot = Raid.FindSlot(spell.MainTargetID);
 
         if (slot == _baitSlot1)
+        {
             ++_baitCount1;
+        }
         else if (slot == _baitSlot2)
+        {
             ++_baitCount2;
+        }
     }
 
     private WPos NextTarget(int slot, Actor actor)
@@ -375,18 +423,26 @@ sealed class AtomicImpactBaitPath(BossModule module) : BossComponent(module)
         var index = slot == _baitSlot1 ? _baitCount1 : _baitCount2;
 
         if (index >= 6)
+        {
             return Module.Arena.Center;
+        }
 
         if (north)
+        {
             return west ? NorthPathWest[index] : NorthPathEast[index];
+        }
         else
+        {
             return west ? SouthPathWest[index] : SouthPathEast[index];
+        }
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         if (slot != _baitSlot1 && slot != _baitSlot2)
+        {
             return;
+        }
 
         var target = NextTarget(slot, actor);
         hints.GoalZones.Add(AIHints.GoalProximity(target, 1f, 1000f));
@@ -395,7 +451,9 @@ sealed class AtomicImpactBaitPath(BossModule module) : BossComponent(module)
     public override void AddMovementHints(int slot, Actor actor, MovementHints hints)
     {
         if (slot != _baitSlot1 && slot != _baitSlot2)
+        {
             return;
+        }
 
         var target = NextTarget(slot, actor);
         hints.Add(actor.Position, target, Colors.Safe);
@@ -404,7 +462,9 @@ sealed class AtomicImpactBaitPath(BossModule module) : BossComponent(module)
     public override void DrawArenaForeground(int slot, Actor actor)
     {
         if (slot != _baitSlot1 && slot != _baitSlot2)
+        {
             return;
+        }
 
         var target = NextTarget(slot, actor);
         Module.Arena.ZoneCircleOutline(target, 1.2f, Colors.Safe);

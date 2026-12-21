@@ -266,7 +266,7 @@ class FlagrantFire(BossModule module) : Components.UniformStackSpread(module, 6.
     // Pulls the data spot for the player
     private WPos SafeSpot(int pcSlot, Actor pc)
     {
-        if (dmuConfig.P1GravenImage1 == DMUConfig.P1GravenImage1Strategy.GravenImage1None)
+        if (dmuConfig.GravenImage1 == DMUConfig.P1GravenImage1Strategy.GravenImage1None)
         {
             return default;
         }
@@ -337,7 +337,7 @@ class FlagrantFire(BossModule module) : Components.UniformStackSpread(module, 6.
             BitMask allowedSupports = default;
             BitMask allowedDDs = default;
 
-            for (int i = 0; i < party.Length; i++)
+            for (var i = 0; i < party.Length; i++)
             {
                 ref var p = ref party[i];
 
@@ -355,7 +355,7 @@ class FlagrantFire(BossModule module) : Components.UniformStackSpread(module, 6.
             var addedSupport = false;
             var addedDD = false;
 
-            for (int i = 0; i < party.Length; i++)
+            for (var i = 0; i < party.Length; i++)
             {
                 ref var player = ref party[i];
                 var p = player.Item2;

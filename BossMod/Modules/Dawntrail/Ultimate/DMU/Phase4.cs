@@ -136,7 +136,10 @@ sealed class GrandCrossOrder(BossModule module) : BossComponent(module)
             result[j + 1] = cur;
         }
         if (result.Count > count)
+        {
             result.RemoveRange(count, result.Count - count);
+        }
+
         return result;
     }
 }
@@ -252,7 +255,10 @@ sealed class TsunamiInfernoOrder(BossModule module) : BossComponent(module)
             result[j + 1] = cur;
         }
         if (result.Count > count)
+        {
             result.RemoveRange(count, result.Count - count);
+        }
+
         return result;
     }
 }
@@ -464,7 +470,9 @@ sealed class AntiLight(BossModule module) : BossComponent(module)
         for (var i = 0; i < count; ++i)
         {
             if (buffs[i].buff == status)
+            {
                 return true;
+            }
         }
         return false;
     }
@@ -699,7 +707,9 @@ sealed class CursedShriek(BossModule module) : Components.GenericGaze(module)
         for (var i = 0; i < count; ++i)
         {
             if (pendingGazes[i].player == pc)
+            {
                 return true;
+            }
         }
         return false;
     }
@@ -1211,7 +1221,9 @@ sealed class P4LightningSafeSpotsOLD(BossModule module) : LightningSafeSpots(mod
         for (var i = 0; i < order.Count; ++i)
         {
             if (order[i].element == KefkaOrder.Element.Thunder)
+            {
                 ++lightningCount;
+            }
         }
         if (lightningCount != 2)
         {

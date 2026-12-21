@@ -1,4 +1,4 @@
-﻿namespace BossMod.Dawntrail.Ultimate.FRU;
+namespace BossMod.Dawntrail.Ultimate.FRU;
 
 sealed class P2AbsoluteZero(BossModule module) : Components.CastCounter(module, (uint)AID.AbsoluteZeroAOE);
 
@@ -34,7 +34,9 @@ sealed class P2HiemalStorm(BossModule module) : Components.SimpleAOEs(module, (u
     {
         base.OnEventCast(caster, spell);
         if (spell.Action.ID == (uint)AID.HiemalRay)
+        {
             _slowDodges = true;
+        }
     }
 }
 
@@ -45,7 +47,9 @@ sealed class P2HiemalRay(BossModule module) : Components.VoidzoneAtCastTarget(mo
         var enemies = module.Enemies((uint)OID.HiemalRayVoidzone);
         var count = enemies.Count;
         if (count == 0)
+        {
             return [];
+        }
 
         var voidzones = new Actor[count];
         var index = 0;
@@ -163,12 +167,17 @@ sealed class P2Intermission(BossModule module) : Components.GenericBaitAway(modu
         IgnoreOtherBaits = true;
         CurrentBaits.Clear();
         if (_cones == null)
+        {
             return;
+        }
+
         foreach (var c in _crystalsOfDarkness)
         {
             var baiter = Raid.WithoutSlot(false, true, true).Closest(c.Position);
             if (baiter != null)
+            {
                 CurrentBaits.Add(new(c, baiter, _cones.Shape));
+            }
         }
     }
 
@@ -191,7 +200,7 @@ sealed class P2Intermission(BossModule module) : Components.GenericBaitAway(modu
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         // enemy priorities
-        var clockSpot = _config.P2IntermissionClockSpots[assignment];
+        var clockSpot = _config.IntermissionClockSpots[assignment];
         var count = hints.PotentialTargets.Count;
         for (var i = 0; i < count; ++i)
         {
@@ -211,7 +220,9 @@ sealed class P2Intermission(BossModule module) : Components.GenericBaitAway(modu
 
         // don't stand inside light crystals, to avoid bad puddle baits
         foreach (var c in CrystalsOfLight)
+        {
             hints.AddForbiddenZone(new SDCircle(c.Position, 4f), WorldState.FutureTime(30d));
+        }
 
         // mechanic resolution
         if (clockSpot < 0)
@@ -227,7 +238,7 @@ sealed class P2Intermission(BossModule module) : Components.GenericBaitAway(modu
             if (assignedCrystal != null)
             {
                 hints.AddForbiddenZone(new SDInvertedCircle(assignedPosition, 5f), WorldState.FutureTime(60d));
-                if (_config.P123ManaStrategy)
+                if (_config.ManaP123Active)
                 {
                     if (_manaLightRouteValid)
                     {
@@ -259,7 +270,7 @@ sealed class P2Intermission(BossModule module) : Components.GenericBaitAway(modu
                 var assignedCrystal = FindCrystalAt(CrystalsOfDarkness, assignedPosition);
                 if (assignedCrystal != null)
                 {
-                    if (_config.P123ManaStrategy && _cones.Shape is AOEShapeCone cone)
+                    if (_config.ManaP123Active && _cones.Shape is AOEShapeCone cone)
                     {
                         var obstacles = CrystalsOfLight.Concat(CrystalsOfDarkness).Concat(BossModule.GetActiveActors(_iceVeil)).ToArray();
                         var clockwise = (_coneBaits.GetValueOrDefault(assignedCrystal.InstanceID) & 1) == 0;
@@ -283,6 +294,47 @@ sealed class P2Intermission(BossModule module) : Components.GenericBaitAway(modu
         Arena.Actors(CrystalsOfLight);
         Arena.Actors(CrystalsOfDarkness, Colors.Object);
         Arena.Actor(IceVeil, _iceVeilInvincible ? Colors.Object : default);
+
+        if (_config.UseNAUR && CrystalsActive && NAURSpot(pcSlot) is { } spot)
+        {
+            FRUNaur.DrawSpot(Arena, spot);
+        }
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        base.AddHints(slot, actor, hints);
+        if (!_config.UseNAUR || !CrystalsActive)
+        {
+            return;
+        }
+
+        var clockSpot = _config.IntermissionClockSpots[FRUNaur.Assignment(Module, slot)];
+        if (clockSpot < 0)
+        {
+            return;
+        }
+
+        hints.Add((clockSpot & 1) == 0
+            ? $"NAUR: out at {FRUNaur.ClockSpot(clockSpot)} light crystal, bait puddles; kill light crystals only"
+            : $"NAUR: in at {FRUNaur.ClockSpot(clockSpot)} dark crystal, bait cone; then hit the light crystal CW of you", false);
+    }
+
+    private WPos? NAURSpot(int slot)
+    {
+        var clockSpot = _config.IntermissionClockSpots[FRUNaur.Assignment(Module, slot)];
+        if (clockSpot < 0)
+        {
+            return null;
+        }
+
+        var dir = (180f - 45f * clockSpot).Degrees().ToDirection();
+        if ((clockSpot & 1) == 0)
+        {
+            return FindCrystalAt(CrystalsOfLight, Arena.Center + 15f * dir) != null ? Arena.Center + 15f * dir : Arena.Center + 7f * dir;
+        }
+
+        return _cones?.Casters.Count == 0 && FindCrystalAt(CrystalsOfDarkness, Arena.Center + 9f * dir) != null ? Arena.Center + 9f * dir : null;
     }
 
     public override void OnStatusLose(Actor actor, ref ActorStatus status)
@@ -295,7 +347,7 @@ sealed class P2Intermission(BossModule module) : Components.GenericBaitAway(modu
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
-        if (_config.P123ManaStrategy && spell.Action.ID == (uint)AID.HiemalStormAOE)
+        if (_config.ManaP123Active && spell.Action.ID == (uint)AID.HiemalStormAOE)
         {
             // The helper locks its location before the source visual arrives; switch
             // to the next bait side at the actual lock, not the late source visual.
@@ -328,7 +380,9 @@ sealed class P2Intermission(BossModule module) : Components.GenericBaitAway(modu
         for (var i = 0; i < count; ++i)
         {
             if (crystals[i].Position.AlmostEqual(pos, 2f))
+            {
                 return crystals[i];
+            }
         }
         return null;
     }
@@ -349,7 +403,7 @@ sealed class P2Intermission(BossModule module) : Components.GenericBaitAway(modu
 
     private int CrystalPriority(Actor crystal, int clockSpot)
     {
-        if (_config.P123ManaStrategy)
+        if (_config.ManaP123Active)
             clockSpot = ManaLightClock(clockSpot);
         var offset = crystal.Position - Arena.Center;
         var priority = clockSpot switch

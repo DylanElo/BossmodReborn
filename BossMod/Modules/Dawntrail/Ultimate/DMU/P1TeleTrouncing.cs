@@ -2,6 +2,7 @@
 using Direction = BossMod.Dawntrail.Ultimate.DMU.P1TeleTrouncingData.Direction;
 
 namespace BossMod.Dawntrail.Ultimate.DMU;
+
 sealed class TeleTrouncing : Components.GenericAOEs
 {
     private readonly record struct ArrowDebuff(Direction Direction, DateTime Activation);
@@ -280,7 +281,7 @@ sealed class TeleTrouncingTethers(BossModule module) : Components.UniformStackSp
             return offset == default ? default : Module.Center + offset;
         }
 
-        P1TeleTrouncingTethersData.TryGetSafeSpots(dmuConfig.TeleTrouncingStrategy(), assignment, dmuConfig.P1TeleTrouncingStaticSpots, supportHasSleep.GetValueOrDefault(), out var safeSpot);
+        P1TeleTrouncingTethersData.TryGetSafeSpots(dmuConfig.TeleTrouncingStrategy(), assignment, dmuConfig.TeleTrouncingStaticSpots, supportHasSleep.GetValueOrDefault(), out var safeSpot);
         return safeSpot;
     }
 
@@ -298,12 +299,14 @@ sealed class TeleTrouncingTethers(BossModule module) : Components.UniformStackSp
             return;
         }
 
-        if (!dmuConfig.YarnPirenStrategy && !dmuConfig.P1TeleTrouncingStaticSpots && supportHasSleep == null)
+        if (!dmuConfig.YarnPirenStrategy && !dmuConfig.TeleTrouncingStaticSpots && supportHasSleep == null)
         {
             return;
         }
 
-        hints.Add(!dmuConfig.YarnPirenStrategy && dmuConfig.P1TeleTrouncingStaticSpots
+        hints.Add(!dmuConfig.YarnPirenStrategy && dmuConfig.TeleTrouncingStrategy() == DMUConfig.P1TeleTrouncingStrategy.Filipino_Box
+            ? "Go to static spot (G1 West, G2 East; Tank/Ranged North, Healer/Melee South)"
+            : !dmuConfig.YarnPirenStrategy && dmuConfig.TeleTrouncingStaticSpots
             ? "Go to static tether spot (Tank/Melee inside, Healer/Ranged outside)"
             : "Go to tether spot", false);
     }
@@ -322,7 +325,7 @@ sealed class TeleTrouncingTethers(BossModule module) : Components.UniformStackSp
             return;
         }
 
-        if (!dmuConfig.YarnPirenStrategy && !dmuConfig.P1TeleTrouncingStaticSpots && supportHasSleep == null)
+        if (!dmuConfig.YarnPirenStrategy && !dmuConfig.TeleTrouncingStaticSpots && supportHasSleep == null)
         {
             return;
         }
@@ -356,7 +359,7 @@ sealed class TeleTrouncingTethers(BossModule module) : Components.UniformStackSp
             return;
         }
 
-        if (!dmuConfig.YarnPirenStrategy && !dmuConfig.P1TeleTrouncingStaticSpots && supportHasSleep == null)
+        if (!dmuConfig.YarnPirenStrategy && !dmuConfig.TeleTrouncingStaticSpots && supportHasSleep == null)
         {
             return;
         }
@@ -388,9 +391,11 @@ sealed class DoubleTroubleTrapStacksTeleTrouncing(BossModule module) : DoubleTro
 {
     private WPos GetSafeSpot(Actor actor)
     {
-        var spots = dmuConfig.P1TeleTrouncing switch
+        var spots = dmuConfig.TeleTrouncing switch
         {
             DMUConfig.P1TeleTrouncingStrategy.Freaky_Arrow => P1DoubleTroubleKnockBackData.TeleTrouncingDoubleTroubleSpots,
+            DMUConfig.P1TeleTrouncingStrategy.Static_Freaky => P1DoubleTroubleKnockBackData.StaticFreakyDoubleTroubleSpots,
+            DMUConfig.P1TeleTrouncingStrategy.Filipino_Box => P1DoubleTroubleKnockBackData.FilipinoBoxDoubleTroubleSpots,
             DMUConfig.P1TeleTrouncingStrategy.Modified_Xolo => P1DoubleTroubleKnockBackData.StackSafeSpots,
             _ => null
         };
@@ -409,7 +414,7 @@ sealed class DoubleTroubleTrapStacksTeleTrouncing(BossModule module) : DoubleTro
             return;
         }
 
-        if (dmuConfig.P1DoubleTrouble == DMUConfig.P1DoubleTroubleStrategy.DoubleTroubleNone)
+        if (dmuConfig.DoubleTrouble == DMUConfig.P1DoubleTroubleStrategy.DoubleTroubleNone)
         {
             return;
         }

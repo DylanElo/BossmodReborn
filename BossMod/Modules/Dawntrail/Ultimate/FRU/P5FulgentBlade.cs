@@ -1,4 +1,4 @@
-﻿namespace BossMod.Dawntrail.Ultimate.FRU;
+namespace BossMod.Dawntrail.Ultimate.FRU;
 
 sealed class P5FulgentBlade : Components.Exaflare
 {
@@ -69,11 +69,13 @@ sealed class P5FulgentBlade : Components.Exaflare
         if (spell.Action.ID is (uint)AID.PathOfLightFirst or (uint)AID.PathOfDarknessFirst)
         {
             if (Lines.Count == 0)
+            {
                 UpdateOrder(caster.Position); // first line - we should have all 6 line actors already created, and it should match position of first or last two
+            }
 
             var dir = spell.Rotation.ToDirection();
             var distanceToBorder = Intersect.RayCircle(caster.Position - Arena.Center, dir, 22f);
-            Lines.Add(new(caster.Position, 5f * dir, Module.CastFinishAt(spell), 2d, (int)(distanceToBorder / 5) + 1, 1, spell.Rotation));
+            Lines.Add(new(caster.Position, 5f * dir, Module.CastFinishAt(spell), 2d, (int)(distanceToBorder / 5f + 0.05f) + 1, 1, spell.Rotation));
         }
     }
 
@@ -97,7 +99,10 @@ sealed class P5FulgentBlade : Components.Exaflare
                 {
                     AdvanceLine(line, pos);
                     if (line.ExplosionsLeft == 0)
+                    {
                         Lines.RemoveAt(i);
+                    }
+
                     return;
                 }
             }
@@ -125,7 +130,9 @@ sealed class P5FulgentBlade : Components.Exaflare
     private WPos SafeSpot(Actor? actor = null)
     {
         if (Lines.Count == 0 || _lines.Count != 6)
+        {
             return default; // not enough data
+        }
 
         var shared = NumCasts switch
         {
@@ -145,7 +152,7 @@ sealed class P5FulgentBlade : Components.Exaflare
         return shared;
     }
 
-    private bool IsInnerCornerMT(Actor actor) => Service.Config.Get<FRUConfig>().P4ManaStrategy && NumCasts is >= 2 and <= 4 && ((FRU)Module).BossP5()?.TargetID == actor.InstanceID;
+    private bool IsInnerCornerMT(Actor actor) => Service.Config.Get<FRUConfig>().ManaP4Active && NumCasts is >= 2 and <= 4 && ((FRU)Module).BossP5()?.TargetID == actor.InstanceID;
 
     // Stay in the selected pair's native wave cell; an unconstrained boss-proximity
     // goal can select the arena center before the moving waves reach it.

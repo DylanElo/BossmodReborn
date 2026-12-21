@@ -1,4 +1,4 @@
-﻿namespace BossMod.Dawntrail.Ultimate.FRU;
+namespace BossMod.Dawntrail.Ultimate.FRU;
 
 sealed class P5PolarizingStrikes(BossModule module) : Components.GenericAOEs(module)
 {
@@ -43,14 +43,30 @@ sealed class P5PolarizingStrikes(BossModule module) : Components.GenericAOEs(mod
         if (_source != null && _aoes.Count == 0 && _baitsActive)
         {
             if (_baiters.Contains(actor) && (_forbidden[0] | _forbidden[1])[slot])
+            {
                 hints.Add("Hide behind party!");
+            }
 
             var inLight = InAOE(_source, _baiters[0], actor);
             var inDark = InAOE(_source, _baiters[1], actor);
             if (inLight == inDark)
+            {
                 hints.Add("Stay in group!");
+            }
             else if (_forbidden[inLight ? 0 : 1][slot])
+            {
                 hints.Add("Go to correct group!");
+            }
+
+            if (_config.UseNAUR && _config.PolarizingStrikesAssignments[FRUNaur.Assignment(Module, slot)] is var role && role >= 0)
+            {
+                var order = role & 3;
+                var current = NumCasts >> 2;
+                var side = (role < 4) != (current > order) ? "left (light)" : "right (dark)";
+                hints.Add(current == order ? $"NAUR: your turn, front of the {side} group"
+                    : current < order ? $"NAUR: {side} flank behind the front player, you bait #{order + 1} (T > M > R > H)"
+                    : $"NAUR: swap to the {side} flank, stay behind", false);
+            }
         }
         else
         {
@@ -61,7 +77,9 @@ sealed class P5PolarizingStrikes(BossModule module) : Components.GenericAOEs(mod
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         if (_source == null)
+        {
             return;
+        }
 
         if (_aoes.Count > 0)
             base.AddAIHints(slot, actor, assignment, hints); // lingering lines
@@ -75,7 +93,7 @@ sealed class P5PolarizingStrikes(BossModule module) : Components.GenericAOEs(mod
     {
         if (_source == null || NumCasts >= 16 || assignment == PartyRolesConfig.Assignment.Unassigned)
             return null;
-        var role = _config.P5PolarizingStrikesAssignments[assignment];
+        var role = _config.PolarizingStrikesAssignments[assignment];
         if (role < 0)
             return null;
         var next = (NumCasts + 2) >> 2; // bait being set up: stays the current one until its lingering line has gone off

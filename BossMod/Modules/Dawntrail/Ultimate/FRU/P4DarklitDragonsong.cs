@@ -1,4 +1,4 @@
-﻿namespace BossMod.Dawntrail.Ultimate.FRU;
+namespace BossMod.Dawntrail.Ultimate.FRU;
 
 // tethers & general assignments
 sealed class P4DarklitDragonsong(BossModule module) : BossComponent(module)
@@ -13,13 +13,17 @@ sealed class P4DarklitDragonsong(BossModule module) : BossComponent(module)
     {
         var southTower = TowerSoakers & AssignS;
         if (southTower.Any())
+        {
             hints.Add($"Water in {((southTower & Stacks).Any() ? "S" : "N")} tower");
+        }
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
         foreach (var t in _tethers)
+        {
             Arena.AddLine(t.from.Position, t.to.Position, Colors.Safe); // TODO: min/max break distance
+        }
     }
 
     public override void OnStatusGain(Actor actor, ref ActorStatus status)
@@ -27,7 +31,7 @@ sealed class P4DarklitDragonsong(BossModule module) : BossComponent(module)
         if (status.ID == (uint)SID.SpellInWaitingDarkWater)
         {
             Stacks[Raid.FindSlot(actor.InstanceID)] = true;
-            if (Service.Config.Get<FRUConfig>().P4ManaStrategy)
+            if (Service.Config.Get<FRUConfig>().ManaP4Active)
                 InitAssignments();
         }
     }
@@ -39,15 +43,37 @@ sealed class P4DarklitDragonsong(BossModule module) : BossComponent(module)
             TowerSoakers[Raid.FindSlot(source.InstanceID)] = true;
             var target = WorldState.Actors.Find(tether.Target);
             if (target != null)
+            {
                 _tethers.Add((source, target));
-            if (_tethers.Count == 4 || Service.Config.Get<FRUConfig>().P4ManaStrategy)
+            }
+            if (_tethers.Count == 4 || Service.Config.Get<FRUConfig>().ManaP4Active)
                 InitAssignments();
         }
     }
 
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (!Service.Config.Get<FRUConfig>().UseNAUR || AssignS.None() && AssignE.None())
+        {
+            return;
+        }
+
+        var corner = $"{(AssignS[slot] ? "S" : "N")}{(AssignE[slot] ? "E" : "W")}";
+        hints.Add(TowerSoakers[slot]
+            ? $"NAUR: tethered, {corner} corner, soak {(AssignS[slot] ? "S" : "N")} tower on the {(AssignE[slot] ? "E" : "W")} side"
+            : $"NAUR: bait protean {corner} close to boss{(Stacks[slot] ? ", water goes " + (AssignS[slot] ? "S" : "N") : "")}", false);
+    }
+
     private void InitAssignments()
     {
-        if (Service.Config.Get<FRUConfig>().P4ManaStrategy)
+        if (Service.Config.Get<FRUConfig>().UseNAUR)
+        {
+            InitAssignmentsNAUR();
+            FixWaters();
+            return;
+        }
+
+        if (Service.Config.Get<FRUConfig>().ManaP4Active)
         {
             InitManaAssignments();
             return;
@@ -60,7 +86,9 @@ sealed class P4DarklitDragonsong(BossModule module) : BossComponent(module)
             playerPrios[slot] = group;
         }
         if (ccwOrderSlots.Contains(-1))
+        {
             return; // assignments are not valid, bail
+        }
 
         // find the anchor (tethered player with lowest prio), players tethered to him on both sides will take S tower
         var anchorSlot = -1;
@@ -74,14 +102,21 @@ sealed class P4DarklitDragonsong(BossModule module) : BossComponent(module)
             }
         }
         if (anchorSlot < 0)
+        {
             return;
+        }
+
         var anchorPlayer = Raid[anchorSlot];
         foreach (var t in _tethers)
         {
             if (t.from == anchorPlayer)
+            {
                 AssignS[Raid.FindSlot(t.to.InstanceID)] = true;
+            }
             else if (t.to == anchorPlayer)
+            {
                 AssignS[Raid.FindSlot(t.from.InstanceID)] = true;
+            }
         }
 
         // E/W assignments for tower soakers
@@ -99,6 +134,97 @@ sealed class P4DarklitDragonsong(BossModule module) : BossComponent(module)
                 AssignE[slot] = numAssigned >= 2;
                 ++numAssigned;
             }
+        }
+
+        FixWaters();
+    }
+
+    private void InitAssignmentsNAUR()
+    {
+        var roleSlots = Service.Config.Get<PartyRolesConfig>().SlotsPerAssignment(Raid);
+        if (roleSlots.Length != (int)PartyRolesConfig.Assignment.Unassigned)
+        {
+            return;
+        }
+
+        void set(PartyRolesConfig.Assignment role, bool south, bool east)
+        {
+            var slot = roleSlots[(int)role];
+            AssignS[slot] = south;
+            AssignE[slot] = east;
+        }
+        set(PartyRolesConfig.Assignment.H1, false, false);
+        set(PartyRolesConfig.Assignment.H2, false, false);
+        set(PartyRolesConfig.Assignment.MT, false, true);
+        set(PartyRolesConfig.Assignment.OT, false, true);
+        set(PartyRolesConfig.Assignment.R1, true, false);
+        set(PartyRolesConfig.Assignment.R2, true, false);
+        set(PartyRolesConfig.Assignment.M1, true, true);
+        set(PartyRolesConfig.Assignment.M2, true, true);
+
+        var meleeTethers = (TowerSoakers[roleSlots[(int)PartyRolesConfig.Assignment.M1]] ? 1 : 0) + (TowerSoakers[roleSlots[(int)PartyRolesConfig.Assignment.M2]] ? 1 : 0);
+        var rangedTethers = (TowerSoakers[roleSlots[(int)PartyRolesConfig.Assignment.R1]] ? 1 : 0) + (TowerSoakers[roleSlots[(int)PartyRolesConfig.Assignment.R2]] ? 1 : 0);
+        if (meleeTethers == 2 || rangedTethers == 2)
+        {
+            set(PartyRolesConfig.Assignment.M1, true, false);
+            set(PartyRolesConfig.Assignment.R1, true, true);
+        }
+
+        int[] corners = [-1, -1, -1, -1];
+        foreach (var i in TowerSoakers.SetBits())
+        {
+            var corner = (AssignS[i] ? 2 : 0) + (AssignE[i] ? 1 : 0);
+            if (corners[corner] >= 0)
+            {
+                ReportError("NAUR darklit: two tethers in one quadrant");
+                return;
+            }
+            corners[corner] = i;
+        }
+        if (Array.IndexOf(corners, -1) >= 0)
+        {
+            return;
+        }
+
+        bool linked(int a, int b)
+        {
+            var pa = Raid[a];
+            var pb = Raid[b];
+            foreach (var t in _tethers)
+            {
+                if (t.from == pa && t.to == pb || t.from == pb && t.to == pa)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        void swap(int a, int b)
+        {
+            var sa = corners[a];
+            var sb = corners[b];
+            (AssignS[sa], AssignS[sb]) = (AssignS[sb], AssignS[sa]);
+            (AssignE[sa], AssignE[sb]) = (AssignE[sb], AssignE[sa]);
+        }
+        if (linked(corners[0], corners[1]))
+        {
+            if (linked(corners[1], corners[2]))
+            {
+                swap(1, 2);
+            }
+            else
+            {
+                swap(1, 3);
+            }
+        }
+    }
+
+    private void FixWaters()
+    {
+        if (AssignS.None() && AssignE.None())
+        {
+            return;
         }
 
         // finally, if both stacks are on the same N/S side, bait needs to swap with other bait on same E/W side
@@ -172,7 +298,10 @@ sealed class P4DarklitDragonsong(BossModule module) : BossComponent(module)
     private int SelectEastTowerSoaker(BitMask soakers, ReadOnlySpan<int> prios)
     {
         if (soakers.NumSetBits() != 2)
+        {
             return -1;
+        }
+
         var s1 = soakers.LowestSetBit();
         var s2 = soakers.HighestSetBit();
         var p1 = prios[s1];
@@ -193,7 +322,7 @@ sealed class P4DarklitDragonsongBrightHunger(BossModule module) : Components.Gen
     public override void Update()
     {
         // Water can arrive after the fourth tether, when these towers were created.
-        if (Service.Config.Get<FRUConfig>().P4ManaStrategy && _darklit != null)
+        if (Service.Config.Get<FRUConfig>().ManaP4Active && _darklit != null)
             foreach (ref var tower in CollectionsMarshal.AsSpan(Towers))
                 tower.ForbiddenSoakers = _darklit.AssignS.None() ? new(0xFF) : new BitMask(0xFF) ^ (_darklit.TowerSoakers & (tower.Position.Z > Arena.Center.Z ? _darklit.AssignS : ~_darklit.AssignS));
     }
@@ -201,13 +330,24 @@ sealed class P4DarklitDragonsongBrightHunger(BossModule module) : Components.Gen
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         if (_darklit == null || Towers.Count == 0 || _darklit.AssignS.None() || !_darklit.TowerSoakers[slot])
+        {
             return; // we only provide hints for soakers
+        }
 
         // stay on the far side of assigned tower, on the correct E/W side
         var towerPos = Arena.Center + new WDir(0, _darklit.AssignS[slot] ? +TowerOffset : -TowerOffset);
         hints.AddForbiddenZone(new SDInvertedCircle(towerPos, 3f), Towers[0].Activation);
         hints.AddForbiddenZone(new SDCircle(Arena.Center, TowerOffset), Towers[0].Activation);
         hints.AddForbiddenZone(new SDHalfPlane(Arena.Center, new(_darklit.AssignE[slot] ? +1 : -1, default)), Towers[0].Activation);
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        base.DrawArenaForeground(pcSlot, pc);
+        if (Service.Config.Get<FRUConfig>().UseNAUR && _darklit != null && Towers.Count != 0 && _darklit.TowerSoakers[pcSlot] && (_darklit.AssignS | _darklit.AssignE).Any())
+        {
+            FRUNaur.DrawSpot(Arena, Arena.Center + new WDir(_darklit.AssignE[pcSlot] ? 2f : -2f, _darklit.AssignS[pcSlot] ? TowerOffset + 2f : -TowerOffset - 2f));
+        }
     }
 
     public override void OnTethered(Actor source, in ActorTetherInfo tether)
@@ -217,7 +357,7 @@ sealed class P4DarklitDragonsongBrightHunger(BossModule module) : Components.Gen
             var allowedN = _darklit.TowerSoakers & ~_darklit.AssignS;
             var allowedS = _darklit.TowerSoakers & _darklit.AssignS;
             if (_darklit.AssignS.None())
-                allowedN = allowedS = Service.Config.Get<FRUConfig>().P4ManaStrategy ? default : _darklit.TowerSoakers;
+                allowedN = allowedS = Service.Config.Get<FRUConfig>().ManaP4Active ? default : _darklit.TowerSoakers;
 
             var towerOffset = new WDir(default, TowerOffset);
             var act = WorldState.FutureTime(10.4d);
@@ -244,7 +384,10 @@ sealed class P4DarklitDragonsongPathOfLight(BossModule module) : Components.Gene
             foreach (var p in Raid.WithoutSlot(false, true, true).SortedByRange(_source.Position))
             {
                 if (taken++ == 4)
+                {
                     break;
+                }
+
                 CurrentBaits.Add(new(_source, p, _shape, _activation));
             }
         }
@@ -256,7 +399,9 @@ sealed class P4DarklitDragonsongPathOfLight(BossModule module) : Components.Gene
         for (var i = 0; i < baits.Length; ++i)
         {
             if (IsClippedBy(actor, ref baits[i]))
+            {
                 return true;
+            }
         }
         return false;
     }
@@ -264,34 +409,56 @@ sealed class P4DarklitDragonsongPathOfLight(BossModule module) : Components.Gene
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
         if (CurrentBaits.Count == 0)
+        {
             return;
+        }
 
         var baitIndex = CurrentBaits.FindIndex(b => b.Target == actor);
         if (ForbiddenPlayers[slot])
         {
             if (baitIndex >= 0)
+            {
                 hints.Add("Stay farther away!");
+            }
         }
         else
         {
             if (baitIndex < 0)
+            {
                 hints.Add("Stay closer to bait!");
+            }
             else if (PlayersClippedBy(ref CurrentBaits.Ref(baitIndex)).Count != 0)
+            {
                 hints.Add("Bait cone away from raid!");
+            }
         }
 
         if (IsClippedByOthers(actor))
+        {
             hints.Add("GTFO from baited cone!");
+        }
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         if (_darklit == null || _source == null || _darklit.AssignS.None() || ForbiddenPlayers[slot])
+        {
             return; // we only provide hints for baiters
+        }
 
         // do not clip either tower (it's visible at half-angle = asin(4/8) = 30) or each other
         var dir = (_darklit.AssignE[slot] ? +1 : -1) * (_darklit.AssignS[slot] ? 60f : 120f).Degrees();
         hints.AddForbiddenZone(new SDPrecisePosition(Arena.Center + 4f * dir.ToDirection(), new(default, 1f), Arena.Bounds.MapResolution, actor.Position, 0.1f), _activation);
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        base.DrawArenaForeground(pcSlot, pc);
+        if (Service.Config.Get<FRUConfig>().UseNAUR && _darklit != null && _source != null && !ForbiddenPlayers[pcSlot] && (_darklit.AssignS | _darklit.AssignE).Any())
+        {
+            var dir = (_darklit.AssignE[pcSlot] ? +1 : -1) * (_darklit.AssignS[pcSlot] ? 60f : 120f).Degrees();
+            FRUNaur.DrawSpot(Arena, Arena.Center + 4f * dir.ToDirection());
+        }
     }
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
@@ -306,7 +473,9 @@ sealed class P4DarklitDragonsongPathOfLight(BossModule module) : Components.Gene
     public override void OnTethered(Actor source, in ActorTetherInfo tether)
     {
         if (tether.ID == (uint)TetherID.LightRampantChains)
+        {
             ForbiddenPlayers[Raid.FindSlot(source.InstanceID)] = true;
+        }
     }
 }
 
@@ -356,6 +525,36 @@ sealed class P4DarklitDragonsongDarkWater(BossModule module) : Components.Unifor
     private readonly P4DarklitDragonsong? _assignments = module.FindComponent<P4DarklitDragonsong>();
     private bool _resolveImminent;
 
+    private static readonly AOEShapeRect _wingsShape = new(80f, 20f);
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        base.DrawArenaForeground(pcSlot, pc);
+        if (!Service.Config.Get<FRUConfig>().UseNAUR || !_resolveImminent || _assignments == null || _assignments.AssignS.None() || Stacks.Count == 0)
+        {
+            return;
+        }
+
+        Actor? wings = null;
+        foreach (var u in Module.Enemies((uint)OID.UsurperOfFrostP4))
+        {
+            if (u.CastInfo?.Action.ID is (uint)AID.HallowedWingsL or (uint)AID.HallowedWingsR)
+            {
+                wings = u;
+            }
+        }
+
+        var off = 9f * (_assignments.AssignS[pcSlot] ? 20f : 130f).Degrees().ToDirection();
+        Span<WPos> spots = [Arena.Center + off, Arena.Center + new WDir(-off.X, off.Z)];
+        foreach (var spot in spots)
+        {
+            if (wings == null || !_wingsShape.Check(spot, wings.Position, wings.CastInfo!.Rotation))
+            {
+                FRUNaur.DrawSpot(Arena, spot);
+            }
+        }
+    }
+
     public void Show()
     {
         _resolveImminent = true;
@@ -374,7 +573,7 @@ sealed class P4DarklitDragonsongDarkWater(BossModule module) : Components.Unifor
                 s.ForbiddenPlayers = _assignments.AssignS ^ new BitMask(isSouth ? 0xFF : 0u);
             }
         }
-        else if (Service.Config.Get<FRUConfig>().P4ManaStrategy)
+        else if (Service.Config.Get<FRUConfig>().ManaP4Active)
             foreach (ref var s in CollectionsMarshal.AsSpan(Stacks))
                 s.ForbiddenPlayers = new(0xFF);
     }
@@ -382,13 +581,17 @@ sealed class P4DarklitDragonsongDarkWater(BossModule module) : Components.Unifor
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
         if (_resolveImminent)
+        {
             base.AddHints(slot, actor, hints);
+        }
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         if (!_resolveImminent || _assignments == null || _assignments.AssignS.None())
+        {
             return;
+        }
 
         var stacks = CollectionsMarshal.AsSpan(Stacks);
         var len = stacks.Length;
@@ -420,13 +623,17 @@ sealed class P4DarklitDragonsongDarkWater(BossModule module) : Components.Unifor
     public override void OnStatusGain(Actor actor, ref ActorStatus status)
     {
         if (status.ID == (uint)SID.SpellInWaitingDarkWater)
+        {
             AddStack(actor, status.ExpireAt);
+        }
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
         if (spell.Action.ID == (uint)AID.DarkWater)
+        {
             Stacks.Clear();
+        }
     }
 }
 
@@ -438,28 +645,28 @@ sealed class P4SomberDance(BossModule module) : Components.GenericBaitAway(modul
 
     private static readonly AOEShapeCircle _shape = new(8);
 
-    public override void AddHints(int slot, Actor actor, TextHints hints)
-    {
-        base.AddHints(slot, actor, hints);
-        if (_config.P4ManaStrategy && Service.Config.Get<PartyRolesConfig>().SlotsPerAssignment(Raid).Length == 0)
-            hints.Add("Assign all party roles for Mana Somber Dance!");
-    }
+
 
     public override void Update()
     {
         CurrentBaits.Clear();
         if (_source == null)
+        {
             return;
+        }
+
         var targets = Raid.WithoutSlot(false, true, true);
         var target = NumCasts == 0 ? targets.Farthest(_source.Position) : targets.Closest(_source.Position);
         if (target != null)
+        {
             CurrentBaits.Add(new(_source, target, _shape, _activation));
+        }
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        var baiter = _config.P4SomberDanceOTBait ? PartyRolesConfig.Assignment.OT : PartyRolesConfig.Assignment.MT;
-        if (_config.P4ManaStrategy)
+        var baiter = _config.SomberDanceOTBait ? PartyRolesConfig.Assignment.OT : PartyRolesConfig.Assignment.MT;
+        if (_config.ManaP4Active)
         {
             var mtSlot = Service.Config.Get<PartyRolesConfig>().SlotsPerAssignment(Raid);
             if (mtSlot.Length == 0)
@@ -469,19 +676,59 @@ sealed class P4SomberDance(BossModule module) : Components.GenericBaitAway(modul
         if (assignment == baiter)
         {
             // go far east/west
-            var pos = _config.P4ManaStrategy && NumCasts > 0 && _source != null
+            var pos = _config.ManaP4Active && NumCasts > 0 && _source != null
                 ? _source.Position
-                : _config.P4ManaStrategy && _source != null ? FirstBaitPosition() : Arena.Center + new WDir(actor.PosRot.X > Arena.Center.X ? 19f : -19f, default);
+                : _config.ManaP4Active && _source != null ? FirstBaitPosition() : Arena.Center + new WDir(actor.PosRot.X > Arena.Center.X ? 19f : -19f, default);
             if (pos is { } destination)
                 hints.AddForbiddenZone(new SDInvertedCircle(destination, 1f), _activation);
         }
         else
         {
             base.AddAIHints(slot, actor, assignment, hints);
-            if (_config.P4ManaStrategy && NumCasts == 0 && _source != null && FirstBaitPosition() is { } baitPosition)
+            if (_config.ManaP4Active && NumCasts == 0 && _source != null && FirstBaitPosition() is { } baitPosition)
                 hints.AddForbiddenZone(new SDInvertedCircle(_source.Position, MathF.Max(0f, MathF.Sqrt((baitPosition - _source.Position).LengthSq()) - 2f)), _activation);
-            if (_config.P4ManaStrategy && NumCasts > 0 && _source != null)
+            if (_config.ManaP4Active && NumCasts > 0 && _source != null)
                 hints.AddForbiddenZone(new SDCircle(_source.Position, 9f), _activation);
+        }
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        base.DrawArenaForeground(pcSlot, pc);
+        if (!_config.UseNAUR || _source == null || pc.Role != Role.Tank)
+        {
+            return;
+        }
+
+        var baiter = FRUNaur.Assignment(Module, pcSlot) == (_config.SomberDanceOTBait ? PartyRolesConfig.Assignment.OT : PartyRolesConfig.Assignment.MT);
+        if (baiter && (NumCasts == 0 || _config.SomberDanceInvuln))
+        {
+            FRUNaur.DrawSpot(Arena, Arena.Center + new WDir(pc.PosRot.X > Arena.Center.X ? 19f : -19f, default));
+        }
+        else if (!baiter && !_config.SomberDanceInvuln && NumCasts == 1)
+        {
+            FRUNaur.DrawSpot(Arena, _source.Position);
+        }
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        base.AddHints(slot, actor, hints);
+        if (_config.ManaP4Active && Service.Config.Get<PartyRolesConfig>().SlotsPerAssignment(Raid).Length == 0)
+            hints.Add("Assign all party roles for Mana Somber Dance!");
+        if (_config.UseNAUR && _source != null && actor.Role == Role.Tank)
+        {
+            var baiter = FRUNaur.Assignment(Module, slot) == (_config.SomberDanceOTBait ? PartyRolesConfig.Assignment.OT : PartyRolesConfig.Assignment.MT);
+            if (_config.SomberDanceInvuln)
+            {
+                hints.Add(baiter ? NumCasts == 0 ? "NAUR: invuln, bait the far hit E/W away from Gaia, then stay for the close hit" : "NAUR: stay put, take the close hit too" : "NAUR: other tank invulns both hits, stay away from them", false);
+            }
+            else
+            {
+                hints.Add(NumCasts == 0
+                    ? baiter ? "NAUR: bait far hit, go E/W away from Gaia" : "NAUR: stay close to Gaia for the second hit"
+                    : baiter ? "NAUR: stay out, don't take the close hit" : "NAUR: take the close hit", false);
+            }
         }
     }
 
@@ -522,7 +769,7 @@ sealed class P4SomberDance(BossModule module) : Components.GenericBaitAway(modul
         {
             ++NumCasts;
             _activation = WorldState.FutureTime(3.2d);
-            if (!_config.P4ManaStrategy)
+            if (!_config.ManaP4Active && !_config.SomberDanceInvuln)
                 foreach (var t in spell.Targets)
                     ForbiddenPlayers.Set(Raid.FindSlot(t.ID));
         }

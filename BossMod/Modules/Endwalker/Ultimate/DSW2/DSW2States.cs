@@ -125,10 +125,12 @@ sealed class DSW2States : StateMachineBuilder
         CastStart(id + 0x20u, AID.LightningStorm, 3.6f)
             .ActivateOnEnter<P2StrengthOfTheWard1LightningStorm>()
             .ActivateOnEnter<P2StrengthOfTheWard1SpiralThrust>()
+            .ActivateOnEnter<P2StrengthOfTheWard1Spots>()
             .ActivateOnEnter<P2StrengthOfTheWard1HeavyImpact>();
         CastEnd(id + 0x21u, 5.7f);
         ComponentCondition<P2StrengthOfTheWard1HeavyImpact>(id + 0x30u, 0.3f, static comp => comp.NumCasts > 0, "Charges + Ring 1")
-            .DeactivateOnExit<P2StrengthOfTheWard1SpiralThrust>();
+            .DeactivateOnExit<P2StrengthOfTheWard1SpiralThrust>()
+            .DeactivateOnExit<P2StrengthOfTheWard1Spots>();
         ComponentCondition<P2StrengthOfTheWard1HeavyImpact>(id + 0x40u, 1.9f, static comp => comp.NumCasts > 1, "Ring 2")
             .DeactivateOnExit<P2StrengthOfTheWard1LightningStorm>(); // event happens ~0.2s after previous state
         ComponentCondition<P2StrengthOfTheWard1HeavyImpact>(id + 0x60u, 1.9f, static comp => comp.NumCasts > 2, "Ring 3");
@@ -567,7 +569,8 @@ sealed class DSW2States : StateMachineBuilder
 
     private void P6WrothFlames(uint id, float delay)
     {
-        ActorCast(id, _module.NidhoggP6, AID.WrothFlames, delay, 2.5f, true);
+        ActorCast(id, _module.NidhoggP6, AID.WrothFlames, delay, 2.5f, true)
+            .ActivateOnEnter<P6WrothAssignments>();
         ActorTargetable(id + 0x10u, _module.HraesvelgrP6, false, 0.5f, "Hraesvelgr disappears");
         // +1.0s: 4x spreading flames, 2x entangling flames
         ActorTargetable(id + 0x20u, _module.HraesvelgrP6, true, 1.3f);
@@ -594,6 +597,7 @@ sealed class DSW2States : StateMachineBuilder
         ComponentCondition<P6HotWingTail>(id + 0x90u, 1.0f, static comp => comp.NumCasts > 0, "Sides/center");
         ComponentCondition<P6SpreadingEntangledFlames>(id + 0xA0u, 0.9f, static comp => !comp.Active, "Stack/spread")
             .DeactivateOnExit<P6SpreadingEntangledFlames>()
+            .DeactivateOnExit<P6WrothAssignments>()
             .DeactivateOnExit<P6HotWingTail>();
 
         ComponentCondition<P6MortalVow>(id + 0x100u, 4.0f, static comp => comp.Progress > 2, "Mortal vow pass 2")

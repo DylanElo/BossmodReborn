@@ -1,7 +1,8 @@
-﻿namespace BossMod.Dawntrail.Ultimate.FRU;
+namespace BossMod.Dawntrail.Ultimate.FRU;
 
 sealed class P5ParadiseRegainedTowers(BossModule module) : Components.GenericTowers(module, (uint)AID.WingsDarkAndLightExplosion)
 {
+    private Angle? _firstTower;
     public WDir RelativeSouth;
     private bool? _lightFirst;
     private Actor? _firstTank;
@@ -9,6 +10,8 @@ sealed class P5ParadiseRegainedTowers(BossModule module) : Components.GenericTow
 
     public override void Update()
     {
+        if (Service.Config.Get<FRUConfig>().UseNAUR)
+            return;
         var roles = _roles.AssignmentsPerSlot(Raid);
         EnableHints = roles.Length == 8 && RelativeSouth != default;
         var baits = Module.FindComponent<P5ParadiseRegainedBaits>();
@@ -44,6 +47,12 @@ sealed class P5ParadiseRegainedTowers(BossModule module) : Components.GenericTow
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
+        if (Service.Config.Get<FRUConfig>().UseNAUR)
+        {
+            if (NAURSpot(slot, actor, assignment) is { } spot)
+                hints.AddForbiddenZone(new SDInvertedCircle(spot, 1f));
+            return;
+        }
         // DPS wait on the safe side until the healer tower/first cleave resolves.
         if (assignment is not (PartyRolesConfig.Assignment.M1 or PartyRolesConfig.Assignment.M2 or PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.R2) || NumCasts > 0)
             base.AddAIHints(slot, actor, assignment, hints);
@@ -72,8 +81,59 @@ sealed class P5ParadiseRegainedTowers(BossModule module) : Components.GenericTow
             if (RelativeSouth == default && NumCasts == 0 && Towers.Count == 0)
                 RelativeSouth = dir.ToDirection();
             var forbidden = Raid.WithSlot(true, true, true).WhereActor(p => p.Role == Role.Tank).Mask();
+            if (Service.Config.Get<FRUConfig>().UseNAUR && NAURSoakers(dir) is var soakers && soakers.Any())
+                forbidden = new BitMask(0xFF) ^ soakers;
+            _firstTower ??= dir;
             Towers.Add(new(Arena.Center + 7f * dir.ToDirection(), 3f, 2, 2, forbidden, WorldState.FutureTime(9.5d)));
         }
+    }
+
+    private WPos? NAURSpot(int slot, Actor actor, PartyRolesConfig.Assignment assignment)
+    {
+        if (!Service.Config.Get<FRUConfig>().UseNAUR || _firstTower is not { } first || actor.Role == Role.Tank || Towers.Count == 0
+            || assignment is not (PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.H2 or PartyRolesConfig.Assignment.M1 or PartyRolesConfig.Assignment.M2 or PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.R2))
+        {
+            return null;
+        }
+
+        var healer = assignment is PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.H2;
+        var north = (first + 180f.Degrees()).ToDirection();
+        if (NumCasts == 0)
+        {
+            return healer ? Arena.Center + 7f * first.ToDirection() : Arena.Center + 8f * (first + (FRUNaur.IsGroup1(assignment) ? -28f : 28f).Degrees()).ToDirection();
+        }
+
+        if (healer)
+        {
+            return Arena.Center + 6f * north;
+        }
+
+        var count = Towers.Count;
+        for (var i = 0; i < count; ++i)
+        {
+            ref var t = ref Towers.Ref(i);
+            if (!t.ForbiddenSoakers[slot])
+            {
+                return t.Position + 1.5f * north;
+            }
+        }
+        return null;
+    }
+
+    private BitMask NAURSoakers(Angle dir)
+    {
+        var first = Towers.Count == 0 ? (Angle?)null : Angle.FromDirection(Towers[0].Position - Arena.Center);
+        var left = first != null && (dir - first.Value).Normalized().Rad < 0f;
+        BitMask soakers = default;
+        for (var slot = 0; slot < PartyState.MaxPartySize; ++slot)
+        {
+            var assignment = FRUNaur.Assignment(Module, slot);
+            var soak = first == null
+                ? assignment is PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.H2
+                : left ? assignment is PartyRolesConfig.Assignment.M1 or PartyRolesConfig.Assignment.R1 : assignment is PartyRolesConfig.Assignment.M2 or PartyRolesConfig.Assignment.R2;
+            soakers[slot] = soak;
+        }
+        return soakers;
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
@@ -88,7 +148,10 @@ sealed class P5ParadiseRegainedTowers(BossModule module) : Components.GenericTow
             else
             {
                 if (!Towers[0].Position.AlmostEqual(caster.Position, 1))
+                {
                     ReportError($"Unexpected position: {caster.Position} instead of {Towers[0].Position}");
+                }
+
                 Towers.RemoveAt(0);
             }
         }
@@ -126,16 +189,20 @@ sealed class P5ParadiseRegainedBaits(BossModule module) : Components.GenericBait
             // Mana: the second cleave always lands on the other tank (the first tether's bait), however late they Provoke;
             // following the boss's live target left DPS on the wrong side until 2.2s before it (e.g. OT Provoked 1.5s after cleave 1)
             var cleaveTarget = NumCasts == 0 ? _firstTarget
-                : _config.P4ManaStrategy && Raid.WithoutSlot(false, true, true).FirstOrDefault(p => p.Role == Role.Tank && p != _firstTarget) is { } otherTank ? otherTank
+                : _config.ManaP4Active && Raid.WithoutSlot(false, true, true).FirstOrDefault(p => p.Role == Role.Tank && p != _firstTarget) is { } otherTank ? otherTank
                 : WorldState.Actors.Find(_source.TargetID);
             if (cleaveTarget != null)
+            {
                 CurrentBaits.Add(new(_source, cleaveTarget, _curCleave, _activation));
+            }
             // The first cleave stays locked to its original tank after the cast-time aggro swap.
-            var excludedTarget = _config.P4ManaStrategy ? cleaveTarget?.InstanceID ?? _source.TargetID : _source.TargetID;
+            var excludedTarget = _config.ManaP4Active ? cleaveTarget?.InstanceID ?? _source.TargetID : _source.TargetID;
             var eligible = Raid.WithoutSlot(false, true, true).Where(p => p.InstanceID != excludedTarget);
             var tetherTarget = _tetherClosest ? eligible.Closest(_source.Position) : eligible.Farthest(_source.Position);
             if (tetherTarget != null)
+            {
                 CurrentBaits.Add(new(tetherTarget, tetherTarget, _shapeTether, _activation)); // +0.7s?
+            }
         }
     }
 
@@ -145,12 +212,16 @@ sealed class P5ParadiseRegainedBaits(BossModule module) : Components.GenericBait
         {
             var isFirstTank = actor == _firstTarget;
             if (_source.TargetID == _firstTarget.InstanceID)
+            {
                 hints.Add(isFirstTank ? "Pass aggro!" : "Taunt!"); // TODO: can a tank bait both cleaves with invuln?
+            }
 
             var firstTankShouldBaitTether = NumCasts > 0; // TODO: can a tank bait cleave+tether with invuln?
             var shouldBaitTether = isFirstTank == firstTankShouldBaitTether;
             if (shouldBaitTether && CurrentBaits[1].Target != actor)
+            {
                 hints.Add(_tetherClosest ? "Go closer!" : "Go farther!");
+            }
         }
 
         base.AddHints(slot, actor, hints);
@@ -159,7 +230,7 @@ sealed class P5ParadiseRegainedBaits(BossModule module) : Components.GenericBait
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         base.AddAIHints(slot, actor, assignment, hints);
-        if (_config.P4ManaStrategy && _source != null && _firstTarget != null && _curCleave != null)
+        if (_config.ManaP4Active && _source != null && _firstTarget != null && _curCleave != null)
         {
             var tetherTank = NumCasts == 0 ? Raid.WithoutSlot(false, true, true).FirstOrDefault(p => p.Role == Role.Tank && p != _firstTarget) : _firstTarget;
             if (_pendingTetherClosest is bool pendingClosest && TetherPending)
@@ -251,7 +322,7 @@ sealed class P5ParadiseRegainedBaits(BossModule module) : Components.GenericBait
             if (NumCasts == 0)
             {
                 // bait cleave, so that south is safe
-                return _config.P4ManaStrategy ? -7f * south : 7f * (southDir + 2f * _curCleave.DirectionOffset).ToDirection();
+                return _config.ManaP4Active ? -7f * south : 7f * (southDir + 2f * _curCleave.DirectionOffset).ToDirection();
             }
             else
             {

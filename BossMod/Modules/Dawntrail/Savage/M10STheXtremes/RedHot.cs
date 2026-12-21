@@ -16,7 +16,9 @@ public class VoidzoneShape(BossModule module, uint OID, AOEShape shape) : Compon
         {
             var enemy = enemies[i];
             if (enemy.EventState != 7)
+            {
                 aoes.Add(new(Shape, enemy.Position, enemy.Rotation));
+            }
         }
         return CollectionsMarshal.AsSpan(aoes);
     }
@@ -37,7 +39,9 @@ sealed class CutbackBlaze(BossModule module) : Components.CastCounter(module, (u
     public override void DrawArenaBackground(int pcSlot, Actor pc)
     {
         if (!_active)
+        {
             return;
+        }
 
         // don't make it AOE so AI doesn't freak out
         // assuming it's baited by top aggro
@@ -46,7 +50,9 @@ sealed class CutbackBlaze(BossModule module) : Components.CastCounter(module, (u
         var target = GetFurthest();
 
         if (target == null)
+        {
             return;
+        }
 
         Arena.ZoneCone(primary.Position, 0f, 60f, (target.Position - primary.Position).ToAngle(), 165f.Degrees(), Colors.AOE);
     }
@@ -81,7 +87,9 @@ sealed class CutbackBlaze(BossModule module) : Components.CastCounter(module, (u
         var len = party.Length;
 
         if (len == 0)
+        {
             return null;
+        }
 
         var source = Module.PrimaryActor;
         Actor? furthest = null;
@@ -119,18 +127,24 @@ sealed class AlleyOopInferno(BossModule module) : Components.SpreadFromCastTarge
         {
             // targetted just before deep varial finishes casting; don't use active spreads
             if (CurrentState == State.None)
+            {
                 return;
+            }
 
             if (CurrentState == State.DeepVarial)
             {
                 var deepvarial = Module.FindComponent<DeepVarial>();
                 if (deepvarial == null)
+                {
                     return;
+                }
 
                 var origin = deepvarial.ActiveCasters.Length > 0 ? (WPos?)deepvarial.ActiveCasters[0].Origin : deepvarial.PredictedAOE?.Origin;
                 var rotation = deepvarial.ActiveCasters.Length > 0 ? (Angle?)deepvarial.ActiveCasters[0].Rotation : deepvarial.PredictedAOE?.Rotation;
                 if (origin == null || rotation == null)
+                {
                     return;
+                }
 
                 DrawPlayerPosition(pcSlot, pc, origin.Value, rotation.Value);
             }
@@ -304,13 +318,17 @@ sealed class HotAerial(BossModule module) : Components.GenericStackSpread(module
     public override void Update()
     {
         if (!_active)
+        {
             return;
+        }
 
         Spreads.Clear();
 
         var target = FindActorByDistance(false);
         if (target == null)
+        {
             return;
+        }
 
         Spreads.Add(new(target, 6f));
     }

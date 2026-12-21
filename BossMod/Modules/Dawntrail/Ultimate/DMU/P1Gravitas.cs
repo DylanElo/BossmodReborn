@@ -64,7 +64,7 @@ sealed class Gravitas(BossModule module) : Components.UniformStackSpread(module,
     {
         base.AddHints(slot, actor, hints);
 
-        if (dmuConfig.P1GravenImage2 == DMUConfig.P1GravenImage2Strategy.GravenImage2None)
+        if (dmuConfig.GravenImage2 == DMUConfig.P1GravenImage2Strategy.GravenImage2None)
         {
             return;
         }
@@ -85,7 +85,7 @@ sealed class Gravitas(BossModule module) : Components.UniformStackSpread(module,
     {
         base.DrawArenaForeground(pcSlot, pc);
 
-        if (dmuConfig.P1GravenImage2 == DMUConfig.P1GravenImage2Strategy.GravenImage2None)
+        if (dmuConfig.GravenImage2 == DMUConfig.P1GravenImage2Strategy.GravenImage2None)
         {
             return;
         }
@@ -131,7 +131,7 @@ sealed class Gravitas(BossModule module) : Components.UniformStackSpread(module,
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (dmuConfig.P1GravenImage2 == DMUConfig.P1GravenImage2Strategy.GravenImage2None)
+        if (dmuConfig.GravenImage2 == DMUConfig.P1GravenImage2Strategy.GravenImage2None)
         {
             return;
         }
@@ -139,7 +139,7 @@ sealed class Gravitas(BossModule module) : Components.UniformStackSpread(module,
         // Pre-position for stack
         if (!Active)
         {
-            if (!P1GravitasData.TryGetPuddleSpot(dmuConfig.P1GravenImage2, side, out var safeSpot))
+            if (!P1GravitasData.TryGetPuddleSpot(dmuConfig.GravenImage2, side, out var safeSpot))
             {
                 return;
             }
@@ -219,7 +219,7 @@ sealed class Gravitas(BossModule module) : Components.UniformStackSpread(module,
 
     private WPos GetStackSafeSpot()
     {
-        if (!P1GravitasData.TryGetPuddleSpot(dmuConfig.P1GravenImage2, side, out var safeSpot))
+        if (!P1GravitasData.TryGetPuddleSpot(dmuConfig.GravenImage2, side, out var safeSpot))
         {
             return default;
         }
@@ -259,17 +259,12 @@ sealed class Gravitas(BossModule module) : Components.UniformStackSpread(module,
     }
 }
 
-sealed class GravitasPuddles : Components.PersistentInvertibleVoidzone
+sealed class GravitasPuddles(BossModule module) : Components.PersistentInvertibleVoidzone(module, 5.0f, GetVoidzones)
 {
-    private static List<Actor> puddles = [];
+    private readonly List<Actor> puddles = [];
     public IReadOnlyList<Actor> Puddles => puddles;
     private BitMask doubleTroublePlayers = default;
     private readonly DMUConfig dmuConfig = Service.Config.Get<DMUConfig>();
-
-    public GravitasPuddles(BossModule module) : base(module, 5.0f, GetVoidzones)
-    {
-        puddles = []; // To ensure no puddles exist upon loading the module
-    }
 
     public override void OnStatusGain(Actor actor, ref ActorStatus status)
     {
@@ -312,7 +307,7 @@ sealed class GravitasPuddles : Components.PersistentInvertibleVoidzone
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (dmuConfig.P1DoubleTrouble == DMUConfig.P1DoubleTroubleStrategy.DoubleTroubleNone)
+        if (dmuConfig.DoubleTrouble == DMUConfig.P1DoubleTroubleStrategy.DoubleTroubleNone)
         {
             base.AddAIHints(slot, actor, assignment, hints);
             return;
@@ -362,7 +357,7 @@ sealed class GravitasPuddles : Components.PersistentInvertibleVoidzone
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        if (!Inverted || dmuConfig.P1DoubleTrouble == DMUConfig.P1DoubleTroubleStrategy.DoubleTroubleNone)
+        if (!Inverted || dmuConfig.DoubleTrouble == DMUConfig.P1DoubleTroubleStrategy.DoubleTroubleNone)
         {
             return;
         }
@@ -385,7 +380,7 @@ sealed class GravitasPuddles : Components.PersistentInvertibleVoidzone
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        if (!Inverted || dmuConfig.P1DoubleTrouble == DMUConfig.P1DoubleTroubleStrategy.DoubleTroubleNone)
+        if (!Inverted || dmuConfig.DoubleTrouble == DMUConfig.P1DoubleTroubleStrategy.DoubleTroubleNone)
         {
             return;
         }
@@ -426,7 +421,7 @@ sealed class GravitasPuddles : Components.PersistentInvertibleVoidzone
         (true, true) => true, // SUPPORT with debuff -> takes north puddles
     };
 
-    private static List<Actor> GetVoidzones(BossModule module) => puddles;
+    private static List<Actor> GetVoidzones(BossModule module) => module.FindComponent<GravitasPuddles>()?.puddles ?? [];
     private readonly List<ShapeDistance> _puddleGroups = [];
 }
 
@@ -498,11 +493,13 @@ sealed class DoubleTroubleTrapStacksGravitas(BossModule module) : DoubleTroubleT
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
         if (!resolving || !Active)
+        {
             return;
+        }
 
         base.DrawArenaForeground(pcSlot, pc);
 
-        if (!dmuConfig.P1DoubleTroubleKnockbackHints || dmuConfig.P1DoubleTrouble == DMUConfig.P1DoubleTroubleStrategy.DoubleTroubleNone)
+        if (!dmuConfig.P1DoubleTroubleKnockbackHints || dmuConfig.DoubleTrouble == DMUConfig.P1DoubleTroubleStrategy.DoubleTroubleNone)
         {
             return;
         }
@@ -517,7 +514,7 @@ sealed class DoubleTroubleTrapStacksGravitas(BossModule module) : DoubleTroubleT
             return;
         }
 
-        if (dmuConfig.P1DoubleTrouble == DMUConfig.P1DoubleTroubleStrategy.DoubleTroubleNone)
+        if (dmuConfig.DoubleTrouble == DMUConfig.P1DoubleTroubleStrategy.DoubleTroubleNone)
         {
             return;
         }
@@ -618,7 +615,7 @@ sealed class DoubleTroubleTrapStacksGravitas(BossModule module) : DoubleTroubleT
     // Handles checking which strategy to use for setting up the safe spots
     private void SetupSafeSpots()
     {
-        switch (dmuConfig.P1DoubleTrouble)
+        switch (dmuConfig.DoubleTrouble)
         {
             case DMUConfig.P1DoubleTroubleStrategy.DoubleTroubleLPDU:
                 SetupSafeSpotsLPDU();

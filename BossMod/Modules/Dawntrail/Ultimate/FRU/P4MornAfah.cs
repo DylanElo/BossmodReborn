@@ -1,4 +1,4 @@
-﻿namespace BossMod.Dawntrail.Ultimate.FRU;
+namespace BossMod.Dawntrail.Ultimate.FRU;
 
 sealed class P4MornAfah(BossModule module) : Components.UniformStackSpread(module, 4f, default, 8)
 {
@@ -12,7 +12,7 @@ sealed class P4MornAfah(BossModule module) : Components.UniformStackSpread(modul
             return;
         var usurper = Module.Enemies((uint)OID.UsurperOfFrostP4).FirstOrDefault();
         var oracle = Module.Enemies((uint)OID.OracleOfDarknessP4).FirstOrDefault();
-        var failed = _config.P4ManaStrategy && usurper != null && oracle != null
+        var failed = _config.ManaP4Active && usurper != null && oracle != null
             && usurper.HPMP.MaxHP != 0 && oracle.HPMP.MaxHP != 0
             && Math.Abs((decimal)usurper.HPMP.CurHP * oracle.HPMP.MaxHP - (decimal)oracle.HPMP.CurHP * usurper.HPMP.MaxHP) * 20
                 > (decimal)usurper.HPMP.MaxHP * oracle.HPMP.MaxHP;

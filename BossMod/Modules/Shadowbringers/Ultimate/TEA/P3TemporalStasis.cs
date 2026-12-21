@@ -5,6 +5,7 @@ sealed class P3TemporalStasis(BossModule module) : Components.GenericBaitAway(mo
     public enum Mechanic { None, AvoidDamage, StayClose, StayFar }
 
     public bool Frozen;
+    private readonly TEAConfig _config = Service.Config.Get<TEAConfig>();
     private readonly Mechanic[] _playerMechanics = new Mechanic[PartyState.MaxPartySize];
 
     private readonly AOEShapeCone _shapeBJ = new(100f, 45f.Degrees()); // TODO: verify angle
@@ -16,16 +17,23 @@ sealed class P3TemporalStasis(BossModule module) : Components.GenericBaitAway(mo
     {
         Raid.WithoutSlot(false, true, true).SortedByRange(source.Position, _sorted);
         for (var i = 0; i < _sorted.Count && i < count; ++i)
+        {
             CurrentBaits.Add(new(source, _sorted[i], shape));
+        }
     }
 
     public override void Update()
     {
         CurrentBaits.Clear();
         if (BJ() is var bj && bj != null)
+        {
             AddClosest(bj, 2, _shapeBJ);
+        }
+
         if (CC() is var cc && cc != null)
+        {
             AddClosest(cc, 3, _shapeCC);
+        }
     }
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
@@ -36,11 +44,17 @@ sealed class P3TemporalStasis(BossModule module) : Components.GenericBaitAway(mo
         {
             case Mechanic.StayClose:
                 if (FindPartner(slot) is var partner1 && partner1 != null && (partner1.Position - actor.Position).LengthSq() > 25f)
+                {
                     hints.Add("Stay closer to partner!");
+                }
+
                 break;
             case Mechanic.StayFar:
                 if (FindPartner(slot) is var partner2 && partner2 != null && (partner2.Position - actor.Position).LengthSq() < 900f)
+                {
                     hints.Add("Stay farther from partner!");
+                }
+
                 break;
         }
     }
@@ -58,11 +72,17 @@ sealed class P3TemporalStasis(BossModule module) : Components.GenericBaitAway(mo
         {
             case Mechanic.StayClose:
                 if (FindPartner(pcSlot) is var partner1 && partner1 != null)
+                {
                     Arena.AddLine(pc.Position, partner1.Position, (partner1.Position - pc.Position).LengthSq() > 25f ? default : Colors.Safe);
+                }
+
                 break;
             case Mechanic.StayFar:
                 if (FindPartner(pcSlot) is var partner2 && partner2 != null)
+                {
                     Arena.AddLine(pc.Position, partner2.Position, (partner2.Position - pc.Position).LengthSq() < 300f ? default : Colors.Safe);
+                }
+
                 break;
         }
 
@@ -95,8 +115,13 @@ sealed class P3TemporalStasis(BossModule module) : Components.GenericBaitAway(mo
     {
         var partnerSlot = -1;
         for (var i = 0; i < _playerMechanics.Length; ++i)
+        {
             if (i != slot && _playerMechanics[i] == _playerMechanics[slot])
+            {
                 partnerSlot = i;
+            }
+        }
+
         return Raid[partnerSlot];
     }
 
@@ -113,16 +138,31 @@ sealed class P3TemporalStasis(BossModule module) : Components.GenericBaitAway(mo
         {
             Mechanic.AvoidDamage => new WDir(bjLeft ? -20f : +20f, default),
             Mechanic.StayClose => new WDir(6f, actor.Class.IsSupport() ? -2f : +2f),
-            Mechanic.StayFar => new WDir(actor.Class.IsSupport() ? (bjLeft ? 15f : 20f) : (bjLeft ? -20f : -15f), default),
+            Mechanic.StayFar => _config.UseNAUR ? NaurStayFarOffset(slot, actor, bjLeft) : new WDir(actor.Class.IsSupport() ? (bjLeft ? 15f : 20f) : (bjLeft ? -20f : -15f), default),
             _ => new WDir(-6f, actor.Class.IsSupport() ? -2f : +2f)
         };
+    }
+
+    private WDir NaurStayFarOffset(int slot, Actor actor, bool bjLeft)
+    {
+        var bjSign = bjLeft ? -1f : 1f;
+        var partner = FindPartner(slot);
+        var takesBJSide = true;
+        if (partner != null)
+        {
+            var delta = (actor.Position.X - partner.Position.X) * bjSign;
+            takesBJSide = delta > 0f || delta == 0f && slot < Raid.FindSlot(partner.InstanceID);
+        }
+        return new(takesBJSide ? 20f * bjSign : -13.75f * bjSign, default);
     }
 
     private void AssignMechanic(Actor actor, Mechanic mechanic)
     {
         var slot = Raid.FindSlot(actor.InstanceID);
         if (slot >= 0)
+        {
             _playerMechanics[slot] = mechanic;
+        }
     }
 
     private Actor? BJ() => ((TEA)Module).BruteJustice();
