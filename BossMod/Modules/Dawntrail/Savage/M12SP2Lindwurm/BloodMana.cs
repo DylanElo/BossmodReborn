@@ -57,13 +57,37 @@ sealed class ManaSphere(BossModule module) : BossComponent(module)
     private readonly Shape[] _closeShapes = new Shape[4];
     private int _closeShapeCount;
     private int _closeSide = -1;
-    private readonly Sphere?[] _soakSpheres = new Sphere?[2]; // JP: beta tank north, beta healer and DPS together south.
-    private readonly HashSet<ulong> _spawnedSpheres = [];
 
     enum Letter { None, A, B }
 
     private record struct Debuff(Letter L, DateTime Expire);
     private readonly Debuff[] _playerAssignments = new Debuff[8];
+
+    public bool IsBeta(int slot) => _playerAssignments[slot].L == Letter.B;
+
+    public bool ShouldDelay(Sphere sphere) => sphere.Order == 0 && _closeSide >= 0 && sphere.Side != _closeSide && IsCloseShape(sphere.Shape);
+
+    public bool WaveHas(int side, int wave, Shape shape)
+    {
+        var hole = BlackHoles[side];
+        for (var i = 0; i < hole.WaveCounts[wave]; ++i)
+        {
+            if (hole.Waves[wave][i] == shape)
+            {
+                return true;
+            }
+        }
+        var count = Spheres.Count;
+        for (var i = 0; i < count; ++i)
+        {
+            var sphere = Spheres[i];
+            if (sphere.Side == side && sphere.Order == wave && sphere.Shape == shape)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 
     // ============================
     // Events
@@ -89,8 +113,6 @@ sealed class ManaSphere(BossModule module) : BossComponent(module)
 
     private void AddSphere(Actor caster, WPos origin)
     {
-        if (!_spawnedSpheres.Add(caster.InstanceID))
-            return;
         Shape shape;
         switch (caster.OID)
         {
@@ -181,14 +203,6 @@ sealed class ManaSphere(BossModule module) : BossComponent(module)
         }
     }
 
-    public override void OnStatusLose(Actor actor, ref ActorStatus status)
-    {
-        var slot = Raid.FindSlot(actor.InstanceID);
-        if (slot >= 0 && ((status.ID == (uint)SID.MutationA && _playerAssignments[slot].L == Letter.A) ||
-            (status.ID == (uint)SID.MutationB && _playerAssignments[slot].L == Letter.B)))
-            _playerAssignments[slot] = default;
-    }
-
     // ============================
     // Sorting
     // ============================
@@ -197,7 +211,6 @@ sealed class ManaSphere(BossModule module) : BossComponent(module)
     {
         _closeShapeCount = 0;
         _closeSide = -1;
-        Array.Clear(_soakSpheres);
 
         var span = CollectionsMarshal.AsSpan(Spheres);
 
@@ -226,12 +239,6 @@ sealed class ManaSphere(BossModule module) : BossComponent(module)
                 continue;
             }
 
-            if (_closeSide != -1)
-            {
-                _closeShapeCount = 0;
-                return;
-            }
-
             _closeSide = side;
 
             for (var i = 0; i < span.Length; ++i)
@@ -245,27 +252,13 @@ sealed class ManaSphere(BossModule module) : BossComponent(module)
                 if (s.Origin.InCircle(HolePos(side), 8))
                 {
                     s.Order = 0;
-                    if (_closeShapeCount < _closeShapes.Length)
-                        _closeShapes[_closeShapeCount++] = s.Shape;
+                    _closeShapes[_closeShapeCount++] = s.Shape;
                 }
                 else
                 {
                     s.Order = 1;
                 }
             }
-        }
-
-        // Only the paired diamond pattern identifies the rectangular side's spheres to delay.
-        if (_closeShapeCount != 2 || !((_closeShapes[0] == Shape.GreenDonut && _closeShapes[1] == Shape.OrangeBowtie) ||
-            (_closeShapes[1] == Shape.GreenDonut && _closeShapes[0] == Shape.OrangeBowtie) ||
-            (_closeShapes[0] == Shape.BlueSphere && _closeShapes[1] == Shape.PurpleBowtie) ||
-            (_closeShapes[1] == Shape.BlueSphere && _closeShapes[0] == Shape.PurpleBowtie)))
-            return;
-        var candidates = Spheres.Where(s => s.Side != _closeSide && IsCloseShape(s.Shape)).OrderBy(s => s.Origin.Z).ToArray();
-        if (candidates.Length == 2 && candidates[0].Origin.Z < 100 && candidates[1].Origin.Z > 100)
-        {
-            _soakSpheres[0] = candidates[0];
-            _soakSpheres[1] = candidates[1];
         }
     }
 
@@ -275,43 +268,6 @@ sealed class ManaSphere(BossModule module) : BossComponent(module)
     // ============================
     // Drawing
     // ============================
-
-    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
-    {
-        if (SwapDone || slot < 0 || slot >= _playerAssignments.Length || _playerAssignments[slot].Expire <= WorldState.CurrentTime)
-            return;
-
-        var assigned = AssignedSphere(slot, actor);
-        if (assigned != null)
-            hints.GoalZones.Add(AIHints.GoalSingleTarget(assigned.Actor.Position, 2f));
-        foreach (var sphere in Spheres)
-            if (sphere != assigned && _playerAssignments[slot].L != Letter.None)
-                hints.AddForbiddenZone(new SDCircle(sphere.Actor.Position, 2f));
-    }
-
-    private Sphere? AssignedSphere(int slot, Actor actor)
-    {
-        if (SwapDone || _playerAssignments[slot].L != Letter.B || _playerAssignments[slot].Expire <= WorldState.CurrentTime)
-            return null;
-        var beta = 0;
-        var tanks = 0;
-        var healers = 0;
-        for (var i = 0; i < 8; ++i)
-        {
-            if (Raid[i] is not { IsDead: false, IsDestroyed: false } player || player.Role == Role.None ||
-                _playerAssignments[i].L == Letter.None || _playerAssignments[i].Expire <= WorldState.CurrentTime)
-                return null;
-            if (_playerAssignments[i].L != Letter.B)
-                continue;
-            ++beta;
-            if (player.Role == Role.Tank) ++tanks;
-            if (player.Role == Role.Healer) ++healers;
-        }
-        if (beta != 4 || tanks != 1 || healers != 1)
-            return null;
-        var sphere = _soakSpheres[actor.Role == Role.Tank ? 0 : 1];
-        return sphere is { Order: 0, Actor.IsDestroyed: false } && Spheres.Contains(sphere) ? sphere : null;
-    }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
@@ -343,7 +299,7 @@ sealed class ManaSphere(BossModule module) : BossComponent(module)
                 shape.Draw(Arena, sphere.Actor.Position, 180f.Degrees(), color);
             }
 
-            if (pcSlot >= 0 && pcSlot < _playerAssignments.Length && sphere == AssignedSphere(pcSlot, pc))
+            if (_playerAssignments[pcSlot].L == Letter.B && ShouldDelay(sphere))
             {
                 Arena.ZoneCircleOutline(sphere.Actor.Position, 2, Colors.Safe);
             }
@@ -383,6 +339,8 @@ sealed class BloodWakeningReplay(BossModule module) : Components.GenericAOEs(mod
     private int _wave2Resolved;
 
     private int _activeWave = -1;
+
+    public int ActiveWave => _activeWave;
 
     public static readonly AOEShapeCircle Water = new(8);
     public static readonly AOEShapeDonut Aero = new(5, 60);
@@ -510,6 +468,8 @@ sealed class Netherworld(BossModule module) : Components.UniformStackSpread(modu
     private bool _far;
 
     public int NumCasts;
+
+    public bool? Far => _activation == default ? null : _far;
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {

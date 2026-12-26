@@ -1,5 +1,6 @@
 namespace BossMod.Dawntrail.Savage.M01SBlackCat;
 
+[ConfigKey("encounter.m01sblackcat")]
 [ConfigDisplay(Order = 0x110, Parent = typeof(DawntrailConfig))]
 public sealed class M01SBlackCatConfig() : ConfigNode()
 {

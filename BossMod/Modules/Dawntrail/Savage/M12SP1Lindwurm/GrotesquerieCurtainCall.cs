@@ -1,163 +1,155 @@
-﻿namespace BossMod.Dawntrail.Savage.M12SLindwurm;
+namespace BossMod.Dawntrail.Savage.M12SLindwurm;
 
-sealed class GrotesquerieCurtainCall(BossModule module) : Components.UniformStackSpread(module, default, 6f)
+sealed class CurtainCallSpread(BossModule module) : Components.UniformStackSpread(module, default, 6f)
 {
-    private const float ChainGroupUpWindow = 4f;
+    public BitMask Safe;
+    public BitMask Soak;
+    public int NumFinished;
+    public bool Draw;
 
-    private readonly bool[] _hasBurstingGrotesquerie = new bool[8];
-    private readonly bool[] _hasRottingFlesh = new bool[8];
-    private readonly bool[] _hasBondsAlpha = new bool[8];
-    private readonly bool[] _hasUnbreakableAlpha = new bool[8];
-    private readonly DateTime[] _rottingFleshExpiry = new DateTime[8];
-    private DateTime _chainActivationTime;
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (Safe[slot])
+        {
+            hints.Add("Spread and avoid the cone!", false);
+        }
+        else if (Soak[slot])
+        {
+            hints.Add("Spread and get hit by the cone!", false);
+        }
+        if (Draw)
+        {
+            base.AddHints(slot, actor, hints);
+        }
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Draw)
+        {
+            base.AddAIHints(slot, actor, assignment, hints);
+        }
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (Draw)
+        {
+            base.DrawArenaForeground(pcSlot, pc);
+        }
+    }
 
     public override void OnStatusGain(Actor actor, ref ActorStatus status)
     {
-        var slot = Raid.FindSlot(actor.InstanceID);
-        if (slot < 0 || slot >= 8)
+        if (status.ID is (uint)SID.BurstingGrotesquerie or (uint)SID.RottingFlesh)
         {
-            return;
-        }
-
-        if (status.ID == (uint)SID.BurstingGrotesquerie)
-        {
-            _hasBurstingGrotesquerie[slot] = true;
+            (status.ID == (uint)SID.RottingFlesh ? ref Soak : ref Safe).Set(Raid.FindSlot(actor.InstanceID));
             AddSpread(actor, status.ExpireAt);
-        }
-        else if (status.ID == (uint)SID.RottingFlesh)
-        {
-            _hasRottingFlesh[slot] = true;
-            _rottingFleshExpiry[slot] = status.ExpireAt;
-        }
-        else if (status.ID is (uint)SID.BondsOfFleshAlpha or (uint)SID.BondsOfFleshBeta)
-        {
-            _hasBondsAlpha[slot] = true;
-            // Set chain activation time when first bond is detected
-            if (_chainActivationTime == default)
-            {
-                _chainActivationTime = status.ExpireAt;
-            }
-        }
-        else if (status.ID is (uint)SID.UnbreakableFlesh0 or (uint)SID.UnbreakableFlesh1)
-        {
-            _hasUnbreakableAlpha[slot] = true;
         }
     }
 
     public override void OnStatusLose(Actor actor, ref ActorStatus status)
     {
-        var slot = Raid.FindSlot(actor.InstanceID);
-        if (slot < 0 || slot >= 8)
+        if (status.ID is not (uint)SID.BurstingGrotesquerie and not (uint)SID.RottingFlesh)
         {
             return;
         }
+        NumFinished += status.ID == (uint)SID.BurstingGrotesquerie ? 1 : 0;
+        for (var i = Spreads.Count - 1; i >= 0; --i)
+        {
+            if (Spreads[i].Target == actor)
+            {
+                Spreads.RemoveAt(i);
+            }
+        }
+    }
+}
 
-        if (status.ID == (uint)SID.BurstingGrotesquerie)
+sealed class CurtainCallChains(BossModule module) : Components.Chains(module, (uint)TetherID.CellChain, default, 20f)
+{
+    private readonly M12SLindwurmConfig _config = Service.Config.Get<M12SLindwurmConfig>();
+    private readonly Actor?[] _partners = new Actor?[PartyState.MaxPartySize];
+    private DateTime _chainsAt;
+
+    public bool Gathering => !TethersAssigned && _chainsAt != default && WorldState.FutureTime(4d) > _chainsAt;
+    public bool Chained(int slot) => _partners[slot] != null;
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        base.AddHints(slot, actor, hints);
+        if (Gathering)
         {
-            _hasBurstingGrotesquerie[slot] = false;
-            Spreads.RemoveAll(s => s.Target == actor);
+            hints.Add("Stack middle for chains!", !actor.Position.InCircle(Arena.Center, 3f));
         }
-        else if (status.ID == (uint)SID.RottingFlesh)
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Gathering)
         {
-            _hasRottingFlesh[slot] = false;
-            _rottingFleshExpiry[slot] = default;
+            hints.AddForbiddenZone(new SDInvertedCircle(Arena.Center, 3f), _chainsAt);
         }
-        else if (status.ID is (uint)SID.BondsOfFleshAlpha or (uint)SID.BondsOfFleshBeta)
+        else if (slot is >= 0 and < PartyState.MaxPartySize && _partners[slot] is { } partner)
         {
-            _hasBondsAlpha[slot] = false;
-            // Reset chain activation time when all bonds are gone
-            var anyBondsRemaining = false;
-            for (var i = 0; i < 8; ++i)
-            {
-                if (i != slot && _hasBondsAlpha[i])
-                {
-                    anyBondsRemaining = true;
-                    break;
-                }
-            }
-            if (!anyBondsRemaining)
-            {
-                _chainActivationTime = default;
-            }
-        }
-        else if (status.ID is (uint)SID.UnbreakableFlesh0 or (uint)SID.UnbreakableFlesh1)
-        {
-            _hasUnbreakableAlpha[slot] = false;
+            hints.AddForbiddenZone(new SDCircle(partner.Position, 21f), WorldState.FutureTime(3d));
         }
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
         base.DrawArenaForeground(pcSlot, pc);
-
-        // Draw center grouping indicator before chains activate
-        if (_chainActivationTime != default && !_hasUnbreakableAlpha[pcSlot])
+        if (_config.UseWTFDIG)
         {
-            var timeUntilChains = (_chainActivationTime - WorldState.CurrentTime).TotalSeconds;
-            if (timeUntilChains > 0 && timeUntilChains <= ChainGroupUpWindow)
+            return;
+        }
+        if (Gathering)
+        {
+            Arena.ZoneCircleOutline(Arena.Center, 2f, Colors.Safe);
+        }
+        else if (pcSlot is >= 0 and < PartyState.MaxPartySize && _partners[pcSlot] is { } partner)
+        {
+            var offset = pc.Position - partner.Position;
+            var direction = offset.LengthSq() > 1f ? offset.Normalized() : new(pc.Class.IsSupport() ? -1f : 1f, 0f);
+            Arena.ZoneCircleOutline(Arena.ClampToBounds(partner.Position + 20f * direction), 1f, Colors.Safe);
+        }
+    }
+
+    public override void OnStatusGain(Actor actor, ref ActorStatus status)
+    {
+        if (status.ID is (uint)SID.BondsOfFleshAlpha or (uint)SID.BondsOfFleshBeta)
+        {
+            _chainsAt = status.ExpireAt;
+        }
+    }
+
+    public override void OnTethered(Actor source, in ActorTetherInfo tether)
+    {
+        base.OnTethered(source, tether);
+        if (tether.ID == TID && WorldState.Actors.Find(tether.Target) is { } target)
+        {
+            SetPartner(source, target);
+            SetPartner(target, source);
+        }
+    }
+
+    public override void OnUntethered(Actor source, in ActorTetherInfo tether)
+    {
+        base.OnUntethered(source, tether);
+        if (tether.ID == TID)
+        {
+            SetPartner(source, null);
+            if (WorldState.Actors.Find(tether.Target) is { } target)
             {
-                Arena.ZoneCircleOutline(Module.Center, 2f, Colors.Safe);
+                SetPartner(target, null);
             }
         }
-
-        if (_hasUnbreakableAlpha[pcSlot])
-        {
-            DrawChainBreakIndicator(pcSlot, pc);
-        }
     }
 
-    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    private void SetPartner(Actor actor, Actor? partner)
     {
-        base.AddAIHints(slot, actor, assignment, hints);
-        // Regroup only after spreads/cleanses: chains remember their length when the debuff transforms.
-        if (_hasBondsAlpha[slot] && !_hasBurstingGrotesquerie[slot] && !_hasRottingFlesh[slot]
-            && _chainActivationTime > WorldState.CurrentTime && _chainActivationTime <= WorldState.FutureTime(ChainGroupUpWindow))
-            hints.AddForbiddenZone(new SDInvertedCircle(Module.Center, 2f), _chainActivationTime);
-
-        if (_hasUnbreakableAlpha[slot] && ChainDestination(assignment) is WPos destination)
-            hints.GoalZones.Add(AIHints.GoalProximity(destination, 1f, 10f));
-    }
-
-    private WPos? ChainDestination(PartyRolesConfig.Assignment assignment)
-    {
-        // Idyllshire: TH west, DPS east, in separate rows; partners are random, so never guess a tether partner.
-        var row = assignment switch
+        if (Raid.FindSlot(actor.InstanceID) is >= 0 and < PartyState.MaxPartySize and var slot)
         {
-            PartyRolesConfig.Assignment.MT or PartyRolesConfig.Assignment.M1 => 0,
-            PartyRolesConfig.Assignment.OT or PartyRolesConfig.Assignment.M2 => 1,
-            PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.R1 => 2,
-            PartyRolesConfig.Assignment.H2 or PartyRolesConfig.Assignment.R2 => 3,
-            _ => -1
-        };
-        return row >= 0 ? Module.Center + new WDir(assignment is PartyRolesConfig.Assignment.MT or PartyRolesConfig.Assignment.OT or PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.H2 ? -18f : 18f, -12f + 8f * row) : null;
-    }
-
-    private void DrawChainBreakIndicator(int pcSlot, Actor pc)
-    {
-        var assignment = Service.Config.Get<PartyRolesConfig>()[Raid.Members[pcSlot].ContentId];
-        if (ChainDestination(assignment) is WPos destination)
-        {
-            Arena.AddLine(pc.Position, destination, Colors.Safe);
-            Arena.ZoneCircleOutline(destination, 1f, Colors.Safe);
-        }
-    }
-
-    public override void AddHints(int slot, Actor actor, TextHints hints)
-    {
-        base.AddHints(slot, actor, hints);
-
-        if (_hasBurstingGrotesquerie[slot])
-        {
-            hints.Add("Spread and avoid cone!", false);
-        }
-        else if (_hasRottingFlesh[slot])
-        {
-            hints.Add("Spread and get hit by cone!", false);
-        }
-
-        if (_hasUnbreakableAlpha[slot])
-        {
-            hints.Add("Break chains!", false);
+            _partners[slot] = partner;
         }
     }
 }

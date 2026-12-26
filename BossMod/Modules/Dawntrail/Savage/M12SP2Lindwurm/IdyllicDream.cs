@@ -1,4 +1,4 @@
-﻿#pragma warning disable IDE0028
+#pragma warning disable IDE0028
 namespace BossMod.Dawntrail.Savage.M12S2Lindwurm;
 
 sealed class IdyllicDreamStaging(BossModule module) : StagingAssignment<Replication3Role>(module, playerGroupSize: 4, cloneGroupSize: 2, hasBossTether: false)
@@ -53,6 +53,27 @@ sealed class IdyllicDreamStaging(BossModule module) : StagingAssignment<Replicat
         return base.GetHelpHints(slot, actor);
     }
 
+    public override void Update()
+    {
+        if (!WurmsOrganized || WurmsAssigned || !_config.UseWTFDIG || _config.WTFDIGIdyllic != M12S2LindwurmConfig.IdyllicStrategy.EmergencyMeeting)
+        {
+            return;
+        }
+
+        var cardinalStacks = false;
+        for (var i = 0; i < WurmClones.Count; ++i)
+        {
+            var w = WurmClones[i];
+            cardinalStacks |= Clockspot.GetClosest(w.Position) == Clockspot.N && w.Shape == CloneShape.Stack;
+        }
+        var roles = cardinalStacks ? Replication3Presets.EmergencyMeetingCardinalStacks : Replication3Presets.EmergencyMeetingIntercardinalStacks;
+        for (var i = 0; i < PlayerClones.Count; ++i)
+        {
+            var c = PlayerClones[i];
+            c.WantedRole = roles[(int)c.Clock];
+        }
+    }
+
     protected override Replication3Role? DeterminePlayerRole(PlayerClone c)
     {
         var eff = _config.GetReplication3();
@@ -70,26 +91,21 @@ sealed class IdyllicDreamPowerGusherSnakingKick(BossModule module) : Components.
     public bool Visible;
     public bool Risky;
     public bool WatchTeleport;
-    DateTime _portalExit;
 
-    public void Reset(bool finalReplay)
+    public ReadOnlySpan<AOEInstance> Stored => CollectionsMarshal.AsSpan(_predicted);
+    public ReadOnlySpan<AOEInstance> Portaled => CollectionsMarshal.AsSpan(_portaled);
+    public DateTime ShownActivation;
+
+    public void Show(double delay)
     {
+        Visible = true;
         NumCasts = 0;
-        for (var i = 0; i < _predicted.Count; ++i)
-            _predicted[i] = _predicted[i] with { Activation = ReplayActivation(_predicted[i], finalReplay) };
-        for (var i = 0; i < _portaled.Count; ++i)
-            _portaled[i] = _portaled[i] with { Activation = ReplayActivation(_portaled[i], finalReplay) };
-    }
-
-    DateTime ReplayActivation(AOEInstance aoe, bool finalReplay)
-    {
-        // cactbot e79ea7f1: TV7 ends 3444.8, kick 3449.2 / cones 3449.4; final portal exit 3458.6 -> 3464.8.
-        if (finalReplay)
-            return _portalExit != default ? _portalExit.AddSeconds(6.2) : DateTime.MaxValue;
-        var cast = Module.PrimaryActor.CastInfo;
-        return cast?.Action.ID == (uint)AID.TwistedVision
-            ? Module.CastFinishAt(cast, aoe.Shape is AOEShapeCircle ? 4.4f : 4.6f)
-            : DateTime.MaxValue;
+        ShownActivation = WorldState.FutureTime(delay);
+        var predicted = CollectionsMarshal.AsSpan(_predicted);
+        for (var i = 0; i < predicted.Length; ++i)
+        {
+            predicted[i].Activation = ShownActivation;
+        }
     }
 
     public override ReadOnlySpan<AOEInstance> ActiveAOEs(int slot, Actor actor)
@@ -99,10 +115,12 @@ sealed class IdyllicDreamPowerGusherSnakingKick(BossModule module) : Components.
             return default;
         }
 
-        var span = CollectionsMarshal.AsSpan(_predicted);
-        for (var i = 0; i < span.Length; ++i)
-            span[i].Risky = Risky && span[i].Activation != DateTime.MaxValue;
-        return CollectionsMarshal.AsSpan(_predicted);
+        var predicted = CollectionsMarshal.AsSpan(_predicted);
+        for (var i = 0; i < predicted.Length; ++i)
+        {
+            predicted[i].Risky = Risky;
+        }
+        return predicted;
     }
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
@@ -120,8 +138,7 @@ sealed class IdyllicDreamPowerGusherSnakingKick(BossModule module) : Components.
                 shape,
                 spell.LocXZ,
                 spell.Rotation,
-                // Stored replay follows the visual's finish, not its five-second cast start.
-                Module.CastFinishAt(spell, shape is AOEShapeCircle ? 29.1 : 29.3)
+                WorldState.FutureTime(29.3d)
             ));
         }
     }
@@ -137,8 +154,7 @@ sealed class IdyllicDreamPowerGusherSnakingKick(BossModule module) : Components.
 
             if (WatchTeleport)
             {
-                _predicted.RemoveAll(aoe => aoe.Origin.AlmostEqual(caster.Position, 1f));
-                Visible = _predicted.Count > 0;
+                _predicted.Clear();
             }
         }
 
@@ -162,14 +178,12 @@ sealed class IdyllicDreamPowerGusherSnakingKick(BossModule module) : Components.
         }
         else if (aid == (uint)AID.TemporalTearExit)
         {
-            if (_portaled.Count > 0)
-                _portalExit = WorldState.CurrentTime;
             var newPos = spell.TargetXZ;
 
             var span = CollectionsMarshal.AsSpan(_portaled);
             for (var i = 0; i < span.Length; ++i)
             {
-                _predicted.Add(span[i] with { Origin = newPos });
+                _predicted.Add(span[i] with { Origin = newPos, Activation = ShownActivation });
             }
 
             _portaled.Clear();
@@ -274,10 +288,10 @@ sealed class IdyllicDreamWurmStackSpread : Components.UniformStackSpread
         }
         if (aid is (uint)AID.IdyllicDreamManaBurst or (uint)AID.IdyllicDreamHeavySlam)
         {
-            var shape = aid == (uint)AID.IdyllicDreamManaBurst ? CloneShape.Spread : CloneShape.Stack;
-            var index = Stored.FindIndex(entry => entry.Shape == shape);
-            if (index >= 0)
-                Stored.RemoveAt(index);
+            if (Stored.Count > 0)
+            {
+                Stored.RemoveAt(0);
+            }
         }
     }
 }
@@ -285,35 +299,21 @@ sealed class IdyllicDreamWurmStackSpread : Components.UniformStackSpread
 sealed class IdyllicDreamManaBurstPlayer(BossModule module) : Components.GenericAOEs(module)
 {
     readonly List<AOEInstance> _predicted = [];
-    int _spawnOrder = -1;
-    DateTime _activation = DateTime.MaxValue;
 
     public bool Risky;
 
     public override ReadOnlySpan<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
-        var count = _predicted.Count;
-        if (count == 0)
+        var predicted = CollectionsMarshal.AsSpan(_predicted);
+        for (var i = 0; i < predicted.Length; ++i)
         {
-            return default;
+            predicted[i].Risky = Risky;
         }
-
-        var span = CollectionsMarshal.AsSpan(_predicted);
-        for (var i = 0; i < span.Length; ++i)
-            span[i].Risky = Risky && span[i].Activation != DateTime.MaxValue;
-
-        return CollectionsMarshal.AsSpan(_predicted);
+        return predicted;
     }
 
     public void Predict(int spawnOrder)
     {
-        if (_spawnOrder != spawnOrder)
-        {
-            Risky = false;
-            _activation = DateTime.MaxValue;
-        }
-        _spawnOrder = spawnOrder;
-        _predicted.Clear();
         var staging = Module.FindComponent<IdyllicDreamStaging>();
         if (staging == null)
         {
@@ -321,6 +321,9 @@ sealed class IdyllicDreamManaBurstPlayer(BossModule module) : Components.Generic
             return;
         }
 
+        Risky = false;
+
+        var activation = Module.WorldState.FutureTime(IdyllicDreamPlayerCastCounter.Delay(spawnOrder));
         var party = Module.Raid.WithSlot(includeDead: true);
         var count = party.Length;
 
@@ -358,37 +361,25 @@ sealed class IdyllicDreamManaBurstPlayer(BossModule module) : Components.Generic
                 new AOEShapeCircle(20f),
                 playerClone.Actor.Position,
                 default,
-                _activation
+                activation
             ));
         }
     }
 
-    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
-    {
-        if (_spawnOrder == 0 && caster == Module.PrimaryActor && spell.Action.ID == (uint)AID.Reenactment)
-            SetActivation(Module.CastFinishAt(spell, 3.3f));
-    }
-
-    void SetActivation(DateTime activation)
-    {
-        if (_activation != DateTime.MaxValue)
-            return;
-        _activation = activation;
-        for (var i = 0; i < _predicted.Count; ++i)
-            _predicted[i] = _predicted[i] with { Activation = activation };
-    }
-
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
-        // Replay visual -> damage has a stable offset; earlier staging/placement can vary.
-        if (_spawnOrder == 1 && caster.OID == (uint)OID.Lindschrat && spell.Action.ID == (uint)AID.TemporalTearExit)
-            SetActivation(WorldState.FutureTime(1.2f));
         if (spell.Action.ID != (uint)AID.ManaBurstReplay)
         {
             return;
         }
 
-        var pos = caster.Position;
+        var target = Module.WorldState.Actors.Find(spell.MainTargetID);
+        if (target == null)
+        {
+            return;
+        }
+
+        var pos = target.Position;
 
         for (var i = _predicted.Count - 1; i >= 0; --i)
         {
@@ -404,15 +395,6 @@ sealed class IdyllicDreamManaBurstPlayer(BossModule module) : Components.Generic
 
 sealed class IdyllicDreamHeavySlamPlayer(BossModule module) : Components.GenericTowers(module)
 {
-    int _spawnOrder = -1;
-    DateTime _activation = DateTime.MaxValue;
-
-    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
-    {
-        if (_activation != DateTime.MaxValue)
-            base.AddAIHints(slot, actor, assignment, hints);
-    }
-
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
         // intentionally suppress default tower hints
@@ -420,10 +402,6 @@ sealed class IdyllicDreamHeavySlamPlayer(BossModule module) : Components.Generic
 
     public void Predict(int spawnOrder)
     {
-        if (_spawnOrder != spawnOrder)
-            _activation = DateTime.MaxValue;
-        _spawnOrder = spawnOrder;
-        Towers.Clear();
         var staging = Module.FindComponent<IdyllicDreamStaging>();
         if (staging == null)
         {
@@ -431,6 +409,7 @@ sealed class IdyllicDreamHeavySlamPlayer(BossModule module) : Components.Generic
             return;
         }
 
+        var activation = Module.WorldState.FutureTime(IdyllicDreamPlayerCastCounter.Delay(spawnOrder));
         var party = Module.Raid.WithSlot(includeDead: true);
         var count = party.Length;
 
@@ -469,34 +448,13 @@ sealed class IdyllicDreamHeavySlamPlayer(BossModule module) : Components.Generic
                 5f,
                 2,
                 6,
-                activation: _activation
+                activation: activation
             ));
-        }
-    }
-
-    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
-    {
-        if (_spawnOrder == 0 && caster == Module.PrimaryActor && spell.Action.ID == (uint)AID.Reenactment)
-            SetActivation(Module.CastFinishAt(spell, 3.5f));
-    }
-
-    void SetActivation(DateTime activation)
-    {
-        if (_activation != DateTime.MaxValue)
-            return;
-        _activation = activation;
-        for (var i = 0; i < Towers.Count; ++i)
-        {
-            var tower = Towers[i];
-            tower.Activation = activation;
-            Towers[i] = tower;
         }
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
-        if (_spawnOrder == 1 && caster.OID == (uint)OID.Lindschrat && spell.Action.ID == (uint)AID.TemporalTearExit)
-            SetActivation(WorldState.FutureTime(1.4f));
         if (spell.Action.ID != (uint)AID.HeavySlamReplay)
         {
             return;
@@ -516,4 +474,7 @@ sealed class IdyllicDreamHeavySlamPlayer(BossModule module) : Components.Generic
     }
 }
 
-sealed class IdyllicDreamPlayerCastCounter(BossModule module) : Components.CastCounterMulti(module, [(uint)AID.ManaBurstReplay, (uint)AID.HeavySlamReplay]);
+sealed class IdyllicDreamPlayerCastCounter(BossModule module) : Components.CastCounterMulti(module, [(uint)AID.ManaBurstReplay, (uint)AID.HeavySlamReplay])
+{
+    public static double Delay(int spawnOrder) => spawnOrder == 0 ? 13.7d : 10.9d;
+}

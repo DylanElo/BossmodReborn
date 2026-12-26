@@ -266,9 +266,9 @@ sealed class TeleTrouncingTethers(BossModule module) : Components.UniformStackSp
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
-        if (spell.Action.ID == (uint)AID.IdyllicWill)
+        if (spell.Action.ID is (uint)AID.IdyllicWill or (uint)AID.IndulgentWill)
         {
-            Spreads.RemoveAll(actor => actor.Target.InstanceID == spell.MainTargetID);
+            Spreads.Clear();
         }
     }
 
@@ -359,6 +359,11 @@ sealed class TeleTrouncingTethers(BossModule module) : Components.UniformStackSp
             return;
         }
 
+        if (Spreads.Count != 0)
+        {
+            hints.AddPredictedDamage(Raid.WithSlot(false, true, true).Mask(), Spreads[0].Activation, AIHints.PredictedDamageType.Raidwide);
+        }
+
         if (!dmuConfig.YarnPirenStrategy && !dmuConfig.TeleTrouncingStaticSpots && supportHasSleep == null)
         {
             return;
@@ -413,6 +418,8 @@ sealed class DoubleTroubleTrapStacksTeleTrouncing(BossModule module) : DoubleTro
         {
             return;
         }
+
+        AddStackPrediction(hints);
 
         if (dmuConfig.DoubleTrouble == DMUConfig.P1DoubleTroubleStrategy.DoubleTroubleNone)
         {

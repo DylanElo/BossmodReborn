@@ -1,162 +1,238 @@
 namespace BossMod.Dawntrail.Savage.M12SLindwurm;
 
-// Ability milestones follow OverlayPlugin/cactbot ui/raidboss/data/07-dt/raid/r12s.txt.
-// Count events rather than assuming that the targetable boss also casts the helper actions.
-sealed class TimelineEvents(BossModule module) : BossComponent(module)
-{
-    private readonly Dictionary<uint, DateTime> _lastCast = [];
-    public DateTime Last(AID aid) => _lastCast.GetValueOrDefault((uint)aid);
-    public override void OnEventCast(Actor caster, ActorCastEvent spell)
-        => _lastCast[spell.Action.ID] = WorldState.CurrentTime;
-}
-
 sealed class M12SLindwurmStates : StateMachineBuilder
 {
     public M12SLindwurmStates(BossModule module) : base(module)
     {
-        DeathPhase(default, InitialPhase);
+        DeathPhase(default, SinglePhase)
+            .ActivateOnEnter<WTFDIGPositions>()
+            .Raw.Update = () => Module.PrimaryActor.IsDeadOrDestroyed || Module.PrimaryActor.HPMP.CurHP <= 1u && Module.PrimaryActor.CastInfo == null;
     }
 
-    private State Event(uint id, float delay, AID aid, string name) => Events(id, delay, name, aid);
-
-    private State Events(uint id, float delay, string name, params AID[] aids)
+    private void SinglePhase(uint id)
     {
-        var notBefore = DateTime.MaxValue;
-        // Helper emissions may repeat; only an event in this mechanic's own resolution window can advance it.
-        return ComponentCondition<TimelineEvents>(id, delay, comp => aids.Any(aid => comp.Last(aid) >= notBefore), name, 30f)
-            .OnEnter(() => notBefore = Module.WorldState.CurrentTime.AddSeconds(Math.Max(0, delay - 1f)));
+        TheFixer(id, 10.2f);
+        MortalSlayer(id + 0x100u, 13.3f);
+        GrotesquerieAct1(id + 0x10000u, 17.3f);
+        GrotesquerieAct2(id + 0x20000u, 9.2f);
+        GrotesquerieAct3(id + 0x30000u, 6.1f);
+        GrotesquerieCurtainCall(id + 0x40000u, 9.1f);
+        MortalSlayer(id + 0x50000u, 13.8f);
+        Slaughtershed(id + 0x60000u, 12.2f);
+        Slaughtershed(id + 0x70000u, 3.6f);
+        Slaughtershed(id + 0x80000u, 3.8f);
+
+        CastStartFork<AID>(id + 0x90000u, new()
+        {
+            [AID.TheFixerEnrage] = (1, EnrageFixer),
+            [AID.RefreshingOverkillBoss] = (2, EnrageOverkill)
+        }, 8.1f, "Enrage start");
     }
 
-    private void InitialPhase(uint id)
+    private void EnrageFixer(uint id) => CastEnd(id, 5f, "Enrage");
+
+    private void EnrageOverkill(uint id) => CastEnd(id, 10f, "Enrage");
+
+    private void TheFixer(uint id, float delay)
     {
-        ActivateMechanics(Event(id, 15.6f, AID.TheFixer, "The Fixer").SetHint(StateMachine.StateHint.Raidwide));
-        Event(id + 0x10, 25.2f, AID.MortalSlayer0, "Mortal Slayer: baits");
-        Events(id + 0x20, 9.1f, "Mortal Slayer: final baits", AID.MortalSlayer1, AID.MortalSlayer2);
-        Event(id + 0x30, 20.1f, AID.GrotesquerieAct1, "Grotesquerie: Act 1");
-        Event(id + 0x40, 9.2f, AID.PhagocyteSpotlight0, "Phagocyte Spotlights");
-        Event(id + 0x50, 8.5f, AID.RavenousReach1, "Ravenous Reach");
-        Event(id + 0x60, 0.3f, AID.FourthWallFusion0, "Fourth-wall Fusion + Dramatic Lysis");
-        Event(id + 0x70, 8.7f, AID.Burst, "Burst");
-        Event(id + 0x80, 0.6f, AID.FourthWallFusion2, "Fourth-wall Fusion + Visceral Burst");
-        Event(id + 0x90, 10f, AID.TheFixer, "The Fixer").SetHint(StateMachine.StateHint.Raidwide);
-        Event(id + 0x100, 12.2f, AID.GrotesquerieAct2, "Grotesquerie: Act 2");
-        Event(id + 0x110, 9.2f, AID.PhagocyteSpotlight1, "Phagocyte Spotlights");
-        Event(id + 0x120, 6f, AID.PhagocyteSpotlight1, "Cruel Coil + final spotlight");
-        Event(id + 0x130, 6f, AID.Skinsplitter0, "Skinsplitter 1");
-        Event(id + 0x140, 5f, AID.Skinsplitter0, "Skinsplitter 2 + tether 1");
-        Event(id + 0x150, 5f, AID.Skinsplitter0, "Skinsplitter 3 + tether 2");
-        Event(id + 0x160, 2f, AID.RoilingMass1, "Roiling Mass 1");
-        Event(id + 0x170, 3f, AID.Skinsplitter0, "Skinsplitter 4 + tether 3");
-        Event(id + 0x180, 2f, AID.RoilingMass1, "Roiling Mass 2");
-        Event(id + 0x190, 3f, AID.Skinsplitter0, "Skinsplitter 5 + tether 4");
-        Event(id + 0x1A0, 2f, AID.RoilingMass1, "Roiling Mass 3");
-        Event(id + 0x1B0, 3f, AID.Skinsplitter0, "Skinsplitter 6");
-        Event(id + 0x1C0, 2f, AID.RoilingMass1, "Roiling Mass 4");
-        Event(id + 0x1D0, 3f, AID.Skinsplitter0, "Skinsplitter 7");
-        Event(id + 0x1E0, 6f, AID.Constrictor3, "Constrictor");
-        Event(id + 0x1F0, 11.5f, AID.Splattershed2, "Splattershed").SetHint(StateMachine.StateHint.Raidwide);
-        Event(id + 0x200, 17.7f, AID.GrotesquerieAct3, "Grotesquerie: Act 3");
-        Targetable(id + 0x210, false, 3.1f);
-        Event(id + 0x220, 2f, AID.FeralFission, "Feral Fission");
-        Events(id + 0x230, 4.6f, "Bring Down the House", AID.BringDownTheHouse0, AID.BringDownTheHouse1);
-        Event(id + 0x240, 2.4f, AID.DramaticLysis1, "Dramatic Lysis");
-        Targetable(id + 0x250, true, 2.6f);
-        Event(id + 0x260, 7.4f, AID.SplitScourge1, "Split Scourge");
-        Event(id + 0x270, 2.4f, AID.VenomousScourge, "Venomous Scourge");
-        Event(id + 0x280, 9.2f, AID.TheFixer, "The Fixer").SetHint(StateMachine.StateHint.Raidwide);
-        Event(id + 0x290, 12.1f, AID.GrotesquerieCurtainCall, "Grotesquerie: Curtain Call");
-        Event(id + 0x2A0, 14.8f, AID.RavenousReach1, "Ravenous Reach + Cell Shedding");
-        Event(id + 0x2B0, 12.9f, AID.Burst, "Burst");
-        Event(id + 0x2C0, 9.1f, AID.Splattershed2, "Splattershed").SetHint(StateMachine.StateHint.Raidwide);
-        Event(id + 0x2D0, 25.8f, AID.MortalSlayer0, "Mortal Slayer: baits");
-        Events(id + 0x2E0, 9.1f, "Mortal Slayer: final baits", AID.MortalSlayer1, AID.MortalSlayer2);
-        SlaughtershedCast(id + 0x2F0, 15.1f);
-
-        // Keep 0x10000 entering on the first Slaughtershed cast event, as in existing plans.
-        SlaughtershedSequence(id + 0x10000, 1);
-        SlaughtershedCast(id + 0x10100, 6.6f);
-        SlaughtershedSequence(id + 0x20000, 2);
-        SlaughtershedCast(id + 0x20100, 6.7f);
-        SlaughtershedSequence(id + 0x30000, 3);
-
-        // The ending depends on HP; B538 can resolve as the transition raidwide or as enrage.
-        ComponentCondition<TimelineEvents>(id + 0x40000, 18.1f,
-            comp => comp.Last(AID.RefreshingOverkill0) != default || comp.Last(AID.RefreshingOverkill1) != default || comp.Last(AID.RefreshingOverkill2) != default,
-            "Refreshing Overkill (HP-dependent)", float.MaxValue);
-        Targetable(id + 0x40010, false, 0.1f, "Transition / enrage");
-        SimpleState(id + 0x40020, 6f, "Transition / enrage resolution");
+        Cast(id, AID.TheFixer, delay, 5f, "Raidwide")
+            .ActivateOnEnter<TheFixer>()
+            .DeactivateOnExit<TheFixer>()
+            .SetHint(StateMachine.StateHint.Raidwide);
     }
 
-    private State SlaughtershedCast(uint id, float delay)
-        => Events(id, delay, "Slaughtershed (cast)", AID.Slaughtershed1, AID.Slaughtershed2);
-
-    private void SlaughtershedSequence(uint id, int sequence)
+    private void MortalSlayer(uint id, float delay)
     {
-        Event(id, 2.4f, AID.Slaughtershed0, $"Slaughtershed {sequence}")
-            .SetHint(StateMachine.StateHint.Raidwide)
-            .ActivateOnEnter<SerpentineScourge>(sequence == 1)
-            .ActivateOnEnter<RaptorKnuckles>(sequence == 1);
-        Event(id + 0x10, 8.7f, AID.FourthWallFusion1, "Fourth-wall Fusion + Dramatic Lysis");
-        Event(id + 0x20, 0.4f, AID.Burst, "Burst");
-        Events(id + 0x30, 6.1f, "Cleave / knockback 1", AID.SerpentineScourge2, AID.RaptorKnuckles2);
-        Events(id + 0x40, sequence == 1 ? 4.7f : 4.6f, "Cleave / knockback 2", AID.SerpentineScourge2, AID.RaptorKnuckles2);
+        Cast(id, AID.MortalSlayerBoss, delay, 12f)
+            .ActivateOnEnter<MortalSlayer>()
+            .ActivateOnEnter<MortalSlayerRoleHints>();
+        ComponentCondition<MortalSlayer>(id + 0x10u, 0.1f, static comp => comp.NumCasts > 1, "Orbs 1")
+            .SetHint(StateMachine.StateHint.Tankbuster);
+        ComponentCondition<MortalSlayer>(id + 0x11u, 3f, static comp => comp.NumCasts > 3, "Orbs 2")
+            .SetHint(StateMachine.StateHint.Tankbuster);
+        ComponentCondition<MortalSlayer>(id + 0x12u, 3f, static comp => comp.NumCasts > 5, "Orbs 3")
+            .SetHint(StateMachine.StateHint.Tankbuster);
+        ComponentCondition<MortalSlayer>(id + 0x13u, 3f, static comp => comp.NumCasts > 7, "Orbs 4")
+            .DeactivateOnExit<MortalSlayerRoleHints>()
+            .DeactivateOnExit<MortalSlayer>()
+            .SetHint(StateMachine.StateHint.Tankbuster);
     }
 
-    private void ActivateMechanics(State state)
+    private void GrotesquerieAct1(uint id, float delay)
     {
-        state.ActivateOnEnter<TimelineEvents>()
-        .ActivateOnEnter<Slaughtershed>()
-        .ActivateOnEnter<TheFixer>()
-        .ActivateOnEnter<MortalSlayer>()
-        .ActivateOnEnter<BurstingGrotesquerieAct1>()
-        .ActivateOnEnter<SharedGrotesquerieAct1>()
-        .ActivateOnEnter<DirectedGrotesquerieAct1>()
-        .ActivateOnEnter<PhagocyteSpotlight0>()
-        .ActivateOnEnter<RavenousReach1>()
-        .ActivateOnEnter<DramaticLysis0>()
-        .ActivateOnEnter<FourthWallFusion0>()
-        .ActivateOnEnter<Burst>()
-        .ActivateOnEnter<VisceralBurst>()
-        .ActivateOnEnter<FourthWallFusion2>()
-        .ActivateOnEnter<GrotesquerieAct2>()
-        .ActivateOnEnter<PhagocyteSpotlight1>()
-        .ActivateOnEnter<CruelCoil>()
-        .ActivateOnEnter<unk_46194>()
-        .ActivateOnEnter<DramaticLysis2>()
-        .ActivateOnEnter<UnmitigatedExplosion>()
-        .ActivateOnEnter<Constrictor>()
-        .ActivateOnEnter<Splattershed2>()
-        .ActivateOnEnter<GrotesquerieAct3>()
-        .ActivateOnEnter<GrandEntrance1>()
-        .ActivateOnEnter<GrandEntrance3>()
-        .ActivateOnEnter<GrandEntrance0>()
-        .ActivateOnEnter<BringDownTheHouse0>()
-        .ActivateOnEnter<BringDownTheHouse1>()
-        .ActivateOnEnter<DramaticLysis1>()
-        .ActivateOnEnter<SplitScourge>()
-        .ActivateOnEnter<VenomousScourge>()
-        .ActivateOnEnter<GrandEntrance2>()
-        .ActivateOnEnter<BringDownTheHouse2>()
-        .ActivateOnEnter<GrotesquerieCurtainCall>()
-        .ActivateOnEnter<Slaughtershed0>()
-        .ActivateOnEnter<DramaticLysis4>()
-        .ActivateOnEnter<DramaticLysis>()
-        .ActivateOnEnter<FourthWallFusion1>()
-        .ActivateOnEnter<RaptorKnuckles2>()
-        .ActivateOnEnter<SerpentineScourge2>()
-        .ActivateOnEnter<RefreshingOverkill2>()
-        .ActivateOnEnter<RefreshingOverkill1>()
-        .ActivateOnEnter<unk_48028>()
-        .ActivateOnEnter<unk_46395>()
-        .ActivateOnEnter<ArcadiaAflame>()
-        .ActivateOnEnter<TopTierSlam1>()
-        .ActivateOnEnter<WingedScourge2>()
-        .ActivateOnEnter<MightyMagic1>()
-        .ActivateOnEnter<EsotericFinisher>()
-        .ActivateOnEnter<FirefallSplash1>()
-        .ActivateOnEnter<ManaBurst1>()
-        .ActivateOnEnter<HeavySlam0>()
-        .ActivateOnEnter<UnmitigatedImpact>()
-        .ActivateOnEnter<HeavySlam2>();
+        Cast(id, AID.GrotesquerieAct1, delay, 3f)
+            .ActivateOnEnter<PhagocyteSpotlight>()
+            .ActivateOnEnter<Act1Assignments>()
+            .ActivateOnEnter<RavenousReach>();
+
+        ComponentCondition<PhagocyteSpotlight>(id + 0x10u, 6.3f, static comp => comp.NumBaits != 0, "Puddles start");
+        ComponentCondition<PhagocyteSpotlight>(id + 0x11u, 6f, static comp => comp.Finished, "Puddles end");
+        ComponentCondition<RavenousReach>(id + 0x20u, 5.7f, static comp => comp.NumCasts != 0, "Half-arena cleave")
+            .ActivateOnEnter<Act1StackSpread>()
+            .ActivateOnEnter<DirectedGrotesquerie>()
+            .DeactivateOnExit<RavenousReach>()
+            .DeactivateOnExit<PhagocyteSpotlight>();
+        ComponentCondition<Act1StackSpread>(id + 0x21u, 0.3f, static comp => comp.NumCasts != 0, "Stack/spread + cones")
+            .DeactivateOnExit<Act1StackSpread>()
+            .DeactivateOnExit<DirectedGrotesquerie>()
+            .DeactivateOnExit<Act1Assignments>()
+            .SetHint(StateMachine.StateHint.Raidwide);
+
+        ComponentCondition<Burst>(id + 0x30u, 8.7f, static comp => comp.NumCasts != 0, "Big puddles")
+            .ActivateOnEnter<Burst>()
+            .ActivateOnEnter<VisceralBurst>()
+            .ActivateOnEnter<FourthWallFusion>()
+            .DeactivateOnExit<Burst>();
+        ComponentCondition<VisceralBurst>(id + 0x31u, 0.5f, static comp => comp.NumCasts != 0, "Party stack + tankbusters")
+            .DeactivateOnExit<VisceralBurst>()
+            .DeactivateOnExit<FourthWallFusion>()
+            .SetHint(StateMachine.StateHint.Tankbuster | StateMachine.StateHint.Raidwide);
+
+        TheFixer(id + 0x100u, 5.1f);
+    }
+
+    private void GrotesquerieAct2(uint id, float delay)
+    {
+        Cast(id, AID.GrotesquerieAct2, delay, 3f)
+            .ActivateOnEnter<PhagocyteSpotlightFixed>()
+            .ActivateOnEnter<Act2Assignments>()
+            .ActivateOnEnter<CruelCoil>()
+            .ActivateOnEnter<Constrictor>()
+            .ActivateOnEnter<RoilingMass>()
+            .ActivateOnEnter<CellChainSpread>()
+            .ActivateOnEnter<CellChains>();
+
+        CastMulti(id + 0x100u, [AID.CruelCoilBoss1, AID.CruelCoilBoss2, AID.CruelCoilBoss3, AID.CruelCoilBoss4], 12.1f, 3f, "Pull to middle");
+
+        ComponentCondition<CellChains>(id + 0x110u, 11.9f, static comp => comp.NumChains > 0, "Chains 1")
+            .DeactivateOnExit<PhagocyteSpotlightFixed>();
+        ComponentCondition<CellChains>(id + 0x111u, 5f, static comp => comp.NumChains > 1, "Chains 2");
+        ComponentCondition<RoilingMass>(id + 0x112u, 0.8f, static comp => comp.BlobCasts > 0, "Blob tower 1");
+        ComponentCondition<CellChains>(id + 0x113u, 4.2f, static comp => comp.NumChains > 2, "Chains 3");
+        ComponentCondition<RoilingMass>(id + 0x114u, 0.8f, static comp => comp.BlobCasts > 1, "Blob tower 2");
+        ComponentCondition<CellChains>(id + 0x115u, 4.2f, static comp => comp.NumChains > 3, "Chains 4");
+        ComponentCondition<RoilingMass>(id + 0x116u, 0.8f, static comp => comp.BlobCasts > 2, "Blob tower 3");
+        ComponentCondition<RoilingMass>(id + 0x117u, 5f, static comp => comp.BlobCasts > 3, "Blob tower 4");
+
+        ComponentCondition<Constrictor>(id + 0x200u, 9f, static comp => comp.NumCasts != 0, "Out of the coil")
+            .DeactivateOnExit<CellChains>()
+            .DeactivateOnExit<CellChainSpread>()
+            .DeactivateOnExit<RoilingMass>()
+            .DeactivateOnExit<Constrictor>()
+            .DeactivateOnExit<CruelCoil>()
+            .DeactivateOnExit<Act2Assignments>();
+    }
+
+    private void Splattershed(uint id, float delay)
+    {
+        CastMulti(id, [AID.SplattershedBoss1, AID.SplattershedBoss2], delay, 3f)
+            .ActivateOnEnter<Splattershed>();
+        ComponentCondition<Splattershed>(id + 0x02u, 2.5f, static comp => comp.NumCasts != 0, "Raidwide")
+            .DeactivateOnExit<Splattershed>()
+            .SetHint(StateMachine.StateHint.Raidwide);
+    }
+
+    private void GrotesquerieAct3(uint id, float delay)
+    {
+        Splattershed(id, delay);
+
+        Cast(id + 0x100u, AID.GrotesquerieAct3, 14.8f, 3f)
+            .ActivateOnEnter<GrandEntrance>()
+            .ActivateOnEnter<BringDownTheHouse>()
+            .ActivateOnEnter<BringDownTheHouseSmall>()
+            .ActivateOnEnter<BringDownTheHouseMedium>()
+            .ActivateOnEnter<BringDownTheHouseLarge>()
+            .ActivateOnEnter<MetamitosisPreview>()
+            .ActivateOnEnter<MitoticPhase>()
+            .ActivateOnEnter<Metamitosis>()
+            .ExecOnEnter<MitoticPhase>(static comp => comp.EnableHints = false);
+        Targetable(id + 0x102u, false, 3.1f, "Boss disappears");
+
+        ComponentCondition<BringDownTheHouse>(id + 0x110u, 7f, static comp => comp.Platforms, "Platforms")
+            .ExecOnExit<MitoticPhase>(static comp => comp.EnableHints = true)
+            .DeactivateOnExit<BringDownTheHouseSmall>()
+            .DeactivateOnExit<BringDownTheHouseMedium>()
+            .DeactivateOnExit<BringDownTheHouseLarge>()
+            .DeactivateOnExit<GrandEntrance>();
+        ComponentCondition<MitoticPhase>(id + 0x120u, 2.6f, static comp => comp.NumCasts != 0, "Spreads")
+            .DeactivateOnExit<MitoticPhase>()
+            .SetHint(StateMachine.StateHint.Raidwide);
+        ComponentCondition<Metamitosis>(id + 0x130u, 0.2f, static comp => comp.NumCasts != 0, "Towers")
+            .ActivateOnEnter<SplitScourge>()
+            .DeactivateOnExit<Metamitosis>()
+            .DeactivateOnExit<MetamitosisPreview>()
+            .SetHint(StateMachine.StateHint.Raidwide);
+        Targetable(id + 0x140u, true, 2.5f, "Boss reappears");
+
+        ComponentCondition<SplitScourge>(id + 0x200u, 7.4f, static comp => comp.NumCasts != 0, "Line tankbusters")
+            .DeactivateOnExit<SplitScourge>()
+            .SetHint(StateMachine.StateHint.Tankbuster);
+        ComponentCondition<VenomousScourge>(id + 0x210u, 2.4f, static comp => comp.NumCasts != 0, "East/west baits")
+            .ActivateOnEnter<VenomousScourge>()
+            .DeactivateOnExit<VenomousScourge>()
+            .SetHint(StateMachine.StateHint.Raidwide);
+
+        TheFixer(id + 0x300u, 4.3f);
+    }
+
+    private void GrotesquerieCurtainCall(uint id, float delay)
+    {
+        Cast(id, AID.GrotesquerieCurtainCall, delay, 3f)
+            .ActivateOnEnter<RavenousReach>()
+            .ActivateOnEnter<PhagocyteSpotlight>()
+            .ActivateOnEnter<CurtainCallSpread>()
+            .ExecOnEnter<PhagocyteSpotlight>(static comp => comp.FinalBaitDelay = 7d);
+
+        ComponentCondition<PhagocyteSpotlight>(id + 0x10u, 1f, static comp => comp.NumBaits != 0, "Puddles start");
+        ComponentCondition<PhagocyteSpotlight>(id + 0x11u, 8f, static comp => comp.Finished, "Puddles end")
+            .ExecOnExit<CurtainCallSpread>(static comp => comp.Draw = true);
+        ComponentCondition<RavenousReach>(id + 0x20u, 5.8f, static comp => comp.NumCasts != 0, "Half-arena cleave")
+            .DeactivateOnExit<RavenousReach>()
+            .DeactivateOnExit<PhagocyteSpotlight>();
+        ComponentCondition<CurtainCallSpread>(id + 0x30u, 0.4f, static comp => comp.NumFinished != 0, "Spreads")
+            .ActivateOnEnter<Burst>()
+            .ActivateOnEnter<CurtainCallChains>()
+            .ExecOnEnter<Burst>(static comp => comp.Risky = false)
+            .DeactivateOnExit<CurtainCallSpread>()
+            .SetHint(StateMachine.StateHint.Raidwide);
+
+        ComponentCondition<CurtainCallChains>(id + 0x40u, 4.8f, static comp => comp.TethersAssigned, "Chains appear")
+            .ActivateOnEnter<CellChainSpread>();
+        Timeout(id + 0x43u, 3f, "Break chains")
+            .ExecOnExit<Burst>(static comp => comp.Risky = true);
+        ComponentCondition<Burst>(id + 0x50u, 4.9f, static comp => comp.NumCasts != 0, "Safe corners")
+            .DeactivateOnExit<Burst>()
+            .DeactivateOnExit<CellChainSpread>()
+            .DeactivateOnExit<CurtainCallChains>()
+            .DeactivateOnExit<BringDownTheHouse>();
+
+        Splattershed(id + 0x100u, 3.7f);
+    }
+
+    private void Slaughtershed(uint id, float delay)
+    {
+        CastMulti(id, [AID.SlaughtershedBoss1, AID.SlaughtershedBoss2], delay, 3f)
+            .ActivateOnEnter<Slaughtershed>()
+            .ActivateOnEnter<Burst>()
+            .ActivateOnEnter<SlaughtershedStackSpread>()
+            .ActivateOnEnter<SerpentineScourge>()
+            .ActivateOnEnter<RaptorKnuckles>()
+            .ActivateOnEnter<ArmCounter>();
+        ComponentCondition<Slaughtershed>(id + 0x02u, 2.5f, static comp => comp.NumCasts != 0, "Raidwide")
+            .DeactivateOnExit<Slaughtershed>()
+            .SetHint(StateMachine.StateHint.Raidwide);
+        ComponentCondition<SlaughtershedStackSpread>(id + 0x03u, 8.7f, static comp => comp.NumFinishedSpreads != 0 || comp.NumFinishedStacks != 0, "Stack/spread")
+            .DeactivateOnExit<SlaughtershedStackSpread>()
+            .SetHint(StateMachine.StateHint.Raidwide);
+        ComponentCondition<Burst>(id + 0x04u, 0.5f, static comp => comp.NumCasts != 0, "Safe corners")
+            .ExecOnExit<SerpentineScourge>(static comp => comp.Draw = true)
+            .ExecOnExit<RaptorKnuckles>(static comp => comp.Draw = true)
+            .DeactivateOnExit<Burst>();
+
+        ComponentCondition<ArmCounter>(id + 0x10u, 6.1f, static comp => comp.NumCasts > 0, "Left/right 1");
+        ComponentCondition<ArmCounter>(id + 0x11u, 4.6f, static comp => comp.NumCasts > 1, "Left/right 2")
+            .DeactivateOnExit<SerpentineScourge>()
+            .DeactivateOnExit<RaptorKnuckles>()
+            .DeactivateOnExit<ArmCounter>();
     }
 }

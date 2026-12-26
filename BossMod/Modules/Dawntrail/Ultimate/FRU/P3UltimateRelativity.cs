@@ -418,7 +418,10 @@ sealed class P3UltimateRelativity(BossModule module) : Components.CastCounter(mo
 
 sealed class P3UltimateRelativityDarkFireUnholyDarkness(BossModule module) : Components.UniformStackSpread(module, 6f, 8f, 5)
 {
-    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints) { } // handled by main component
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        FRUPredictedDamage.AddStackSpread(hints, Module, this);
+    }
 
     public override void OnStatusGain(Actor actor, ref ActorStatus status)
     {
@@ -499,7 +502,10 @@ sealed class P3UltimateRelativitySinboundMeltdownBait(BossModule module) : Compo
         }
     }
 
-    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints) { } // handled by main component
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        FRUPredictedDamage.AddBaits(hints, Module, this, AIHints.PredictedDamageType.Raidwide);
+    }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
@@ -668,6 +674,15 @@ sealed class P3UltimateRelativityShadoweye(BossModule module) : Components.Gener
             }
         }
         return CollectionsMarshal.AsSpan(relevantEyes);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        if (_eyes.Count != 0)
+        {
+            FRUPredictedDamage.AddParty(hints, Module, _activation.AddSeconds(3.1d));
+        }
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)

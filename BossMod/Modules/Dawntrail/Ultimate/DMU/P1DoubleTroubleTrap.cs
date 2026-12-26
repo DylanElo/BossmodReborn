@@ -7,6 +7,8 @@ class DoubleTroubleTrapStacks(BossModule module) : Components.UniformStackSpread
     public bool resolving = false;
     protected readonly DMUConfig dmuConfig = Service.Config.Get<DMUConfig>();
     public int NumCasts = 0;
+    public bool Resolved => NumCasts >= 2 || NumCasts != 0 && !Active;
+    private const double HitDelay = 0.1d;
 
     public override void OnStatusGain(Actor actor, ref ActorStatus status)
     {
@@ -33,22 +35,34 @@ class DoubleTroubleTrapStacks(BossModule module) : Components.UniformStackSpread
 
             if (actor.Role is Role.Tank or Role.Healer)
             {
-                AddStack(actor, status.ExpireAt, ~allowedSupports);
+                AddStack(actor, status.ExpireAt.AddSeconds(HitDelay), ~allowedSupports);
             }
 
             if (actor.Role is Role.Melee or Role.Ranged)
             {
-                AddStack(actor, status.ExpireAt, ~allowedDDs);
+                AddStack(actor, status.ExpireAt.AddSeconds(HitDelay), ~allowedDDs);
             }
         }
     }
 
-    public override void OnStatusLose(Actor actor, ref ActorStatus status)
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
-        if (status.ID == (uint)SID.DoubleTroubleTrap)
+        if (spell.Action.ID == (uint)AID.DoubleTroubleTrapStack)
         {
-            Stacks.RemoveAll(s => s.Target == actor);
-            NumCasts++;
+            NumCasts += Stacks.RemoveAll(s => s.Target.InstanceID == spell.MainTargetID);
+        }
+    }
+
+    public override void Update()
+    {
+        for (var i = Stacks.Count - 1; i >= 0; --i)
+        {
+            ref var stack = ref Stacks.Ref(i);
+            if (stack.Target.IsDead || WorldState.CurrentTime > stack.Activation.AddSeconds(1d))
+            {
+                Stacks.RemoveAt(i);
+                ++NumCasts;
+            }
         }
     }
 
@@ -91,6 +105,8 @@ class DoubleTroubleTrapStacks(BossModule module) : Components.UniformStackSpread
             return;
         }
 
+        AddStackPrediction(hints);
+
         if (dmuConfig.DoubleTrouble == DMUConfig.P1DoubleTroubleStrategy.DoubleTroubleNone)
         {
             return;
@@ -119,6 +135,14 @@ class DoubleTroubleTrapStacks(BossModule module) : Components.UniformStackSpread
         }
 
         hints.AddForbiddenZone(new SDInvertedCircle(safeSpot, PositionAIRadius.PRECISE), activation);
+    }
+
+    protected void AddStackPrediction(AIHints hints)
+    {
+        if (Stacks.Count != 0)
+        {
+            hints.AddPredictedDamage(Raid.WithSlot(false, true, true).Mask(), Stacks[0].Activation, AIHints.PredictedDamageType.Shared);
+        }
     }
 
     public override PlayerPriority CalcPriority(int pcSlot, Actor pc, int playerSlot, Actor player, ref uint customColor)

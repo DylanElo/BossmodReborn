@@ -8,16 +8,14 @@ sealed class PluginCommands : IDisposable
     private readonly MainDebugWindow debugWindow;
     private readonly ReplayManagementWindow replayWindow;
     private readonly PlanWindow planWindow;
-    private readonly AI.AIManager ai;
     private readonly PlanManager planner;
 
-    public PluginCommands(Action<string> openSettings, MainDebugWindow debugWindow, ReplayManagementWindow replayWindow, PlanWindow planWindow, AI.AIManager ai, PlanManager planner)
+    public PluginCommands(Action<string> openSettings, MainDebugWindow debugWindow, ReplayManagementWindow replayWindow, PlanWindow planWindow, PlanManager planner)
     {
         this.openSettings = openSettings;
         this.debugWindow = debugWindow;
         this.replayWindow = replayWindow;
         this.planWindow = planWindow;
-        this.ai = ai;
         this.planner = planner;
         Service.CommandManager.AddHandler("/bmr", new Dalamud.Game.Command.CommandInfo(OnCommand) { HelpMessage = "Show boss mod settings UI" });
     }
@@ -41,7 +39,11 @@ sealed class PluginCommands : IDisposable
                 debugWindow.BringToFront();
                 break;
             case "CFG":
-                var output = Service.Config.ConsoleCommand(new ArraySegment<string>(split, 1, split.Length - 1));
+                var cfgArgs = args.TrimStart();
+                cfgArgs = cfgArgs.Length > 3 ? cfgArgs[3..].Trim() : "";
+                var output = split.Length > 1 && !ConfigCommand.IsVerb(split[1])
+                    ? Service.Config.ConsoleCommand(new ArraySegment<string>(split, 1, split.Length - 1))
+                    : ConfigCommand.Run(Service.Config, cfgArgs);
                 foreach (var msg in output)
                 {
                     Service.ChatGui.Print(msg);
@@ -98,21 +100,18 @@ sealed class PluginCommands : IDisposable
 
     private static void ResetColors()
     {
-        var defaultConfig = ColorConfig.DefaultConfig;
         var currentConfig = Service.Config.Get<ColorConfig>();
         var fields = GeneratedConfigMetadata.Get<ColorConfig>().Fields;
         var len = fields.Length;
         for (var i = 0; i < len; ++i)
         {
             var field = fields[i];
-            var value = field.Getter(defaultConfig);
-            if (value is Color or Color[])
+            if (field.FieldType == typeof(Color) || field.FieldType == typeof(Color[]))
             {
-                field.Setter(currentConfig, value);
+                Service.Config.Reset(currentConfig, field);
             }
         }
 
-        currentConfig.Modified.Fire();
         Service.Log("Colors have been reset to default values.");
     }
 
@@ -139,64 +138,17 @@ sealed class PluginCommands : IDisposable
         switch (cmd.Length > 1 ? cmd[1].ToUpperInvariant() : "")
         {
             case "CLEAR":
-                Service.Log($"Console: clearing preset '{ai.Preset?.Name ?? "<n/a>"}' and resuming plan");
+                Service.Log("Console: resuming plan");
                 planner.PlanSuspended = false;
-                ai.SetPreset(null, true);
                 break;
             case "DISABLE":
                 Service.Log("Console: suspending plan");
                 planner.PlanSuspended = true;
                 break;
-            case "SET":
-                if (cmd.Length <= 2)
-                {
-                    Service.Log("Specify an autorotation preset name.");
-                }
-                else
-                {
-                    ParseAutorotationSetCommand(cmd[1..], false);
-                }
-
-                break;
-            case "TOGGLE":
-                ParseAutorotationSetCommand(cmd.Length > 2 ? cmd[1..] : [""], true);
-                break;
             case "UI":
                 planWindow.SetVisible(!planWindow.IsOpen);
                 break;
         }
-    }
-
-    private void ParseAutorotationSetCommand(string[] presetName, bool toggle)
-    {
-        if (presetName.Length < 2)
-        {
-            Service.Log("No valid preset name provided.");
-            return;
-        }
-
-        var userInput = string.Join(" ", presetName, 1, presetName.Length - 1).Trim();
-        if (userInput == "null" || string.IsNullOrWhiteSpace(userInput))
-        {
-            ai.SetPreset(null, true);
-            Service.Log("Cleared the preset.");
-            return;
-        }
-
-        var preset = ai.FindPreset(userInput);
-        if (preset == null)
-        {
-            Service.ChatGui.PrintError($"Failed to find preset '{userInput}'");
-            return;
-        }
-
-        var newPreset = toggle && ai.Preset == preset ? null : preset;
-        Service.Log($"Console: {(toggle ? "toggle" : "set")} changes preset from '{ai.Preset?.Name ?? "<n/a>"}' to '{newPreset?.Name ?? "<n/a>"}'");
-        if (newPreset != null)
-        {
-            planner.PlanSuspended = false;
-        }
-        ai.SetPreset(newPreset, true);
     }
 
     private static bool ToggleRadar(string[] messageData)

@@ -18,6 +18,7 @@ sealed class Ex5NecronStates : StateMachineBuilder
             return doom?.NumDooms > 0 && module.PrimaryActor.IsTargetable;
         }
         SimplePhase(default, Phase1, "P1")
+            .ActivateOnEnter<WTFDIGPositions>()
             .ActivateOnEnter<Intermission>()
             .Raw.Update = () => module.PrimaryActor.IsDead || IntermissionStarted();
         SimplePhase(1u, Intermission, "P2")
@@ -239,6 +240,7 @@ sealed class Ex5NecronStates : StateMachineBuilder
             .ActivateOnEnter<ChokingGraspHealer>()
             .ActivateOnEnter<ChillingFingers>()
             .ActivateOnEnter<ChokingGrasp3>()
+            .ActivateOnEnter<NecroticPulse>()
             .ActivateOnEnter<Slow>();
         ComponentCondition<Prisons>(id + 0x10u, 50f, static comp => comp.Doomed == default, "Prison end");
         Targetable(id + 0x20u, true, 2.1f, "Boss targetable")
@@ -276,7 +278,7 @@ sealed class Ex5NecronStates : StateMachineBuilder
             var desc = $"AOE resolve {i}";
             var casts = i;
             var hints = 4 - i;
-            var cond = ComponentCondition<Aetherblight>(offset, time, i == 1 ? comp => comp.NumCasts == casts : comp => comp.Hints.Count == hints, desc);
+            var cond = ComponentCondition<Aetherblight>(offset, time, i == 1 ? comp => comp.NumCasts >= casts : comp => comp.Hints.Count == hints, desc);
             if (i == 1)
             {
                 cond
@@ -318,6 +320,7 @@ sealed class Ex5NecronStates : StateMachineBuilder
                 cond
                     .DeactivateOnExit<CircleOfLives>()
                     .ExecOnExit<Aetherblight>(static comp => comp.Show = true)
+                    .ExecOnExit<Aetherblight>(static comp => comp.UpdateAOEs(6.6d))
                     .ActivateOnExit<Shockwave>();
             }
         }
@@ -362,8 +365,7 @@ sealed class Ex5NecronStates : StateMachineBuilder
         ComponentCondition<CircleOfLives>(id + 0x30u, 4.9f, static comp => comp.NumCasts == 3, "Donut AOE 3");
         ComponentCondition<Invitation>(id + 0x40u, 4.9f, static comp => comp.NumCasts == 3, "Line AOE (prison!) 2");
         ComponentCondition<CircleOfLives>(id + 0x50u, 0.1f, static comp => comp.NumCasts == 4, "Donut AOE 4")
-            .DeactivateOnExit<CircleOfLives>();
-        ComponentCondition<Invitation>(id + 0x20u, 2.7f, static comp => comp.NumCasts != 0, "Line AOE (prison!)")
+            .DeactivateOnExit<CircleOfLives>()
             .DeactivateOnExit<Invitation>();
     }
 }

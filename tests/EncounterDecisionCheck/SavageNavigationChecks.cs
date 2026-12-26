@@ -189,9 +189,9 @@ internal static partial class EncounterChecks
     {
         using var f = new Fixture("M12SLindwurm");
         AssignNavigationParty(f);
-        var reach = f.Activate("BossMod.Dawntrail.Savage.M12SLindwurm.RavenousReach1");
-        var curtain = f.Activate("BossMod.Dawntrail.Savage.M12SLindwurm.GrotesquerieCurtainCall");
-        StartNavigationCast(f, f.Boss, (uint)M12.AID.RavenousReach1, 10.3f);
+        var reach = f.Activate("BossMod.Dawntrail.Savage.M12SLindwurm.RavenousReach");
+        var curtain = f.Activate("BossMod.Dawntrail.Savage.M12SLindwurm.CurtainCallSpread");
+        StartNavigationCast(f, f.Boss, (uint)M12.AID.RavenousReach, 10.3f);
         var player = f.World.Party[0]!;
         f.Status(player, 0, new((uint)M12.SID.RottingFlesh, 0, f.Now.AddSeconds(12), 0));
         var inside = new WPos(100, 110);
@@ -203,29 +203,29 @@ internal static partial class EncounterChecks
         {
             f.FinishCast(f.Boss);
             var rotation = degrees.Degrees();
-            StartNavigationCast(f, f.Boss, (uint)M12.AID.RavenousReach1, 10.3f, rotation);
+            StartNavigationCast(f, f.Boss, (uint)M12.AID.RavenousReach, 10.3f, rotation);
             var hit = f.Module.Center + 10f * rotation.ToDirection();
             var miss = f.Module.Center + 10f * (rotation + 90f.Degrees()).ToDirection();
             var hints = f.ModuleHints(0, PartyRolesConfig.Assignment.MT);
             Check(!NavigationForbidden(hints, hit) && NavigationForbidden(hints, miss), $"M12: combined required-hit hint rotates with actual {degrees} degree cone");
         }
         f.FinishCast(f.Boss);
-        StartNavigationCast(f, f.Boss, (uint)M12.AID.RavenousReach1, 10.3f);
+        StartNavigationCast(f, f.Boss, (uint)M12.AID.RavenousReach, 10.3f);
         f.Status(player, 1, new((uint)M12.SID.BondsOfFleshAlpha, 0, f.Now.AddSeconds(3), 0));
         Check(f.Hints(curtain, 0).ForbiddenZones.Count == 0, "M12: pending chains do not pull uncleansed player out of required cone");
         f.Status(player, 0, default);
         Check(NavigationForbidden(f.Hints(curtain, 0), new(115, 100)), "M12: after cleanse regroup before actual chain transformation");
         Check(NavigationForbidden(f.Hints(reach, 0), inside), "M12: losing cleanse status immediately restores generic cone safety");
-        f.EventCast(f.Boss, (uint)M12.AID.RavenousReach1);
+        f.EventCast(f.Boss, (uint)M12.AID.RavenousReach);
         f.FinishCast(f.Boss);
-        var sludge = f.Activate("BossMod.Dawntrail.Savage.M12SLindwurm.DramaticLysis1");
+        var sludge = f.Activate("BossMod.Dawntrail.Savage.M12SLindwurm.Burst");
         var helper = f.AddActor(0x600, 0, ActorType.Enemy, Class.None, new(100, 100));
-        StartNavigationCast(f, helper, (uint)M12.AID.DramaticLysis1, 5);
+        StartNavigationCast(f, helper, (uint)M12.AID.Burst, 5);
         foreach (var slot in Enumerable.Range(0, 8))
         {
             var actor = f.World.Party[slot]!;
             f.Status(actor, 1, default);
-            f.Status(actor, 2, new(slot < 4 ? (uint)M12.SID.UnbreakableFlesh0 : (uint)M12.SID.UnbreakableFlesh1, 0, f.Now.AddSeconds(10), 0));
+            f.Status(actor, 2, new(slot < 4 ? (uint)M12.SID.UnbreakableFleshAlpha : (uint)M12.SID.UnbreakableFleshBeta, 0, f.Now.AddSeconds(10), 0));
             var hints = f.ModuleHints(slot, (PartyRolesConfig.Assignment)slot);
             var west = new WPos(82, 88 + 8 * (slot % 4));
             var east = new WPos(118, 88 + 8 * (slot % 4));

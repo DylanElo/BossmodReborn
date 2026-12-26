@@ -10,6 +10,7 @@ sealed class P5PolarizingStrikes(BossModule module) : Components.GenericAOEs(mod
     private readonly BitMask[] _forbidden = [default, default];
     private Actor? _source;
     private bool _baitsActive;
+    private DateTime _activation;
 
     private static readonly AOEShapeRect _shape = new(100f, 3f);
 
@@ -81,6 +82,11 @@ sealed class P5PolarizingStrikes(BossModule module) : Components.GenericAOEs(mod
             return;
         }
 
+        if (_activation != default)
+        {
+            FRUPredictedDamage.AddParty(hints, Module, _activation, AIHints.PredictedDamageType.Shared);
+        }
+
         if (_aoes.Count > 0)
             base.AddAIHints(slot, actor, assignment, hints); // lingering lines
         if (WaitSpot(assignment) is WPos spot)
@@ -136,6 +142,7 @@ sealed class P5PolarizingStrikes(BossModule module) : Components.GenericAOEs(mod
             case (uint)AID.PolarizingPaths:
                 _source = caster;
                 _baitsActive = true;
+                _activation = Module.CastFinishAt(spell, 0.5d);
                 break;
             case (uint)AID.CruelPathOfLightBait:
             case (uint)AID.CruelPathOfDarknessBait:
@@ -151,6 +158,7 @@ sealed class P5PolarizingStrikes(BossModule module) : Components.GenericAOEs(mod
             case (uint)AID.CruelPathOfLightBait:
             case (uint)AID.CruelPathOfDarknessBait:
                 ++NumCasts;
+                _activation = default;
                 _aoes.RemoveAll(a => a.Activation < WorldState.CurrentTime); // a missed afterglow event must not leave a line behind
                 _aoes.Add(new(_shape, caster.Position, caster.Rotation, WorldState.FutureTime(2d)));
                 break;

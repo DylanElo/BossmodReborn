@@ -1,5 +1,6 @@
 namespace BossMod.Dawntrail.Savage;
 
+[ConfigKey("encounter.arcadiongame8")]
 [ConfigDisplay(Order = 0x111, Parent = typeof(DawntrailConfig))]
 public sealed class ArcadionGame8Config() : ConfigNode()
 {

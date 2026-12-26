@@ -36,17 +36,37 @@ sealed class P5ParadiseRegainedTowers(BossModule module) : Components.GenericTow
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        base.AddHints(slot, actor, hints);
+        if (actor.Role != Role.Tank || Towers.Count != 0 && Towers[0].IsInside(actor))
+        {
+            base.AddHints(slot, actor, hints);
+        }
+
         // The bait component ends with the second cleave; retain the original MT
         // so the final tower still provides the Mana aggro/facing handoff reminder.
         if (NumCasts == 2 && Towers.Count != 0 && _firstTank != null && actor.Role == Role.Tank)
             hints.Add(actor == _firstTank
                 ? "After last tower: Provoke and face the boss North"
                 : "After last tower: return aggro to the original MT", false);
+
+        if (!Service.Config.Get<FRUConfig>().UseNAUR || Towers.Count == 0)
+        {
+            return;
+        }
+
+        var assignment = FRUNaur.Assignment(Module, slot);
+        if (assignment is PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.H2)
+        {
+            hints.Add("NAUR: soak the first tower (relative S), then move in relative N", false);
+        }
+        else if (assignment is PartyRolesConfig.Assignment.M1 or PartyRolesConfig.Assignment.M2 or PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.R2)
+        {
+            hints.Add($"NAUR: hug the sides of the first tower, then soak the {(FRUNaur.IsGroup1(assignment) ? "left" : "right")} tower", false);
+        }
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
+        FRUPredictedDamage.AddTowers(hints, Module, this);
         if (Service.Config.Get<FRUConfig>().UseNAUR)
         {
             if (NAURSpot(slot, actor, assignment) is { } spot)
@@ -229,6 +249,7 @@ sealed class P5ParadiseRegainedBaits(BossModule module) : Components.GenericBait
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
+        FRUPredictedDamage.AddBaits(hints, Module, this, AIHints.PredictedDamageType.Tankbuster);
         base.AddAIHints(slot, actor, assignment, hints);
         if (_config.ManaP4Active && _source != null && _firstTarget != null && _curCleave != null)
         {

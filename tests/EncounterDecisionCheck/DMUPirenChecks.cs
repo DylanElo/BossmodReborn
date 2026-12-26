@@ -19,6 +19,8 @@ internal static partial class EncounterChecks
                         CheckPirenTowers(supportStack, dpsStack, supportCone, rotation);
         CheckPirenCloneWait(false);
         CheckPirenCloneWait(true);
+        foreach (var supportSpread in new[] { true, false })
+            CheckPirenEvenSameMarkerPairs(supportSpread);
         Service.Config.Get<DMUConfig>().YarnPirenStrategy = false;
     }
 
@@ -227,5 +229,62 @@ internal static partial class EncounterChecks
         if (future)
             Check(kickHints.ForbiddenZones.Any(z => z.shapeDistance.Distance(destination) < 0),
                 "DMU Piren future kick actually forbids old waiting side after snapshot");
+    }
+
+    private static void CheckPirenEvenSameMarkerPairs(bool supportSpread)
+    {
+        using var f = new Fixture("DMU");
+        DMUParty(f);
+        var shapes = f.Activate("BossMod.Dawntrail.Ultimate.DMU.ForsakenShapes");
+        var towers = (GenericTowers)f.Activate("BossMod.Dawntrail.Ultimate.DMU.PathOfLight");
+        var helper = f.AddActor(0x300, (uint)OID.Helper, ActorType.Enemy, Class.None, new(100, 100));
+        // Party slots: 0=MT, 1=OT, 2=H1, 3=H2, 4=M1, 5=M2, 6=R1, 7=R2.
+        for (var wave = 1; wave <= 6; ++wave)
+        {
+            var alternate = wave is >= 4 and <= 7;
+            var tank = alternate ? 1 : 0;
+            var healer = tank + 2;
+            var melee = alternate ? 5 : 4;
+            var ranged = melee + 2;
+            uint[] icons;
+            if ((wave & 1) != 0)
+            {
+                icons = Enumerable.Range(0, 8).Select(slot => slot < 4 ? (uint)IconID.TowerConeIcon : (uint)IconID.TowerSpreadIcon).ToArray();
+                icons[tank] = icons[melee] = (uint)IconID.TowerStackIcon;
+            }
+            else
+            {
+                // Even wave where both supports share one marker and both DPS share the opposite marker.
+                icons = Enumerable.Repeat((uint)IconID.TowerSpreadIcon, 8).ToArray();
+                var supportIcon = supportSpread ? (uint)IconID.TowerSpreadIcon : (uint)IconID.TowerConeIcon;
+                var dpsIcon = supportSpread ? (uint)IconID.TowerConeIcon : (uint)IconID.TowerSpreadIcon;
+                icons[healer] = icons[tank] = supportIcon;
+                icons[melee] = icons[ranged] = dpsIcon;
+            }
+            for (var slot = 0; slot < 8; ++slot)
+                f.World.Execute(new ActorState.OpIcon(f.World.Party[slot]!.InstanceID, icons[slot], 0));
+            shapes.Update();
+            if ((wave & 1) == 0)
+            {
+                var left = (BitMask)shapes.GetType().GetField("swSoakers")!.GetValue(shapes)!;
+                var right = (BitMask)shapes.GetType().GetField("seSoakers")!.GetValue(shapes)!;
+                // Per-marker priority H > T > M > R:
+                // - supportSpread=true: Circles H>T -> SW=H, SE=T; Cones M>R -> SW=M, SE=R.
+                // - supportSpread=false: Cones H>T -> SW=H, SE=T; Circles M>R -> SW=M, SE=R.
+                var expectedLeft = new BitMask((1ul << healer) | (1ul << melee));
+                var expectedRight = new BitMask((1ul << tank) | (1ul << ranged));
+                Check(left == expectedLeft && right == expectedRight,
+                    $"DMU Piren even wave {wave} same-marker pairs (supportSpread={supportSpread}): expected SW={expectedLeft} SE={expectedRight}, got SW={left} SE={right}");
+            }
+            f.World.Execute(new WorldState.OpMapEffect(4, 0x00020001));
+            f.World.Execute(new WorldState.OpMapEffect(6, 0x00020001));
+            towers.Update();
+            foreach (var tower in towers.Towers.ToArray())
+            {
+                f.World.Execute(new ActorState.OpMove(helper.InstanceID, new(tower.Position.X, 0, tower.Position.Z, 0)));
+                f.EventCast(helper, (uint)AID.ThePathOfLight);
+            }
+            shapes.Update();
+        }
     }
 }

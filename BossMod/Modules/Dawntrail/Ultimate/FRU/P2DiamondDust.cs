@@ -65,7 +65,10 @@ sealed class P2FrigidStone : Components.BaitAwayIcon
 
     public override Actor? BaitSource(Actor target) => target;
 
-    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints) { }
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        FRUPredictedDamage.AddBaits(hints, Module, this, AIHints.PredictedDamageType.Raidwide);
+    }
 }
 
 sealed class P2DiamondDustHouseOfLight(BossModule module) : Components.GenericBaitAway(module, (uint)AID.HouseOfLight)
@@ -163,7 +166,10 @@ sealed class P2DiamondDustHouseOfLight(BossModule module) : Components.GenericBa
         }
     }
 
-    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints) { }
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        FRUPredictedDamage.AddBaits(hints, Module, this, AIHints.PredictedDamageType.Raidwide);
+    }
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
@@ -392,6 +398,7 @@ sealed class P2SinboundHoly(BossModule module) : Components.UniformStackSpread(m
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
+        FRUPredictedDamage.AddStackSpread(hints, Module, this);
         if (_config.ManaP123Active)
         {
             AddManaAIHints(slot, actor, assignment, hints);
@@ -571,6 +578,11 @@ sealed class P2SinboundHoly(BossModule module) : Components.UniformStackSpread(m
                     twin.ManaHolyMeetingDirection = ManaRoute(start, offset.Normalized(), NumCasts).meeting;
             }
             _nextExplosion = WorldState.FutureTime(0.5d);
+            var stacks = CollectionsMarshal.AsSpan(Stacks);
+            for (var i = 0; i < stacks.Length; ++i)
+            {
+                stacks[i].Activation = WorldState.FutureTime(1.55d);
+            }
         }
     }
 }

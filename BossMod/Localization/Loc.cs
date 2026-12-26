@@ -97,6 +97,7 @@ internal static class Loc
         _table = Load(Code(Current));
         _arrays.Clear();
         ++Version;
+        M3Localization.SetTranslator(_table == null ? null : static text => T(text));
         ApplyFonts();
     }
 
@@ -108,6 +109,7 @@ internal static class Loc
         _dalamudLanguage = null;
         Current = UILanguage.English;
         ++Version;
+        M3Localization.SetTranslator(null);
     }
 
     private static Dictionary<string, string>? Load(string code)

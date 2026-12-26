@@ -2,11 +2,11 @@
 
 namespace BossMod;
 
+[ConfigKey("actions.tweaks")]
 [ConfigDisplay(Name = "Action tweaks", Order = 4)]
 public sealed class ActionTweaksConfig : ConfigNode
 {
     [SectionStart("Actions", icon: FontAwesomeIcon.Bolt)]
-    // TODO: consider exposing max-delay to config; 0 would mean 'remove all delay', max-value would mean 'disable'
     [PropertyDisplay("Remove extra lag-induced animation lock delay from instant casts (read tooltip!)", tooltip: "Do NOT use with XivAlexander or NoClippy - this should automatically disable itself if they are detected, but double check first!")]
     public bool RemoveAnimationLockDelay = false;
 
