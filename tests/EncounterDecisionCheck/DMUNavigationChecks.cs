@@ -50,8 +50,12 @@ internal static partial class EncounterChecks
             Check(f.Hints(component, 0).ForbiddenZones.Count == 0, $"DMU {strategy}: incomplete arrows do not move");
             f.Status(player, 1, new(5080, 0, f.Now.AddSeconds(10), 0));
             var first = f.Hints(component, 0).ForbiddenZones.Single();
-            var firstPoint = strategy == DMUConfig.P1TeleTrouncingStrategy.Modified_Xolo ? new WPos(87.750f, 88.030f) : new WPos(112, 94);
-            var secondPoint = strategy == DMUConfig.P1TeleTrouncingStrategy.Modified_Xolo ? new WPos(87.750f, 93.570f) : new WPos(112, 100);
+            var (firstPoint, secondPoint) = strategy switch
+            {
+                DMUConfig.P1TeleTrouncingStrategy.Modified_Xolo => (new WPos(87.750f, 88.030f), new WPos(87.750f, 93.570f)),
+                DMUConfig.P1TeleTrouncingStrategy.Filipino_Box => (new WPos(88f, 88f), new WPos(88f, 94f)),
+                _ => (new WPos(112f, 94f), new WPos(112f, 100f))
+            };
             Check(first.shapeDistance.Distance(firstPoint) > 0 && first.shapeDistance.Distance(secondPoint) < 0, $"DMU {strategy}: actual first arrow destination");
             Check(first.activation == f.Now.AddSeconds(7), $"DMU {strategy}: first arrow snapshot deadline");
             Check(f.Hints(component, 1).ForbiddenZones.Count == 0, $"DMU {strategy}: local arrow route not shared with foreign slot");
@@ -117,7 +121,8 @@ internal static partial class EncounterChecks
             DMUParty(f);
             f.Activate("BossMod.Dawntrail.Ultimate.DMU.DoubleTroubleTrapStacksTeleTrouncing");
             var component = f.Activate("BossMod.Dawntrail.Ultimate.DMU.TeleTrouncingTethers");
-            Check(f.Hints(component, 0, PartyRolesConfig.Assignment.MT).ForbiddenZones.Count == 0, "DMU Yarn melee-inner: no route before the sleep tethers are observed");
+            if (yarn)
+                Check(f.Hints(component, 0, PartyRolesConfig.Assignment.MT).ForbiddenZones.Count == 0, "DMU Yarn melee-inner: no route before the sleep tethers are observed");
             // Actual statue tethers on every support sleep target.
             for (var i = 0; i < 4; ++i)
             {

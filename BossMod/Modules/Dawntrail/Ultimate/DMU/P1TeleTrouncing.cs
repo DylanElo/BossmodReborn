@@ -300,7 +300,7 @@ sealed class TeleTrouncingTethers(BossModule module) : Components.UniformStackSp
             return;
         }
 
-        if (!dmuConfig.TeleTrouncingStaticSpots && supportHasSleep == null)
+        if (supportHasSleep == null && (dmuConfig.YarnPirenStrategy || !dmuConfig.TeleTrouncingStaticSpots))
         {
             return;
         }
@@ -326,7 +326,7 @@ sealed class TeleTrouncingTethers(BossModule module) : Components.UniformStackSp
             return;
         }
 
-        if (!dmuConfig.TeleTrouncingStaticSpots && supportHasSleep == null)
+        if (supportHasSleep == null && (dmuConfig.YarnPirenStrategy || !dmuConfig.TeleTrouncingStaticSpots))
         {
             return;
         }
@@ -365,7 +365,7 @@ sealed class TeleTrouncingTethers(BossModule module) : Components.UniformStackSp
             hints.AddPredictedDamage(Raid.WithSlot(false, true, true).Mask(), Spreads[0].Activation, AIHints.PredictedDamageType.Raidwide);
         }
 
-        if (!dmuConfig.TeleTrouncingStaticSpots && supportHasSleep == null)
+        if (supportHasSleep == null && (dmuConfig.YarnPirenStrategy || !dmuConfig.TeleTrouncingStaticSpots))
         {
             return;
         }
