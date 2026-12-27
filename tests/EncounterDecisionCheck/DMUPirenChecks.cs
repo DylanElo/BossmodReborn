@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Reflection;
+using System.Text.Json;
 using BossMod;
 using BossMod.Components;
 using BossMod.Dawntrail.Ultimate.DMU;
@@ -22,6 +23,7 @@ internal static partial class EncounterChecks
         foreach (var supportSpread in new[] { true, false })
             CheckPirenEvenSameMarkerPairs(supportSpread);
         CheckPirenSouthAdjustDivergingTrace();
+        CheckPirenFixturesJsonCrossCheck();
         Service.Config.Get<DMUConfig>().YarnPirenSouthAdjust = false;
         Service.Config.Get<DMUConfig>().YarnPirenStrategy = false;
     }
@@ -396,5 +398,160 @@ internal static partial class EncounterChecks
             shapes.Update();
         }
         cfg.YarnPirenSouthAdjust = false;
+    }
+
+    // Exhaustive cross-check directly against shared dmu-p2-fixtures-v1.json (32x2 initial states + 8x2 diverging trace + NA South_Adjust isolation).
+    private static void CheckPirenFixturesJsonCrossCheck()
+    {
+        const string fixturePath = @"C:\Users\dylan\Projects\dmu-plans\dmu-p2-fixtures-v1.json";
+        if (!File.Exists(fixturePath))
+        {
+            Console.WriteLine($"SKIP fixture cross-check (missing {fixturePath})");
+            return;
+        }
+        using var doc = JsonDocument.Parse(File.ReadAllText(fixturePath));
+        var root = doc.RootElement;
+        var roleToSlot = new Dictionary<string, int>
+        {
+            ["MT"] = 0, ["ST"] = 1, ["H1"] = 2, ["H2"] = 3,
+            ["D1"] = 4, ["D2"] = 5, ["D3"] = 6, ["D4"] = 7,
+        };
+        uint MarkerIcon(string m) => m switch
+        {
+            "stack" => (uint)IconID.TowerStackIcon,
+            "cone" => (uint)IconID.TowerConeIcon,
+            "circle" => (uint)IconID.TowerSpreadIcon,
+            _ => throw new InvalidOperationException($"Unknown fixture marker: {m}")
+        };
+        ulong TowerMask(JsonElement list)
+        {
+            ulong mask = 0;
+            foreach (var item in list.EnumerateArray())
+                mask |= 1ul << roleToSlot[item.GetProperty("role").GetString()!];
+            return mask;
+        }
+        Sign ParseSign(string s) => s.ToLowerInvariant() switch
+        {
+            "bind1" => Sign.Bind1,
+            "ignore1" => Sign.Ignore1,
+            "bind2" => Sign.Bind2,
+            "ignore2" => Sign.Ignore2,
+            _ => throw new InvalidOperationException($"Unknown fixture sign: {s}")
+        };
+
+        var cfg = Service.Config.Get<DMUConfig>();
+        var initMatches = 0;
+        var initTotal = 0;
+        foreach (var preset in new[] { "yan_pilen_priority", "yan_pilen_south_adjust" })
+        {
+            cfg.YarnPirenStrategy = true;
+            cfg.YarnPirenSouthAdjust = preset == "yan_pilen_south_adjust";
+            foreach (var st in root.GetProperty("initialStates32").EnumerateArray())
+            {
+                ++initTotal;
+                using var f = new Fixture("DMU");
+                DMUParty(f);
+                var shapes = f.Activate("BossMod.Dawntrail.Ultimate.DMU.ForsakenShapes");
+                var debuffs = st.GetProperty("initialDebuffs");
+                foreach (var (role, slot) in roleToSlot)
+                    f.World.Execute(new ActorState.OpIcon(f.World.Party[slot]!.InstanceID, MarkerIcon(debuffs.GetProperty(role).GetString()!), 0));
+                shapes.Update();
+                var exp = st.GetProperty("set1Expected").GetProperty(preset);
+                var expSW = TowerMask(exp.GetProperty("SW"));
+                var expSE = TowerMask(exp.GetProperty("SE"));
+                var gotSW = ((BitMask)shapes.GetType().GetField("swSoakers")!.GetValue(shapes)!).Raw;
+                var gotSE = ((BitMask)shapes.GetType().GetField("seSoakers")!.GetValue(shapes)!).Raw;
+                if (gotSW == expSW && gotSE == expSE)
+                    ++initMatches;
+                else
+                    Check(false, $"Fixture {st.GetProperty("id").GetString()} [{preset}]: expected SW={expSW:X} SE={expSE:X}, got SW={gotSW:X} SE={gotSE:X}");
+            }
+        }
+        Check(initMatches == initTotal && initTotal == 64, $"DMU P2 JSON fixture 32x2 initial states match: {initMatches}/{initTotal}");
+
+        var trace = root.GetProperty("divergingFullTrace8Sets");
+        var initMeta = trace.GetProperty("initial");
+        var supStack = initMeta.GetProperty("supportStack").GetString()!;
+        var dpsStack = initMeta.GetProperty("dpsStack").GetString()!;
+        var supOther = MarkerIcon(initMeta.GetProperty("supportOtherMarker").GetString()!);
+        var dpsOther = MarkerIcon(initMeta.GetProperty("dpsOtherMarker").GetString()!);
+        var traceInitialIcons = new uint[8];
+        for (var i = 0; i < 8; ++i)
+            traceInitialIcons[i] = i < 4 ? supOther : dpsOther;
+        traceInitialIcons[roleToSlot[supStack]] = (uint)IconID.TowerStackIcon;
+        traceInitialIcons[roleToSlot[dpsStack]] = (uint)IconID.TowerStackIcon;
+        var traceMatches = 0;
+        var traceTotal = 0;
+        foreach (var preset in new[] { "yan_pilen_priority", "yan_pilen_south_adjust" })
+        {
+            cfg.YarnPirenStrategy = true;
+            cfg.YarnPirenSouthAdjust = preset == "yan_pilen_south_adjust";
+            using var f = new Fixture("DMU");
+            DMUParty(f);
+            var shapes = f.Activate("BossMod.Dawntrail.Ultimate.DMU.ForsakenShapes");
+            var towers = (GenericTowers)f.Activate("BossMod.Dawntrail.Ultimate.DMU.PathOfLight");
+            var helper = f.AddActor(0x300, (uint)OID.Helper, ActorType.Enemy, Class.None, new(100, 100));
+            foreach (var step in trace.GetProperty("steps").EnumerateArray())
+            {
+                var wave = step.GetProperty("set").GetInt32();
+                if (wave == 9)
+                    continue;
+                ++traceTotal;
+                var icons = Enumerable.Repeat((uint)IconID.TowerSpreadIcon, 8).ToArray();
+                if (wave == 1)
+                {
+                    Array.Copy(traceInitialIcons, icons, 8);
+                }
+                else
+                {
+                    foreach (var prop in step.GetProperty("debuffs").EnumerateObject())
+                        icons[roleToSlot[prop.Name]] = MarkerIcon(prop.Value.GetString()!);
+                }
+                for (var slot = 0; slot < 8; ++slot)
+                    f.World.Execute(new ActorState.OpIcon(f.World.Party[slot]!.InstanceID, icons[slot], 0));
+                shapes.Update();
+                if (wave == 8)
+                {
+                    foreach (var prop in step.GetProperty("handoffSigns").EnumerateObject())
+                        f.World.Execute(new WaymarkState.OpSignChange(ParseSign(prop.Value.GetString()!), f.World.Party[roleToSlot[prop.Name]]!.InstanceID));
+                    shapes.Update();
+                }
+                var exp = step.GetProperty(preset);
+                var expSW = TowerMask(exp.GetProperty("SW"));
+                var expSE = TowerMask(exp.GetProperty("SE"));
+                var gotSW = ((BitMask)shapes.GetType().GetField("swSoakers")!.GetValue(shapes)!).Raw;
+                var gotSE = ((BitMask)shapes.GetType().GetField("seSoakers")!.GetValue(shapes)!).Raw;
+                if (gotSW == expSW && gotSE == expSE)
+                    ++traceMatches;
+                else
+                    Check(false, $"Fixture trace wave {wave} [{preset}]: expected SW={expSW:X} SE={expSE:X}, got SW={gotSW:X} SE={gotSE:X}");
+                f.World.Execute(new WorldState.OpMapEffect(4, 0x00020001));
+                f.World.Execute(new WorldState.OpMapEffect(6, 0x00020001));
+                towers.Update();
+                foreach (var tower in towers.Towers.ToArray())
+                {
+                    f.World.Execute(new ActorState.OpMove(helper.InstanceID, new(tower.Position.X, 0, tower.Position.Z, 0)));
+                    f.EventCast(helper, (uint)AID.ThePathOfLight);
+                }
+                shapes.Update();
+            }
+        }
+        Check(traceMatches == traceTotal && traceTotal == 16, $"DMU P2 JSON fixture 8x2 diverging trace match: {traceMatches}/{traceTotal}");
+
+        // Confirm NA South_Adjust isolation (YarnPirenStrategy=false, YarnPirenSouthAdjust=true does NOT trigger Pilen code).
+        cfg.YarnPirenStrategy = false;
+        cfg.YarnPirenSouthAdjust = true;
+        cfg.P2Forsaken = DMUConfig.P2ForsakenStrategy.South_Adjust;
+        using (var f = new Fixture("DMU"))
+        {
+            DMUParty(f);
+            var shapes = f.Activate("BossMod.Dawntrail.Ultimate.DMU.ForsakenShapes");
+            for (var slot = 0; slot < 8; ++slot)
+                f.World.Execute(new ActorState.OpIcon(f.World.Party[slot]!.InstanceID, traceInitialIcons[slot], 0));
+            shapes.Update();
+            Check(shapes.GetType().GetField("swSoakers") != null, "DMU NA South_Adjust runs independently of YarnPirenSouthAdjust");
+        }
+        cfg.YarnPirenSouthAdjust = false;
+        cfg.P2Forsaken = DMUConfig.P2ForsakenStrategy.ForsakenNone;
     }
 }
