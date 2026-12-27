@@ -1,9 +1,10 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using BossMod;
-using M12 = BossMod.Dawntrail.Savage.M12SLindwurm;
+using BossMod.Autorotation;
 
 internal static partial class EncounterChecks
 {
-    // Adapted to upstream WTFDIG M12SP1 API (pre-merge custom M12 overlay & saved-plan ID tests live at 252a1d92f).
     static partial void CheckM12()
     {
         using var f = new Fixture("M12SLindwurm");
@@ -17,6 +18,54 @@ internal static partial class EncounterChecks
         var burst = f.Activate("BossMod.Dawntrail.Savage.M12SLindwurm.Burst");
         Check(wtfd != null && reach != null && spread != null && burst != null, "M12 upstream WTFDIG and CurtainCall components activate");
         Check(f.ModuleHints(0, PartyRolesConfig.Assignment.MT).ForbiddenZones.Count >= 0, "M12 upstream hints evaluate without error");
+
+        // Regression 2: replay all 7 saved M12SP1 mitigation entries against upstream's new semantic state IDs
+        // using read-only mapping copy (NEVER writes to Dylan's saved plan file).
+        const string mapPath = @"C:\Users\dylan\Projects\dmu-plans\artifacts\m12sp1-mitigation-map-v1.json";
+        var planRoot = Environment.GetEnvironmentVariable("BMR_PLAN_ROOT") ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "XIVLauncher", "pluginConfigs", "BossModReborn", "autorot", "plans");
+        var planPath = Path.Combine(planRoot, "e799812d-bc3f-425d-96d2-c6ca03aa1211.json");
+        if (File.Exists(mapPath) && File.Exists(planPath))
+        {
+            using var mapDoc = JsonDocument.Parse(File.ReadAllText(mapPath));
+            var entries = mapDoc.RootElement.GetProperty("entries").EnumerateArray().ToArray();
+            Check(entries.Length == 7, "M12SP1 mitigation map defines all 7 entries");
+            var mapLookup = new Dictionary<(string track, string oldState, float oldOffset), (string newState, float newOffset, float targetSec, string beat)>();
+            foreach (var e in entries)
+            {
+                mapLookup[(e.GetProperty("track").GetString()!, e.GetProperty("oldStateId").GetString()!, e.GetProperty("oldOffsetSec").GetSingle())] =
+                    (e.GetProperty("newStateId").GetString()!, e.GetProperty("newOffsetSec").GetSingle(), e.GetProperty("targetActivationSec").GetSingle(), e.GetProperty("semanticBeat").GetString()!);
+            }
+
+            var payload = JsonNode.Parse(File.ReadAllText(planPath))!["payload"]!;
+            foreach (var track in payload["Modules"]!["BossMod.Autorotation.ClassMCHUtility"]!.AsObject())
+            {
+                if (track.Value is not JsonArray arr) continue;
+                foreach (var item in arr)
+                {
+                    var key = (track.Key, item!["StateID"]!.GetValue<string>(), item["TimeSinceActivation"]!.GetValue<float>());
+                    if (mapLookup.TryGetValue(key, out var mapped))
+                    {
+                        item["StateID"] = mapped.newState;
+                        item["TimeSinceActivation"] = mapped.newOffset;
+                    }
+                }
+            }
+            var plan = JsonSerializer.Deserialize<Plan>(payload.ToJsonString())!;
+            var execution = new PlanExecution(f.Module, plan);
+            var actions = execution.GetUpcomingPlannedActions(f.World, 0, 500).OrderBy(a => a.ActivationIn).ToArray();
+            Check(actions.Length == 7, $"M12SP1 PlanExecution retains all 7 remapped mitigation entries (got {actions.Length})");
+            for (var i = 0; i < entries.Length; ++i)
+            {
+                var expected = entries[i].GetProperty("targetActivationSec").GetSingle();
+                var beat = entries[i].GetProperty("semanticBeat").GetString()!;
+                var track = entries[i].GetProperty("track").GetString()!;
+                Check(Math.Abs(actions[i].ActivationIn - expected) < 0.05f && actions[i].TrackName == track,
+                    $"M12SP1 mitigation #{i + 1} {track} ({beat}): expected {expected:F1}s, got {actions[i].ActivationIn:F3}s");
+            }
+        }
+
         f.Module.StateMachine.Reset();
         Check(f.Module.StateMachine.ActiveState == null, "M12 reset stops state machine cleanly");
     }

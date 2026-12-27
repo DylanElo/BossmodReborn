@@ -23,6 +23,9 @@ public sealed class M09SVampFataleConfig : ConfigNode
     [PropertyDisplay("WTFDIG strat", depends: nameof(UseWTFDIG))]
     public WTFDIGStrat WTFDIGStrategy = WTFDIGStrat.Toxic;
 
+    [PropertyDisplay("Legacy Game8 Ultrasonic lane isolation (opt-in)", tooltip: "Restores pre-merge Game8 SDInvertedCone lane isolation, late cage-spawn completion, and dead-anchor reassignment when UseWTFDIG is disabled.")]
+    public bool Game8LegacyUltrasonic = false;
+
     //[PropertyDisplay("Enable force targetting adds", tooltip: "Prioritizes Deadly Doornail; melee move to flails once puddle is too big")]
     //public bool EnableForcedTarget = false;
 

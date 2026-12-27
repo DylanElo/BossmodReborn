@@ -4,16 +4,19 @@ using M9 = BossMod.Dawntrail.Savage.M09SVampFatale;
 
 internal static partial class EncounterChecks
 {
-    // Adapted to upstream WTFDIG M09S API (pre-merge custom UltrasonicBaits/Game8 lane tests live at 252a1d92f).
+    private static WPos LegacyCellPos(float degrees, float radius = 12f) => new WPos(100, 100) + radius * degrees.Degrees().ToDirection();
+
     static partial void CheckM09Ultrasonic()
     {
-        RunGroup("M9 Ultrasonic upstream WTFDIG components", () =>
+        RunGroup("M9 Ultrasonic upstream WTFDIG default unchanged", () =>
         {
             using var f = new Fixture("M09SVampFatale");
             AssignNavigationParty(f);
             var config = Service.Config.Get<M9.M09SVampFataleConfig>();
-            var prev = config.UseWTFDIG;
+            var prevWtfd = config.UseWTFDIG;
+            var prevLegacy = config.Game8LegacyUltrasonic;
             config.UseWTFDIG = true;
+            config.Game8LegacyUltrasonic = false;
             try
             {
                 var wtfd = f.Activate("BossMod.Dawntrail.Savage.M09SVampFatale.WTFDIGPositions");
@@ -39,7 +42,57 @@ internal static partial class EncounterChecks
             }
             finally
             {
-                config.UseWTFDIG = prev;
+                config.UseWTFDIG = prevWtfd;
+                config.Game8LegacyUltrasonic = prevLegacy;
+            }
+        });
+
+        RunGroup("M9 Ultrasonic opt-in legacy Game8 restored", () =>
+        {
+            using var f = new Fixture("M09SVampFatale");
+            AssignNavigationParty(f);
+            var config = Service.Config.Get<M9.M09SVampFataleConfig>();
+            var prevWtfd = config.UseWTFDIG;
+            var prevLegacy = config.Game8LegacyUltrasonic;
+            var prevAssign = config.Assignments;
+            config.UseWTFDIG = false;
+            config.Game8LegacyUltrasonic = true;
+            config.Assignments = M9.M09SVampFataleConfig.AssignmentStrategy.Game8;
+            try
+            {
+                // 1) Lane isolation + late native cage-spawn completion
+                var amp = f.Activate("BossMod.Dawntrail.Savage.M09SVampFatale.LegacyUltrasonicAmp");
+                for (var slot = 0; slot < 8; slot += 2)
+                    f.Status(f.World.Party[slot]!, 0, new((uint)M9.SID.HellAwaits, 0, f.Now.AddSeconds(20), 0));
+                f.AddActor(0x700, (uint)M9.OID.CharnelCell, ActorType.Enemy, Class.None, LegacyCellPos(180));
+                f.StartCast(f.Boss, (uint)M9.AID.UltrasonicAmpCast, 5f);
+                Check(!f.Hints(amp, 1).ForbiddenZones.Any(z => z.shapeDistance is SDInvertedCone),
+                    "M9 legacy: partial cages do not invent complete lane");
+                for (var i = 0; i < 3; ++i)
+                    f.AddActor((ulong)(0x701 + i), (uint)M9.OID.CharnelCell1, ActorType.Enemy, Class.None, LegacyCellPos(new[] { 90f, 45f, -45f }[i]));
+                Check(f.Hints(amp, 1).ForbiddenZones.Any(z => z.shapeDistance is SDInvertedCone),
+                    "M9 legacy: late native cage spawns complete Game8 SDInvertedCone lane");
+                f.EventCast(f.Boss, (uint)M9.AID.UltrasonicAmp);
+                f.FinishCast(f.Boss);
+
+                // 2) Dead-anchor reassignment to surviving DPS
+                var rest = (GenericBaitAway)f.Activate("BossMod.Dawntrail.Savage.M09SVampFatale.LegacyUltrasonicSpreadRest");
+                f.StartCast(f.Boss, (uint)M9.AID.UltrasonicSpreadCast, 5f);
+                var missing = f.World.Party[5]!;
+                Check(rest.CurrentBaits.Count == 2 && rest.CurrentBaits.Any(b => b.Target == missing),
+                    "M9 legacy: initial DPS bait anchor selected");
+                f.World.Execute(new ActorState.OpDead(missing.InstanceID, true));
+                var survivor = f.Hints(rest, 7);
+                Check(rest.CurrentBaits.Any(b => b.Target == f.World.Party[7]) && rest.CurrentBaits.All(b => b.Target != missing),
+                    "M9 legacy: dead DPS anchor reassigned to surviving DPS");
+                Check(survivor.ForbiddenZones.Any(z => z.shapeDistance is SDInvertedCone),
+                    "M9 legacy: Game8 lane preserved after DPS death");
+            }
+            finally
+            {
+                config.UseWTFDIG = prevWtfd;
+                config.Game8LegacyUltrasonic = prevLegacy;
+                config.Assignments = prevAssign;
             }
         });
     }
