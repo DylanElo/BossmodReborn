@@ -83,6 +83,9 @@ public sealed class DMUConfig : ConfigNode
     [PropertyDisplay("Yarn Flash / Piren (JP): melee inner, healer-first priority, wind eight-player tank LB")]
     public bool YarnPirenStrategy = false;
 
+    [PropertyDisplay("Yan Pilen South-Adjust (ぴれん南調整)", depends: nameof(YarnPirenStrategy), tooltip: "When using Yarn/Piren P2 Forsaken, use Yan Flash's stateful south-adjust preset (Set 1 TH/DPS, Set 4 H/M left vs T/R right, southern-collision swap on later sets). Does NOT alter NA South_Adjust.")]
+    public bool YarnPirenSouthAdjust = false;
+
     // Yarn Flash / Piren (JP) always plays Modified Xolo arrows; "None" still disables the hints.
     public P1TeleTrouncingStrategy TeleTrouncingStrategy()
         => YarnPirenStrategy && P1TeleTrouncing != P1TeleTrouncingStrategy.TeleTrouncingNone ? P1TeleTrouncingStrategy.Modified_Xolo : TeleTrouncing;

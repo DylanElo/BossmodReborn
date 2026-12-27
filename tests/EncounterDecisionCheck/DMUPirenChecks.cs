@@ -21,6 +21,8 @@ internal static partial class EncounterChecks
         CheckPirenCloneWait(true);
         foreach (var supportSpread in new[] { true, false })
             CheckPirenEvenSameMarkerPairs(supportSpread);
+        CheckPirenSouthAdjustDivergingTrace();
+        Service.Config.Get<DMUConfig>().YarnPirenSouthAdjust = false;
         Service.Config.Get<DMUConfig>().YarnPirenStrategy = false;
     }
 
@@ -286,5 +288,113 @@ internal static partial class EncounterChecks
             }
             shapes.Update();
         }
+    }
+
+    // Matches verified dmu-p2-fixtures-v1.json diverging trace (yan_pilen_south_adjust vs yan_pilen_priority):
+    // Slots: 0=MT, 1=OT(ST), 2=H1, 3=H2, 4=M1(D1), 5=M2(D2), 6=R1(D3), 7=R2(D4).
+    // Fixed pairs: Group A = [MT(0), H1(2), M1(4), R1(6)] (Sets 1,2,3,8); Group B = [ST(1), H2(3), D2(5), D4(7)] (Sets 4,5,6,7).
+    private static void CheckPirenSouthAdjustDivergingTrace()
+    {
+        var cfg = Service.Config.Get<DMUConfig>();
+        cfg.YarnPirenStrategy = true;
+        cfg.YarnPirenSouthAdjust = true;
+        using var f = new Fixture("DMU");
+        DMUParty(f);
+        var shapes = f.Activate("BossMod.Dawntrail.Ultimate.DMU.ForsakenShapes");
+        var towers = (GenericTowers)f.Activate("BossMod.Dawntrail.Ultimate.DMU.PathOfLight");
+        var helper = f.AddActor(0x300, (uint)OID.Helper, ActorType.Enemy, Class.None, new(100, 100));
+
+        // Expected SW / SE per wave for the diverging trace:
+        // Set 1: A = MT(stack), H1(cone), D1(stack), D3(spread) -> SW={MT,H1}, SE={D1,D3}
+        // Set 2: A = MT(cone), H1(spread), D1(cone), D3(spread) -> no collision, retains SW={MT,H1}, SE={D1,D3}
+        // Set 3: A = MT(stack), H1(cone), D1(stack), D3(spread) -> retains SW={MT,H1}, SE={D1,D3}
+        // Set 4: B = ST(spread), H2(cone), D2(cone), D4(spread) -> H/M left, T/R right => SW={H2(3),D2(5)}, SE={ST(1),D4(7)} (diverges from priority!)
+        // Set 5: B = ST(stack), H2(stack), D2(cone), D4(spread) -> H2 was inner(not south), D2 cone->SW, D4 spread->SE; H2/ST keep SW/SE => wait:
+        //   force H2 south collision: Set 4 H2=spread(rear/SW), D2=cone(inner/SW), ST=cone(inner/SE), D4=spread(rear/SE)
+        //   Set 5 B = ST(stack), H2(stack), D2(cone->SW), D4(spread->SE): H2 keeps SW, ST keeps SE.
+        //   Wait: use Set 4 H2=spread(rear/SW), ST=spread(rear/SE) & Set 5 D2=cone(SW), D4=spread(SE) -> then Set 6 B = H2(spread), ST(spread), D2(cone), D4(cone)!
+        //   In Set 6: SW has H2(spread)+D2(cone) (distinct), SE has ST(spread)+D4(cone) (distinct) -> retains SW={H2,D2}, SE={ST,D4} (diverges from priority SW={D2,H2} vs SE={D4,ST} if ST/H2 flipped!).
+        // Even cleaner Set 5 collision: Set 4 gives SW={H2(3),D2(5)}, SE={ST(1),D4(7)}. Set 5 has H2(3)=cone(SW rear!), ST(1)=stack(prev SE), D2(5)=stack(prev SW), D4(7)=spread(SE rear!) ->
+        //   Wait, swap ST/H2 to both be stack on Set 5? No, if Set 4 H2=spread(rear/SW), D2=cone(inner/SW), ST=cone(inner/SE), D4=spread(rear/SE),
+        //   then Set 5 B = H2(stack, prev SW rear!), D2(stack, prev SW inner!), ST(cone->SW), D4(spread->SE):
+        //   both stacks (H2, D2) came from SW -> collision! H2 was rear (south) -> H2 SWAPS to SE, D2 stays SW!
+        //   So Set 5 SW={D2(5), ST(1)}, SE={H2(3), D4(7)} (diverges from priority H2>ST>M>R!).
+        //   Then Set 6 B = D2(cone, prev SW inner), ST(spread, prev SW rear), H2(spread, prev SE rear), D4(cone, prev SE inner):
+        //   distinct markers on both sides -> retains SW={D2(5), ST(1)}, SE={H2(3), D4(7)} (diverges from priority SW={D2(5), H2(3)}, SE={D4(7), ST(1)}!).
+        var expectedSW = new[] { 0, (1 << 0) | (1 << 2), (1 << 0) | (1 << 2), (1 << 0) | (1 << 2), (1 << 3) | (1 << 5), (1 << 1) | (1 << 5), (1 << 1) | (1 << 5), (1 << 3) | (1 << 5), (1 << 2) | (1 << 4) };
+        var expectedSE = new[] { 0, (1 << 4) | (1 << 6), (1 << 4) | (1 << 6), (1 << 4) | (1 << 6), (1 << 1) | (1 << 7), (1 << 3) | (1 << 7), (1 << 3) | (1 << 7), (1 << 1) | (1 << 7), (1 << 0) | (1 << 6) };
+
+        for (var wave = 1; wave <= 8; ++wave)
+        {
+            var icons = Enumerable.Repeat((uint)IconID.TowerSpreadIcon, 8).ToArray();
+            switch (wave)
+            {
+                case 1:
+                case 3:
+                    // Group A (0,2,4,6): MT=stack, H1=cone, D1=stack, D3=spread
+                    icons[0] = icons[4] = (uint)IconID.TowerStackIcon;
+                    icons[2] = (uint)IconID.TowerConeIcon;
+                    icons[6] = (uint)IconID.TowerSpreadIcon;
+                    // Group B helpers (non-stack polarity opposite to A)
+                    icons[1] = icons[3] = (uint)IconID.TowerConeIcon;
+                    icons[5] = icons[7] = (uint)IconID.TowerSpreadIcon;
+                    break;
+                case 2:
+                    icons[0] = icons[4] = (uint)IconID.TowerConeIcon;
+                    icons[2] = icons[6] = (uint)IconID.TowerSpreadIcon;
+                    break;
+                case 4:
+                    // Group B (1,3,5,7): H2=spread(SW rear), D2=cone(SW inner), ST=cone(SE inner), D4=spread(SE rear)
+                    icons[3] = icons[7] = (uint)IconID.TowerSpreadIcon;
+                    icons[5] = icons[1] = (uint)IconID.TowerConeIcon;
+                    break;
+                case 5:
+                    // Group B: H2(prev SW rear)=stack, D2(prev SW inner)=stack, ST=cone, D4=spread -> south-adjust swaps H2 to SE!
+                    icons[3] = icons[5] = (uint)IconID.TowerStackIcon;
+                    icons[1] = (uint)IconID.TowerConeIcon;
+                    icons[7] = (uint)IconID.TowerSpreadIcon;
+                    break;
+                case 6:
+                    // Group B: D2(cone, SW) + ST(spread, SW) vs H2(spread, SE) + D4(cone, SE) -> distinct, retains Set 5!
+                    // Priority would put D2/H2 SW and D4/ST SE.
+                    icons[5] = icons[7] = (uint)IconID.TowerConeIcon;
+                    icons[1] = icons[3] = (uint)IconID.TowerSpreadIcon;
+                    break;
+                case 7:
+                    icons[5] = icons[1] = (uint)IconID.TowerStackIcon;
+                    icons[3] = (uint)IconID.TowerConeIcon;
+                    icons[7] = (uint)IconID.TowerSpreadIcon;
+                    break;
+                case 8:
+                    icons[2] = icons[6] = (uint)IconID.TowerSpreadIcon;
+                    icons[0] = icons[4] = (uint)IconID.TowerConeIcon;
+                    break;
+            }
+            for (var slot = 0; slot < 8; ++slot)
+                f.World.Execute(new ActorState.OpIcon(f.World.Party[slot]!.InstanceID, icons[slot], 0));
+            shapes.Update();
+            if (wave == 8)
+            {
+                f.World.Execute(new WaymarkState.OpSignChange(Sign.Ignore1, f.World.Party[2]!.InstanceID));
+                f.World.Execute(new WaymarkState.OpSignChange(Sign.Bind1, f.World.Party[4]!.InstanceID));
+                f.World.Execute(new WaymarkState.OpSignChange(Sign.Bind2, f.World.Party[0]!.InstanceID));
+                f.World.Execute(new WaymarkState.OpSignChange(Sign.Ignore2, f.World.Party[6]!.InstanceID));
+                shapes.Update();
+            }
+            var left = (BitMask)shapes.GetType().GetField("swSoakers")!.GetValue(shapes)!;
+            var right = (BitMask)shapes.GetType().GetField("seSoakers")!.GetValue(shapes)!;
+            Check(left.Raw == (ulong)expectedSW[wave] && right.Raw == (ulong)expectedSE[wave],
+                $"DMU Pilen South-Adjust wave {wave}: expected SW={expectedSW[wave]:X} SE={expectedSE[wave]:X}, got SW={left.Raw:X} SE={right.Raw:X}");
+            f.World.Execute(new WorldState.OpMapEffect(4, 0x00020001));
+            f.World.Execute(new WorldState.OpMapEffect(6, 0x00020001));
+            towers.Update();
+            foreach (var tower in towers.Towers.ToArray())
+            {
+                f.World.Execute(new ActorState.OpMove(helper.InstanceID, new(tower.Position.X, 0, tower.Position.Z, 0)));
+                f.EventCast(helper, (uint)AID.ThePathOfLight);
+            }
+            shapes.Update();
+        }
+        cfg.YarnPirenSouthAdjust = false;
     }
 }

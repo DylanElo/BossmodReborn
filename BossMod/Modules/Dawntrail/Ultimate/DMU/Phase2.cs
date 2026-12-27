@@ -652,6 +652,12 @@ sealed class ForsakenShapes(BossModule module) : BossComponent(module)
             return;
         }
 
+        if (dmuConfig.YarnPirenSouthAdjust)
+        {
+            UpdatePirenSouthAdjustAssignments(slots, takers);
+            return;
+        }
+
         var priority = new[] { PartyRolesConfig.Assignment.H1, PartyRolesConfig.Assignment.H2,
             PartyRolesConfig.Assignment.MT, PartyRolesConfig.Assignment.OT, PartyRolesConfig.Assignment.M1,
             PartyRolesConfig.Assignment.M2, PartyRolesConfig.Assignment.R1, PartyRolesConfig.Assignment.R2 };
@@ -705,6 +711,128 @@ sealed class ForsakenShapes(BossModule module) : BossComponent(module)
                     else
                         seSoakers.Set(slot);
                 }
+            }
+        }
+        if (swSoakers.NumSetBits() != 2 || seSoakers.NumSetBits() != 2)
+            swSoakers = seSoakers = default;
+    }
+
+    // Yan Flash Pilen South-Adjust (ぴれん南調整): isolated from NA South_Adjust and priority YarnPirenStrategy.
+    // Fixed pairs (MT/H1, ST/H2, D1/D3, D2/D4), 1238/4567 schedule, Set 1 TH/DPS, Set 4 H/M left vs T/R right,
+    // subsequent-set southern-collision swap (previousRear == true moves).
+    private void UpdatePirenSouthAdjustAssignments(int[] slots, BitMask takers)
+    {
+        if ((currentTowerSet & 1) != 0)
+        {
+            int stack1 = -1, stack2 = -1;
+            foreach (var slot in takers.SetBits())
+            {
+                if (shapes[slot] == Shape.Cone)
+                    swSoakers.Set(slot);
+                else if (shapes[slot] == Shape.Spread)
+                    seSoakers.Set(slot);
+                else if (shapes[slot] == Shape.Stack)
+                {
+                    if (stack1 < 0)
+                        stack1 = slot;
+                    else
+                        stack2 = slot;
+                }
+            }
+            if (stack1 < 0 || stack2 < 0)
+            {
+                swSoakers = seSoakers = default;
+                return;
+            }
+            if (currentTowerSet == 1 || previousSide[stack1] == 0 || previousSide[stack2] == 0)
+            {
+                var isSup1 = Raid[stack1]?.Class.IsSupport() == true;
+                var isSup2 = Raid[stack2]?.Class.IsSupport() == true;
+                if (isSup1 == isSup2)
+                {
+                    swSoakers = seSoakers = default;
+                    return;
+                }
+                swSoakers.Set(isSup1 ? stack1 : stack2);
+                seSoakers.Set(isSup1 ? stack2 : stack1);
+            }
+            else
+            {
+                var side1 = previousSide[stack1];
+                var side2 = previousSide[stack2];
+                if (side1 == side2)
+                {
+                    if (previousRear[stack1])
+                        side1 = side1 == 1 ? 2 : 1;
+                    else
+                        side2 = side2 == 1 ? 2 : 1;
+                }
+                (side1 == 1 ? ref swSoakers : ref seSoakers).Set(stack1);
+                (side2 == 1 ? ref swSoakers : ref seSoakers).Set(stack2);
+            }
+        }
+        else
+        {
+            var allHavePrev = true;
+            foreach (var slot in takers.SetBits())
+            {
+                if (previousSide[slot] == 0)
+                {
+                    allHavePrev = false;
+                    break;
+                }
+            }
+            if (currentTowerSet == 4 || !allHavePrev)
+            {
+                var hmLeft = new[] { PartyRolesConfig.Assignment.H1, PartyRolesConfig.Assignment.H2,
+                    PartyRolesConfig.Assignment.M1, PartyRolesConfig.Assignment.M2 };
+                foreach (var slot in takers.SetBits())
+                {
+                    var isHM = false;
+                    for (var i = 0; i < hmLeft.Length; ++i)
+                    {
+                        if (slots[(int)hmLeft[i]] == slot)
+                        {
+                            isHM = true;
+                            break;
+                        }
+                    }
+                    if (isHM)
+                        swSoakers.Set(slot);
+                    else
+                        seSoakers.Set(slot);
+                }
+            }
+            else
+            {
+                var swList = new List<int>(2);
+                var seList = new List<int>(2);
+                foreach (var slot in takers.SetBits())
+                {
+                    if (previousSide[slot] == 1)
+                        swList.Add(slot);
+                    else
+                        seList.Add(slot);
+                }
+                int swapFromSW = -1, swapFromSE = -1;
+                if (swList.Count == 2 && shapes[swList[0]] == shapes[swList[1]])
+                    swapFromSW = previousRear[swList[0]] ? swList[0] : swList[1];
+                if (seList.Count == 2 && shapes[seList[0]] == shapes[seList[1]])
+                    swapFromSE = previousRear[seList[0]] ? seList[0] : seList[1];
+                if (swapFromSW >= 0)
+                {
+                    swList.Remove(swapFromSW);
+                    seList.Add(swapFromSW);
+                }
+                if (swapFromSE >= 0)
+                {
+                    seList.Remove(swapFromSE);
+                    swList.Add(swapFromSE);
+                }
+                foreach (var s in swList)
+                    swSoakers.Set(s);
+                foreach (var s in seList)
+                    seSoakers.Set(s);
             }
         }
         if (swSoakers.NumSetBits() != 2 || seSoakers.NumSetBits() != 2)
