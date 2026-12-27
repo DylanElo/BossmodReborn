@@ -33,9 +33,10 @@ internal static partial class EncounterChecks
             if (name is "M09SVampFatale" or "M10STheXtremes")
             {
                 // Preserve existing effective IDs used by plans; detect any new authored collisions.
+                // Upstream fixed M10STheXtremes 70000/70001/70001/70002; only 10051 and 400A1 remain.
                 var expected = name == "M09SVampFatale"
                     ? new[] { "B0010", "D0010", "F0010", "F0020", "F0030", "F0031", "F0040", "F0080", "F0081" }
-                    : new[] { "10051", "400A1", "70000", "70001", "70001", "70002" };
+                    : new[] { "10051", "400A1" };
                 Check(duplicates.SequenceEqual(expected.Select(id => $"Duplicate state id {id}, incrementing by 1")),
                     $"{name} has only the documented pre-existing state-ID collisions");
                 foreach (var duplicate in duplicates) Console.WriteLine($"KNOWN {name} timeline: " + duplicate);
