@@ -102,12 +102,13 @@ sealed class TeleTrouncing : Components.GenericAOEs
             return;
         }
 
-        if (arrowHints[slot].Count >= 2 && debuffs[slot][0].Direction == debuffs[slot][1].Direction)
+        var sameDir = arrowHints[slot].Count >= 2 && debuffs[slot][0].Direction == debuffs[slot][1].Direction;
+        var d0 = sameDir ? (actor.Position - arrowHints[slot][0].safeSpot).LengthSq() : float.MaxValue;
+        var d1 = sameDir ? (actor.Position - arrowHints[slot][1].safeSpot).LengthSq() : float.MaxValue;
+        if (sameDir && Math.Min(d0, d1) < 16f)
         {
             // Both arrows share the same direction, so either spot can be dropped first.
             // Remove whichever spot Arrow 1 was actually dropped on and keep the remaining empty spot for Arrow 2.
-            var d0 = (actor.Position - arrowHints[slot][0].safeSpot).LengthSq();
-            var d1 = (actor.Position - arrowHints[slot][1].safeSpot).LengthSq();
             var remainingSpot = d1 < d0 ? arrowHints[slot][0].safeSpot : arrowHints[slot][1].safeSpot;
             var secondActivation = arrowHints[slot][1].activation;
             arrowHints[slot].Clear();
@@ -299,7 +300,7 @@ sealed class TeleTrouncingTethers(BossModule module) : Components.UniformStackSp
             return;
         }
 
-        if (!dmuConfig.YarnPirenStrategy && !dmuConfig.TeleTrouncingStaticSpots && supportHasSleep == null)
+        if (!dmuConfig.TeleTrouncingStaticSpots && supportHasSleep == null)
         {
             return;
         }
@@ -325,7 +326,7 @@ sealed class TeleTrouncingTethers(BossModule module) : Components.UniformStackSp
             return;
         }
 
-        if (!dmuConfig.YarnPirenStrategy && !dmuConfig.TeleTrouncingStaticSpots && supportHasSleep == null)
+        if (!dmuConfig.TeleTrouncingStaticSpots && supportHasSleep == null)
         {
             return;
         }
@@ -364,7 +365,7 @@ sealed class TeleTrouncingTethers(BossModule module) : Components.UniformStackSp
             hints.AddPredictedDamage(Raid.WithSlot(false, true, true).Mask(), Spreads[0].Activation, AIHints.PredictedDamageType.Raidwide);
         }
 
-        if (!dmuConfig.YarnPirenStrategy && !dmuConfig.TeleTrouncingStaticSpots && supportHasSleep == null)
+        if (!dmuConfig.TeleTrouncingStaticSpots && supportHasSleep == null)
         {
             return;
         }

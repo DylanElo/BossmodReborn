@@ -298,7 +298,6 @@ sealed class DMUStates : StateMachineBuilder
         // cactbot dancing_mad.txt (e79ea7f1): final sequence at 1541.4-1613.4, resync on actual damage events.
         ActorCast(id + 0x310u, _module.KefkaP5, AID.ForsakenCast, 1.3f, 10.0f, true, "Forsaken 1")
             .ActivateOnEnter<P5ForsakenRaidWide>()
-            .DeactivateOnExit<P5ForsakenRaidWide>()
             .ActivateOnEnter<P5ForsakenBait>()
             .ActivateOnEnter<P5ForsakenGround>()
             .ActivateOnEnter<P5ForsakenRepeat>()
