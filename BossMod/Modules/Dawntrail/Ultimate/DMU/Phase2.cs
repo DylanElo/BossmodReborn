@@ -1836,11 +1836,12 @@ sealed class Trine(DMU module) : Components.GenericAOEs(module, (uint)AID.Trine)
         }
 
         var assignment = partyConfig[Raid.Members[slot].ContentId];
+        var old = dmuConfig.Trine == DMUConfig.P2TrineStrategy.OldTrines;
         var msg = assignment switch
         {
-            PartyRolesConfig.Assignment.MT => "MT: Dodge CCW from 1 (near boss)",
-            PartyRolesConfig.Assignment.OT => "OT: Dodge CCW from 1 (outer edge)",
-            _ => "Party: Dodge CW from A (mid-range)"
+            PartyRolesConfig.Assignment.MT => old ? "MT: Dodge into northmost 1st Trine (near boss)" : "MT: Dodge CCW from 1 (near boss)",
+            PartyRolesConfig.Assignment.OT => old ? "OT: Dodge into northmost 1st Trine (outer edge)" : "OT: Dodge CCW from 1 (outer edge)",
+            _ => old ? "Party: Dodge into southmost 1st Trine" : "Party: Dodge CW from A (mid-range)"
         };
         hints.Add(msg, false);
     }
@@ -1865,7 +1866,7 @@ sealed class Trine(DMU module) : Components.GenericAOEs(module, (uint)AID.Trine)
             hints.AddForbiddenZone(new SDInvertedUnion([.. safeSpots]), default);
     }
 
-    private void DrawSafeSpots(int pcSlot, Actor pc, Action<WPos, float, uint, float> add)
+    internal void DrawSafeSpots(int pcSlot, Actor pc, Action<WPos, float, uint, float> add)
     {
         if (dmuConfig.Trine == DMUConfig.P2TrineStrategy.TrineNone || triangles.Count < 3)
         {
@@ -1879,24 +1880,113 @@ sealed class Trine(DMU module) : Components.GenericAOEs(module, (uint)AID.Trine)
         }
         var assignment = partyConfig[Raid.Members[pcSlot].ContentId];
 
-        var waymarkA = WorldState.Waymarks.GetFieldMark((int)Waymark.A);
-        var waymark1 = WorldState.Waymarks.GetFieldMark((int)Waymark.N1);
-
-        if (waymarkA is not Vector3 wayA || waymark1 is not Vector3 way1)
-        {
-            return;
-        }
-
         var center = Arena.Center;
-        var waymarkAAngle = (new WPos(wayA) - center).ToAngle();
-        var waymark1Angle = (new WPos(way1) - center).ToAngle();
         var firstWave = new WPos[Math.Min(3, triangles.Count)];
         for (var i = 0; i < firstWave.Length; ++i)
         {
             firstWave[i] = triangles[i].Position;
         }
 
-        var partySpot = firstWave[0];
+        WPos partySpot, tankSpot;
+        if (dmuConfig.Trine == DMUConfig.P2TrineStrategy.OldTrines)
+        {
+            // Yan Flash's method from before 2026/11/19: tanks take the 1st Trine nearest north (tie: west), everyone else the one nearest south (tie: east)
+            tankSpot = NearestBearing(firstWave, center, 180f.Degrees(), -1f);
+            partySpot = NearestBearing(firstWave, center, default, 1f);
+        }
+        else if (!MidTrineSpots(firstWave, center, out partySpot, out tankSpot))
+        {
+            return;
+        }
+
+        var drawColor = NumCasts < 9 ? Colors.Danger : Colors.Safe;
+        if (assignment is not PartyRolesConfig.Assignment.MT and not PartyRolesConfig.Assignment.OT)
+        {
+            add(partySpot, 1f, drawColor, 2f);
+            return;
+        }
+
+        if (assignment == PartyRolesConfig.Assignment.OT)
+        {
+            add(center + (tankSpot - center).Normalized() * 18.5f, 1f, drawColor, 2f);
+            return;
+        }
+
+        if (NumCasts < 9)
+        {
+            add(tankSpot, 1f, Colors.Danger, 2f);
+            return;
+        }
+
+        var closestSpot = tankSpot;
+        var bossP = bossP2.Position;
+        var counter = (tankSpot - bossP).Length();
+        var angleTank = (tankSpot - bossP).ToAngle();
+        for (var r = 0.5f; r <= counter; r += 0.5f)
+        {
+            var found = false;
+            var bestDeg = float.MaxValue;
+            for (var degree = -60f; degree <= 60f; degree += 5f)
+            {
+                var spot = bossP + r * (angleTank + degree.Degrees()).ToDirection();
+
+                if (!DMUHelpers.AnyContains(aoes, spot))
+                {
+                    var deg = ((spot - bossP).ToAngle() - angleTank).Abs().Deg;
+                    if (deg < bestDeg)
+                    {
+                        bestDeg = deg;
+                        closestSpot = spot;
+                        found = true;
+                    }
+                }
+            }
+
+            if (found)
+            {
+                break;
+            }
+        }
+
+        if (assignment == PartyRolesConfig.Assignment.MT)
+        {
+            add(closestSpot, 1f, Colors.Safe, 2f);
+        }
+    }
+
+    private static WPos NearestBearing(WPos[] spots, WPos center, Angle bearing, float tieSide)
+    {
+        var best = spots[0];
+        var bestScore = float.MaxValue;
+        foreach (var spot in spots)
+        {
+            var offset = spot - center;
+            if (offset.LengthSq() < 25f)
+            {
+                continue; // the centre Trine is not one of the listed safe spots
+            }
+
+            var score = Math.Abs((offset.ToAngle() - bearing).Normalized().Deg) - (offset.X * tieSide > 0f ? 1f : 0f);
+            if (score < bestScore)
+            {
+                bestScore = score;
+                best = spot;
+            }
+        }
+        return best;
+    }
+
+    // Party: first Trine clockwise from waymark A. Tanks: first other Trine counterclockwise from waymark 1.
+    private bool MidTrineSpots(WPos[] firstWave, WPos center, out WPos partySpot, out WPos tankSpot)
+    {
+        partySpot = tankSpot = firstWave[0];
+        if (WorldState.Waymarks.GetFieldMark((int)Waymark.A) is not Vector3 wayA || WorldState.Waymarks.GetFieldMark((int)Waymark.N1) is not Vector3 way1)
+        {
+            return false;
+        }
+
+        var waymarkAAngle = (new WPos(wayA) - center).ToAngle();
+        var waymark1Angle = (new WPos(way1) - center).ToAngle();
         var bestCW = float.MaxValue;
         for (var i = 0; i < firstWave.Length; ++i)
         {
@@ -1918,14 +2008,6 @@ sealed class Trine(DMU module) : Components.GenericAOEs(module, (uint)AID.Trine)
             }
         }
 
-        var drawColor = NumCasts < 9 ? Colors.Danger : Colors.Safe;
-        if (assignment is not PartyRolesConfig.Assignment.MT and not PartyRolesConfig.Assignment.OT)
-        {
-            add(partySpot, 1f, drawColor, 2f);
-            return;
-        }
-
-        var ccwSpot = firstWave[0];
         var bestCCW = float.MaxValue;
         for (var i = 0; i < firstWave.Length; ++i)
         {
@@ -1948,55 +2030,10 @@ sealed class Trine(DMU module) : Components.GenericAOEs(module, (uint)AID.Trine)
             if (ccw < bestCCW)
             {
                 bestCCW = ccw;
-                ccwSpot = firstWave[i];
+                tankSpot = firstWave[i];
             }
         }
-        if (assignment == PartyRolesConfig.Assignment.OT)
-        {
-            add(center + (ccwSpot - center).Normalized() * 18.5f, 1f, drawColor, 2f);
-            return;
-        }
-
-        if (NumCasts < 9)
-        {
-            add(ccwSpot, 1f, Colors.Danger, 2f);
-            return;
-        }
-
-        var closestSpot = ccwSpot;
-        var bossP = bossP2.Position;
-        var counter = (ccwSpot - bossP).Length();
-        var angleCCW = (ccwSpot - bossP).ToAngle();
-        for (var r = 0.5f; r <= counter; r += 0.5f)
-        {
-            var found = false;
-            var bestDeg = float.MaxValue;
-            for (var degree = -60f; degree <= 60f; degree += 5f)
-            {
-                var spot = bossP + r * (angleCCW + degree.Degrees()).ToDirection();
-
-                if (!DMUHelpers.AnyContains(aoes, spot))
-                {
-                    var deg = ((spot - bossP).ToAngle() - angleCCW).Abs().Deg;
-                    if (deg < bestDeg)
-                    {
-                        bestDeg = deg;
-                        closestSpot = spot;
-                        found = true;
-                    }
-                }
-            }
-
-            if (found)
-            {
-                break;
-            }
-        }
-
-        if (assignment == PartyRolesConfig.Assignment.MT)
-        {
-            add(closestSpot, 1f, Colors.Safe, 2f);
-        }
+        return true;
     }
 }
 

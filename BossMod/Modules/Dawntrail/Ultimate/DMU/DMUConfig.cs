@@ -244,6 +244,8 @@ public sealed class DMUConfig : ConfigNode
 
         [PropertyDisplay("Mid Trines (1st CW from A / CCW from 1)")]
         MidTrines,
+        [PropertyDisplay("Old Trines 旧トライン (tanks northmost, others southmost 1st Trine)")]
+        OldTrines,
     }
 
     [PropertyDisplay("P2 Trine strategy")]

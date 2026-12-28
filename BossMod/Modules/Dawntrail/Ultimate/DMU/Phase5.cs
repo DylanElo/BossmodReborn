@@ -25,7 +25,7 @@ sealed class FellForces(DMU module) : Components.GenericBaitStack(module)
     {
         base.AddHints(slot, actor, hints);
 
-        if (!active || NumCasts >= expectedCasts || dmuConfig.FinalPhaseStrat != DMUConfig.P5Strategy.KefkaBin)
+        if (!active || NumCasts >= expectedCasts || !dmuConfig.YarnPirenStrategy && dmuConfig.FinalPhaseStrat != DMUConfig.P5Strategy.KefkaBin)
         {
             return;
         }
@@ -42,7 +42,7 @@ sealed class FellForces(DMU module) : Components.GenericBaitStack(module)
     {
         base.DrawArenaForeground(pcSlot, pc);
 
-        if (!active || NumCasts >= expectedCasts || dmuConfig.FinalPhaseStrat != DMUConfig.P5Strategy.KefkaBin)
+        if (!active || NumCasts >= expectedCasts || !dmuConfig.YarnPirenStrategy && dmuConfig.FinalPhaseStrat != DMUConfig.P5Strategy.KefkaBin)
         {
             return;
         }
@@ -498,7 +498,21 @@ sealed class MaddeningOrchestra(DMU module) : Components.GenericBaitAway(module,
     {
         base.DrawArenaForeground(pcSlot, pc);
 
-        if (!active || dmuConfig.FinalPhaseStrat == DMUConfig.P5Strategy.P5None)
+        if (!active)
+        {
+            return;
+        }
+
+        if (dmuConfig.YarnPirenStrategy)
+        {
+            if (partyConfig.SlotsPerAssignment(Raid).Length > 0 && YarnSpot(pcSlot, pc, partyConfig[Raid.Members[pcSlot].ContentId]) is { } yarnSpot)
+            {
+                Arena.ZoneCircleOutline(yarnSpot, 1.5f, Colors.Safe, 2.0f);
+            }
+            return;
+        }
+
+        if (dmuConfig.FinalPhaseStrat == DMUConfig.P5Strategy.P5None)
         {
             return;
         }
@@ -563,7 +577,7 @@ sealed class MaddeningOrchestra(DMU module) : Components.GenericBaitAway(module,
     {
         base.AddHints(slot, actor, hints);
 
-        if (!active || dmuConfig.FinalPhaseStrat == DMUConfig.P5Strategy.P5None)
+        if (!active || !dmuConfig.YarnPirenStrategy && dmuConfig.FinalPhaseStrat == DMUConfig.P5Strategy.P5None)
         {
             return;
         }
@@ -584,7 +598,7 @@ sealed class MaddeningOrchestra(DMU module) : Components.GenericBaitAway(module,
         {
             var idx = Wave2BaitIndex(slot);
             var side = idx switch { 0 => "Left", 1 => "Mid", 2 => "Right", _ => "Close" };
-            hints.Add($"Bait CLOSE ({side})!", !IsBaitTarget(actor));
+            hints.Add(dmuConfig.YarnPirenStrategy ? "Bait CLOSE: move straight in!" : $"Bait CLOSE ({side})!", !IsBaitTarget(actor));
         }
         else
         {
@@ -595,9 +609,15 @@ sealed class MaddeningOrchestra(DMU module) : Components.GenericBaitAway(module,
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         base.AddAIHints(slot, actor, assignment, hints);
-        if (!active || NumCasts >= 8 || !Service.Config.Get<DMUConfig>().YarnPirenStrategy)
-            return;
-        // Yarn diagrams 224-225: fixed role scatter, then the three unhit players bait closer.
+        if (dmuConfig.YarnPirenStrategy && YarnSpot(slot, actor, assignment) is { } spot)
+            hints.AddForbiddenZone(new SDInvertedCircle(spot, 0.6f));
+    }
+
+    // Yarn diagrams 224-225: fixed role scatter, then the three unhit players bait closer.
+    internal WPos? YarnSpot(int slot, Actor actor, PartyRolesConfig.Assignment assignment)
+    {
+        if (!active || NumCasts >= 8)
+            return null;
         WDir offset = assignment switch
         {
             PartyRolesConfig.Assignment.MT => new(-4, -10),
@@ -611,7 +631,7 @@ sealed class MaddeningOrchestra(DMU module) : Components.GenericBaitAway(module,
             _ => default
         };
         if (offset == default)
-            return;
+            return null;
         if (firstWave)
         {
             // Do not guess the random first-wave membership while status updates are incomplete.
@@ -620,11 +640,11 @@ sealed class MaddeningOrchestra(DMU module) : Components.GenericBaitAway(module,
                 if (member.Role != Role.Tank && magicVulnerability[memberSlot] <= WorldState.CurrentTime)
                     ++eligible;
             if (eligible != 3)
-                return;
+                return null;
             offset = actor.Role == Role.Tank ? new(0, -10)
                 : offset / offset.Length() * (magicVulnerability[slot] > WorldState.CurrentTime ? 16f : 8f);
         }
-        hints.AddForbiddenZone(new SDInvertedCircle(Module.Center + offset, 0.6f));
+        return Module.Center + offset;
     }
 }
 
@@ -727,12 +747,28 @@ sealed class ChaoticHolyFlareDiffusion(BossModule module) : Components.GenericBa
         }
         if (!hasPair || assignment == PartyRolesConfig.Assignment.Unassigned)
             return;
-        // Yarn diagram 226: status holders decide positions, including the tank swap.
-        WDir? offset = actor == flare.Target ? new(0, -19)
-            : actor == holy.Target ? protectedHoly ? new WDir(0, -10) : null
+        // The Holy target only walks into the Flare once their invulnerability is observed.
+        if ((actor != holy.Target || protectedHoly) && YarnSpot(actor) is { } spot)
+            hints.AddForbiddenZone(new SDInvertedCircle(spot, 0.6f));
+    }
+
+    // Yarn diagram 226: status holders decide positions, including the tank swap.
+    internal WPos? YarnSpot(Actor actor)
+    {
+        Actor? flare = null, holy = null;
+        foreach (var bait in CurrentBaits)
+        {
+            if (bait.Shape is AOEShapeCircle { Radius: 25f })
+                flare = bait.Target;
+            else if (bait.Shape is AOEShapeCircle { Radius: 6f })
+                holy = bait.Target;
+        }
+        if (flare == null || holy == null)
+            return null;
+        WDir? offset = actor == flare ? new(0, -19)
+            : actor == holy ? new WDir(0, -10)
             : actor.Role != Role.Tank ? new WDir(0, 15) : null;
-        if (offset is { } position)
-            hints.AddForbiddenZone(new SDInvertedCircle(Module.Center + position, 0.6f));
+        return offset is { } position ? Module.Center + position : null;
     }
 
 
@@ -809,7 +845,16 @@ sealed class ChaoticHolyFlareDiffusion(BossModule module) : Components.GenericBa
     {
         base.DrawArenaForeground(pcSlot, pc);
 
-        if (dmuConfig.FinalPhaseStrat == DMUConfig.P5Strategy.P5None || CurrentBaits.Count == 0 || dmuConfig.YarnPirenStrategy)
+        if (dmuConfig.YarnPirenStrategy)
+        {
+            if (YarnSpot(pc) is { } spot)
+            {
+                Arena.ZoneCircleOutline(spot, 1.5f, Colors.Safe, 2.0f);
+            }
+            return;
+        }
+
+        if (dmuConfig.FinalPhaseStrat == DMUConfig.P5Strategy.P5None || CurrentBaits.Count == 0)
         {
             return;
         }
@@ -1013,7 +1058,7 @@ sealed class Celestriad(BossModule module) : Components.GenericTowers(module)
 
             var cwFirst = cw12 < 180f ? firstIdx : secondIdx;
             var cwSecond = cw12 < 180f ? secondIdx : firstIdx;
-            dupeIndex = dmuConfig.FinalPhaseStrat == DMUConfig.P5Strategy.LPDU ? cwFirst : cwSecond;
+            dupeIndex = UseLPDUTowers ? cwFirst : cwSecond;
         }
 
         // Set up the forbidden players for each tower
@@ -1053,6 +1098,8 @@ sealed class Celestriad(BossModule module) : Components.GenericTowers(module)
         }
     }
 
+    private bool UseLPDUTowers => !dmuConfig.YarnPirenStrategy && dmuConfig.FinalPhaseStrat == DMUConfig.P5Strategy.LPDU;
+
     // Glow/explosion events interleave between waves; do not route using a partial wave or guessed debuff.
     private bool AssignmentsReady => !towerOrder.Contains(Elements.NONE) && !debuffs.Contains(Elements.NONE) && Towers.Count == 4 && NumCasts % 4 == 0;
 
@@ -1079,7 +1126,7 @@ sealed class Celestriad(BossModule module) : Components.GenericTowers(module)
 
         if (debuff == Elements.NO_ELEMENT)
         {
-            hints.Add(dmuConfig.FinalPhaseStrat == DMUConfig.P5Strategy.LPDU
+            hints.Add(UseLPDUTowers
                 ? "No Debuff -> 1st CW of double element"
                 : "No Debuff -> 2nd CW (1st CCW) of double element", false);
         }
@@ -1304,15 +1351,38 @@ sealed class P5ForsakenBait(BossModule module) : Components.SimpleAOEs(module, (
         new(106.0f, 106.0f), // SE (3)
     ];
 
-    private WPos CurrentSafeSpot()
-    {
-        if (NumCasts == 0 && Casters.Count == 0)
-            return new WPos(100.0f, 113.5f);
+    // Yarn: bait the 1st AoE NE (2), then step clockwise on every bait cast
+    private static readonly WPos[] yarnStackSpots = [
+        new(107.0f, 107.0f), // SE (3)
+        new(93.0f, 107.0f),  // SW (4)
+        new(93.0f, 93.0f),   // NW (1)
+        new(107.0f, 93.0f),  // NE (2)
+    ];
 
-        var idx = Casters.Count > 0 ? Math.Min(NumCasts, cwStackSpots.Length - 1) : Math.Clamp(NumCasts - 1, 0, cwStackSpots.Length - 1);
-        for (var step = 0; step < cwStackSpots.Length; ++step)
+    // The timeline resets NumCasts between waves, so the clockwise position is counted here.
+    private int waves;
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action.ID == WatchedAction && Casters.Count == 0)
+            ++waves;
+        base.OnCastStarted(caster, spell);
+    }
+
+    internal WPos? CurrentSafeSpot()
+    {
+        var yarn = dmuConfig.YarnPirenStrategy;
+        if (!yarn && dmuConfig.FinalPhaseStrat != DMUConfig.P5Strategy.KefkaBin || waves >= 4 && Casters.Count == 0)
+            return null;
+
+        if (waves == 0)
+            return yarn ? new WPos(107.0f, 93.0f) : new WPos(100.0f, 113.5f);
+
+        var spots = yarn ? yarnStackSpots : cwStackSpots;
+        var idx = Math.Min(waves, spots.Length) - 1;
+        for (var step = 0; step < spots.Length; ++step)
         {
-            var candidate = cwStackSpots[(idx + step) % cwStackSpots.Length];
+            var candidate = spots[(idx + step) % spots.Length];
             var blocked = false;
             for (var i = 0; i < Casters.Count; ++i)
             {
@@ -1337,18 +1407,18 @@ sealed class P5ForsakenBait(BossModule module) : Components.SimpleAOEs(module, (
             if (!blocked)
                 return candidate;
         }
-        return cwStackSpots[idx];
+        return spots[idx];
     }
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
         base.AddHints(slot, actor, hints);
 
-        if (dmuConfig.YarnPirenStrategy || dmuConfig.FinalPhaseStrat != DMUConfig.P5Strategy.KefkaBin || NumCasts >= 4 && Casters.Count == 0)
+        if (CurrentSafeSpot() == null)
             return;
 
-        if (NumCasts == 0 && Casters.Count == 0)
-            hints.Add("Bait 1st AoE South (C)", false);
+        if (waves == 0)
+            hints.Add(dmuConfig.YarnPirenStrategy ? "Bait 1st AoE NE (2)" : "Bait 1st AoE South (C)", false);
         else if (Casters.Count > 0)
             hints.Add("Move to green (CW) & stack!", false);
         else
@@ -1357,10 +1427,8 @@ sealed class P5ForsakenBait(BossModule module) : Components.SimpleAOEs(module, (
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        if (dmuConfig.YarnPirenStrategy || dmuConfig.FinalPhaseStrat != DMUConfig.P5Strategy.KefkaBin || NumCasts >= 4 && Casters.Count == 0)
-            return;
-
-        Arena.ZoneCircleOutline(CurrentSafeSpot(), 1.5f, Colors.Safe, 2.0f);
+        if (CurrentSafeSpot() is { } spot)
+            Arena.ZoneCircleOutline(spot, 1.5f, Colors.Safe, 2.0f);
     }
 }
 
