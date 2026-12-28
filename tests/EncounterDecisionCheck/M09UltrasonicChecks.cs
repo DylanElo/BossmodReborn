@@ -19,7 +19,6 @@ internal static partial class EncounterChecks
             config.Game8LegacyUltrasonic = false;
             try
             {
-                var wtfd = f.Activate("BossMod.Dawntrail.Savage.M09SVampFatale.WTFDIGPositions");
                 var tank = (GenericBaitAway)f.Activate("BossMod.Dawntrail.Savage.M09SVampFatale.UltrasonicSpreadTank");
                 var rest = (GenericBaitAway)f.Activate("BossMod.Dawntrail.Savage.M09SVampFatale.UltrasonicSpreadRest");
                 var dps = (GenericBaitStack)f.Activate("BossMod.Dawntrail.Savage.M09SVampFatale.UltrasonicSpreadDPS");
@@ -27,7 +26,9 @@ internal static partial class EncounterChecks
                 f.StartCast(f.Boss, (uint)M9.AID.UltrasonicSpreadCast, 5f);
                 Check(tank.CurrentBaits.Count > 0 || rest.CurrentBaits.Count > 0 || dps.CurrentBaits.Count > 0,
                     "M9 upstream Ultrasonic spread cast populates at least one bait component");
-                Check(f.Hints(wtfd, 0).ForbiddenZones.Count >= 0, "M9 upstream WTFDIGPositions evaluates hints cleanly");
+                Check(tank.CurrentBaits.Count == 1 && tank.CurrentBaits.All(b => b.Target.Role == Role.Tank && b.Shape is AOEShapeCone { HalfAngle.Deg: > 49.9f and < 50.1f }), "M9 upstream Ultrasonic aims the wide cone at one tank");
+                Check(rest.CurrentBaits.Count == 1 && rest.CurrentBaits.All(b => b.Target.Role == Role.Healer), "M9 upstream Ultrasonic aims a narrow cone at one healer");
+                Check(dps.CurrentBaits.Count == 1 && dps.CurrentBaits.All(b => b.Target.Role is Role.Melee or Role.Ranged), "M9 upstream Ultrasonic stacks the DPS cone on a DPS");
                 f.EventCast(f.Boss, (uint)M9.AID.UltrasonicSpreadTank);
                 f.EventCast(f.Boss, (uint)M9.AID.UltrasonicSpreadRest);
                 f.FinishCast(f.Boss);
