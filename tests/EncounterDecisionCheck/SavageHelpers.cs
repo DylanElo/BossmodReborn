@@ -126,4 +126,31 @@ internal static partial class EncounterChecks
             Check(spots.Length == 1, $"{what}: {SlotNames[slot]} is given exactly one spot (got {spots.Length})");
             return spots[0];
         })];
+
+    // Position on one of the eight clock directions around the arena centre: 0 is north, then clockwise.
+    private static WPos Clock(int direction, float radius) => new WPos(100, 100) + radius * (180 - 45 * direction).Degrees().ToDirection();
+
+    // An action that resolves at a given spot, on a given target or facing a given way.
+    private static void EventAt(Fixture f, Actor caster, uint action, WPos spot = default, ulong target = 0, float degrees = 0)
+        => f.World.Execute(new ActorState.OpCastEvent(caster.InstanceID,
+            new(new(ActionType.Spell, action), target, 0, 1, new Vector3(spot.X, 0, spot.Z), 0, 0, degrees.Degrees())));
+
+    private static int[] HitBy(Fixture f, AOEShape shape, WPos origin, Angle rotation)
+        => SlotsWhere(f, p => shape.Check(p, origin, rotation));
+
+    // Reads a field of an internal component or of one of its internal nested types.
+    private static T Read<T>(object target, string name)
+    {
+        for (var type = target.GetType(); type != null; type = type.BaseType)
+        {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+            if (type.GetField(name, flags) is { } field)
+                return (T)field.GetValue(target)!;
+            if (type.GetProperty(name, flags) is { } property)
+                return (T)property.GetValue(target)!;
+        }
+        throw new InvalidOperationException($"{target.GetType().Name} has no member {name}");
+    }
+
+    private static object[] Items(object target, string name) => [.. Read<System.Collections.IEnumerable>(target, name).Cast<object>()];
 }
