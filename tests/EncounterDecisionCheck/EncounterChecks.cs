@@ -8,8 +8,13 @@ internal static partial class EncounterChecks
     {
         // Initialize real generated config and module registries; no plugin/game startup or user config files.
         Service.Config.Initialize();
-        Service.LuminaGameData = new Lumina.GameData(Environment.GetEnvironmentVariable("BMR_SQPACK")
-            ?? "E:/SteamLibrary/steamapps/common/FINAL FANTASY XIV Online/game/sqpack");
+        // The assertions pass without game data, so machines with no install (GitHub runners) skip loading it.
+        var sqpack = Environment.GetEnvironmentVariable("BMR_SQPACK")
+            ?? "E:/SteamLibrary/steamapps/common/FINAL FANTASY XIV Online/game/sqpack";
+        if (Directory.Exists(sqpack))
+            Service.LuminaGameData = new Lumina.GameData(sqpack);
+        else
+            Console.WriteLine($"NOTE running without game data (no directory at {sqpack}; set BMR_SQPACK to load it)");
         List<string> constructionLogs = [];
         Service.LogHandlerDebug = constructionLogs.Add;
         var names = new[] { "M09SVampFatale", "M10STheXtremes", "M11STheTyrant", "M12SLindwurm", "M12S2TheLindwurm", "DMU" };

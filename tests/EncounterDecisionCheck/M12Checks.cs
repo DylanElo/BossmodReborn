@@ -7,21 +7,16 @@ internal static partial class EncounterChecks
 {
     static partial void CheckM12()
     {
+        RunGroup("M12 phase 1 mechanics", CheckM12Phase1);
+
         using var f = new Fixture("M12SLindwurm");
         AssignNavigationParty(f);
         f.EnterState(0, 0);
-        Check(f.Module.Info!.PlanLevel == 100, "M12 level 100 planning enabled");
-        Check(f.States().Any(), "M12 upstream state machine populated");
-        var wtfd = f.Activate("BossMod.Dawntrail.Savage.M12SLindwurm.WTFDIGPositions");
-        var reach = f.Activate("BossMod.Dawntrail.Savage.M12SLindwurm.RavenousReach");
-        var spread = f.Activate("BossMod.Dawntrail.Savage.M12SLindwurm.CurtainCallSpread");
-        var burst = f.Activate("BossMod.Dawntrail.Savage.M12SLindwurm.Burst");
-        Check(wtfd != null && reach != null && spread != null && burst != null, "M12 upstream WTFDIG and CurtainCall components activate");
-        Check(f.ModuleHints(0, PartyRolesConfig.Assignment.MT).ForbiddenZones.Count >= 0, "M12 upstream hints evaluate without error");
 
         // Regression 2: replay all 7 saved M12SP1 mitigation entries against upstream's new semantic state IDs
         // using read-only mapping copy (NEVER writes to Dylan's saved plan file).
-        const string mapPath = @"C:\Users\dylan\Projects\dmu-plans\artifacts\m12sp1-mitigation-map-v1.json";
+        var mapPath = Environment.GetEnvironmentVariable("BMR_M12_MAP")
+            ?? @"C:\Users\dylan\Projects\dmu-plans\artifacts\m12sp1-mitigation-map-v1.json";
         var planRoot = Environment.GetEnvironmentVariable("BMR_PLAN_ROOT") ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "XIVLauncher", "pluginConfigs", "BossModReborn", "autorot", "plans");
@@ -76,6 +71,11 @@ internal static partial class EncounterChecks
                 Check(Math.Abs(actions[i].ActivationIn - expected) < 0.05f && actions[i].TrackName == track,
                     $"M12SP1 mitigation #{i + 1} {track} ({beat}, schema v{schemaVersion}): expected {expected:F1}s, got {actions[i].ActivationIn:F3}s");
             }
+        }
+        else
+        {
+            var missing = string.Join(" and ", new[] { mapPath, planPath }.Where(p => !File.Exists(p)));
+            Console.WriteLine($"SKIP M12SP1 saved-plan mitigation remap: it reads a personal saved plan and its mapping file (missing {missing})");
         }
 
         f.Module.StateMachine.Reset();
