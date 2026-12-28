@@ -462,10 +462,12 @@ internal static partial class EncounterChecks
             foreach (var side in new[] { 1, -1 })
             {
                 RunGroup($"M12 WTFDIG act 1 (head {side})", () => CheckM12WtfdigAct1(side));
-                RunGroup($"M12 WTFDIG curtain call (head {side})", () => CheckM12WtfdigCurtain(side));
+                foreach (var cardinals in new[] { true, false })
+                    RunGroup($"M12 WTFDIG curtain call ({(cardinals ? "cardinal" : "corner")}, head {side})", () => CheckM12WtfdigCurtain(side, cardinals));
             }
             RunGroup("M12 WTFDIG blobs and busters", CheckM12WtfdigBusters);
             RunGroup("M12 WTFDIG venom", CheckM12WtfdigVenom);
+            RunGroup("M12 WTFDIG snake busters", CheckM12WtfdigSnakeBusters);
             RunGroup("M12 WTFDIG curtain chains", CheckM12WtfdigChains);
         });
     }
@@ -492,6 +494,12 @@ internal static partial class EncounterChecks
             var soakers = new[] { 2 * pair, 2 * pair + 1 }
                 .Select(i => (int)(PartyRolesConfig.Assignment)Call(slayer, "Soaker", i, conga)!).Order().ToArray();
             CheckSlots(targets, soakers, $"M12 orb pair {pair + 1} is taken by the players the strategy names");
+
+            foreach (var i in new[] { 2 * pair, 2 * pair + 1 })
+            {
+                var soaker = (int)(PartyRolesConfig.Assignment)Call(slayer, "Soaker", i, conga)!;
+                Check(spots[soaker].X < 100 == orbs[i].west, $"M12 orb {i + 1} soaker is sent to the orb's side");
+            }
             foreach (var spread in slayer.Spreads)
                 CheckSlots(Within(f, spread.Target.Position, spread.Radius), [SlotOf(f, spread.Target)], $"M12 orb pair {pair + 1} blast hits only its soaker");
             hit.AddRange(targets);
@@ -511,21 +519,23 @@ internal static partial class EncounterChecks
         return reach;
     }
 
-    // Walks the puddle baits, finishing each cast, and checks every bait is clear of the earlier ones.
-    private static void BaitPuddles(Fixture f, BossComponent positions, int waves, string what)
+    // Walks the puddle baits, finishing each cast. Only the two latest puddles are compared, because the
+    // longer corner route ends where it began.
+    private static List<WPos> BaitPuddles(Fixture f, BossComponent positions, int waves, string what)
     {
         List<WPos> dropped = [];
         for (var wave = 0; wave < waves; ++wave)
         {
             var spots = WtfdigPartySpots(f, positions, $"{what} puddle {wave + 1}");
             Check(spots.All(s => s.AlmostEqual(spots[0], 0.1f)), $"{what} puddle {wave + 1} is baited together");
-            Check(dropped.All(p => !spots[0].InCircle(p, 5)), $"{what} puddle {wave + 1} is baited clear of earlier ones");
+            Check(dropped.TakeLast(2).All(p => !spots[0].InCircle(p, 5)), $"{what} puddle {wave + 1} is baited clear of the two before it");
             var helper = Helper(f, (ulong)(0x680 + wave), spots[0]);
             f.StartCast(helper, (uint)P1.AID.PhagocyteSpotlightPlayer, 3);
             f.FinishCast(helper);
             dropped.Add(spots[0]);
             f.Advance(1.5);
         }
+        return dropped;
     }
 
     private static void CheckM12WtfdigAct1(int side)
@@ -549,9 +559,12 @@ internal static partial class EncounterChecks
         CheckSlots(Within(f, Player(f, 4).Position, 6), [4, 5, 6, 7], "M12 act 1 stack holds its four players");
     }
 
-    private static void CheckM12WtfdigCurtain(int side)
+    private static void CheckM12WtfdigCurtain(int side, bool cardinals)
     {
         using var f = SavageFixture("M12SLindwurm");
+        var house = f.Activate(P1N + "BringDownTheHouse");
+        house.OnMapEffect(0, cardinals ? 0x00020001u : 0x02000100u);
+        house.OnMapEffect(0, 0x00080004);
         f.Activate(P1N + "PhagocyteSpotlight");
         var reach = StartReach(f, side);
         var curtain = (GenericStackSpread)f.Activate(P1N + "CurtainCallSpread");
@@ -559,7 +572,11 @@ internal static partial class EncounterChecks
             GiveStatus(f, Player(f, slot), slot < 4 ? (uint)P1.SID.BurstingGrotesquerie : (uint)P1.SID.RottingFlesh, 20);
         var positions = f.Activate(P1N + "WTFDIGPositions");
         positions.Update();
-        BaitPuddles(f, positions, 5, "M12 curtain call");
+        var puddles = BaitPuddles(f, positions, 5, "M12 curtain call");
+        if (cardinals)
+            Check(puddles.Take(3).All(p => p.Z < 90), "M12 the first curtain call puddles go along the north edge");
+        else
+            Check(puddles.All(p => p.X < 100 && p.Z < 100), "M12 curtain call puddles stay on the northwest platform");
         Place(f, WtfdigPartySpots(f, positions, "M12 curtain call spread"));
         CheckSlots(HitBy(f, AOEs(f, reach)[0]), [4, 5, 6, 7], "M12 only the rotting players are in the cleave");
         CheckSpreadsAlone(f, curtain.Spreads, "M12 curtain call spread");
@@ -605,6 +622,29 @@ internal static partial class EncounterChecks
         }
     }
 
+    private static void CheckM12WtfdigSnakeBusters()
+    {
+        foreach (var cardinals in new[] { true, false })
+        {
+            using var f = SavageFixture("M12SLindwurm");
+            var house = f.Activate(P1N + "BringDownTheHouse");
+            house.OnMapEffect(0, cardinals ? 0x00020001u : 0x02000100u);
+            house.OnMapEffect(0, 0x00080004);
+            var split = (GenericBaitAway)f.Activate(P1N + "SplitScourge");
+            foreach (var (id, position) in new (ulong, WPos)[] { (0x600, new(90, 90)), (0x601, new(110, 90)) })
+                Timeline(f, Helper(f, id, position, (uint)P1.OID.SnakeHead), 0x11D3);
+            var positions = f.Activate(P1N + "WTFDIGPositions");
+            var name = cardinals ? "cardinal" : "corner";
+            var spots = WtfdigPartySpots(f, positions, $"M12 {name} snake busters");
+            Place(f, spots);
+            split.Update();
+            Check(spots[0].X < 100 && spots[1].X > 100, $"M12 {name} snake busters: MT baits west and OT east");
+            CheckSlots([.. split.CurrentBaits.Select(b => SlotOf(f, b.Target)).Order()], TankSlots, $"M12 {name} snake heads bait the tanks");
+            foreach (var bait in split.CurrentBaits)
+                CheckSlots(HitBy(f, bait), [SlotOf(f, bait.Target)], $"M12 {name} snake line hits only its tank");
+        }
+    }
+
     private static void CheckM12WtfdigChains()
     {
         using var f = SavageFixture("M12SLindwurm");
@@ -617,6 +657,11 @@ internal static partial class EncounterChecks
         chains.Update();
         var spots = WtfdigPartySpots(f, positions, "M12 chain break");
         foreach (var slot in new[] { 0, 1, 2, 3 })
+        {
             Check((spots[slot] - spots[slot + 4]).Length() > 20, $"M12 {SlotNames[slot]} and {SlotNames[slot + 4]} spots are far enough to break the chain");
+            Check(Math.Abs(spots[slot].Z - spots[slot + 4].Z) < 0.1f, $"M12 {SlotNames[slot]} and {SlotNames[slot + 4]} break straight across");
+            for (var other = slot + 1; other < 4; ++other)
+                Check(Math.Abs(spots[slot].Z - spots[other].Z) > 5, $"M12 {SlotNames[slot]} and {SlotNames[other]} chains have their own lanes");
+        }
     }
 }
