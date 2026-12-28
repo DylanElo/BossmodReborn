@@ -16,6 +16,11 @@ public static class PlanConverter
 
             return j;
         });
+        res.Converters.Add((j, _, _) => // v2: M11S and M12S P1 timelines replaced by upstream's
+        {
+            PlanTimelineMigration.Migrate(j);
+            return j;
+        });
         return res;
     }
 

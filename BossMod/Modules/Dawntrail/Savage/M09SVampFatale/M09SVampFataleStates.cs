@@ -2,6 +2,8 @@
 
 sealed class M09SVampFataleStates : StateMachineBuilder
 {
+    private static readonly M09SVampFataleConfig _config = Service.Config.Get<M09SVampFataleConfig>();
+
     public M09SVampFataleStates(M09SVampFatale module) : base(module)
     {
         DeathPhase(default, SinglePhase)
@@ -257,10 +259,7 @@ sealed class M09SVampFataleStates : StateMachineBuilder
         // Hell In A Cell cast at exact same time as Bloody Bondage; would ActivateOnEnter work with CastStart on Hell?
         ComponentCondition<BloodyBondage>(id + 0x30u, 11f, static comp => comp.NumCasts > 0, "Towers (party 1)")
             .ActivateOnEnter<CharnelCells>()
-            .ActivateOnExit<UltrasonicSpreadTank>()
-            .ActivateOnExit<UltrasonicSpreadRest>()
-            .ActivateOnExit<UltrasonicSpreadDPS>()
-            .ActivateOnExit<UltrasonicAmp>()
+            .OnExit(ActivateUltrasonic)
             .DeactivateOnExit<PulpingPulse>();
 
         // 2nd tower spawn time static or relative to previous cells killed?
@@ -272,10 +271,7 @@ sealed class M09SVampFataleStates : StateMachineBuilder
         ComponentCondition<PulpingPulse>(id + 0x50u, 24.2f, static comp => comp.NumCasts > 10)
             .ActivateOnExit<BloodyBondageUndeadDeathmatch>()
             .DeactivateOnExit<CharnelCells>()
-            .DeactivateOnExit<UltrasonicSpreadTank>()
-            .DeactivateOnExit<UltrasonicSpreadRest>()
-            .DeactivateOnExit<UltrasonicSpreadDPS>()
-            .DeactivateOnExit<UltrasonicAmp>();
+            .OnExit(DeactivateUltrasonic);
 
         // spawns 2 vampettes 440.106 to use later for sanguince scratch
 
@@ -284,6 +280,28 @@ sealed class M09SVampFataleStates : StateMachineBuilder
             .ActivateOnExit<SanguineScratch>()
             .ActivateOnExit<BreakdownWing>();
     }
+
+    // Only one set may run: both constrain the same baits, and their safe spots can contradict each other.
+    private void ActivateUltrasonic()
+    {
+        if (_config.Game8LegacyUltrasonic && !_config.UseWTFDIG)
+        {
+            Module.ActivateComponent<LegacyUltrasonicSpreadTank>();
+            Module.ActivateComponent<LegacyUltrasonicSpreadRest>();
+            Module.ActivateComponent<LegacyUltrasonicAmp>();
+        }
+        else
+        {
+            Module.ActivateComponent<UltrasonicSpreadTank>();
+            Module.ActivateComponent<UltrasonicSpreadRest>();
+            Module.ActivateComponent<UltrasonicSpreadDPS>();
+            Module.ActivateComponent<UltrasonicAmp>();
+        }
+    }
+
+    // Goes by what is active, not by the config, which may have changed since activation.
+    private void DeactivateUltrasonic()
+        => Module.ClearComponents(static comp => comp is UltrasonicBaitsLegacy or UltrasonicSpreadTank or UltrasonicSpreadRest or UltrasonicSpreadDPS or UltrasonicAmp);
 
     private void SanguineScratch(uint id, float delay)
     {

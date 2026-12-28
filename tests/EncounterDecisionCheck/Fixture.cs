@@ -92,8 +92,12 @@ internal sealed class Fixture : IDisposable
         if (phase != 0)
             typeof(StateMachine).GetMethod("TransitionToPhase", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(sm, [phase]);
         if (sm.ActiveState?.ID != id)
-            typeof(StateMachine).GetMethod("TransitionToState", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(sm, [State(id)]);
+            TransitionTo(id);
     }
+
+    // Runs the active state's exit callbacks and the target state's enter callbacks.
+    internal void TransitionTo(uint id)
+        => typeof(StateMachine).GetMethod("TransitionToState", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(Module.StateMachine, [State(id)]);
 
     internal AIHints Hints(BossComponent component, int slot, PartyRolesConfig.Assignment assignment = default)
     {

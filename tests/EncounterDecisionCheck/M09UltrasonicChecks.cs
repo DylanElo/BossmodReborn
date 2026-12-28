@@ -95,5 +95,45 @@ internal static partial class EncounterChecks
                 config.Assignments = prevAssign;
             }
         });
+
+        // Runs the real state callbacks: the option is worthless if the encounter never activates its components.
+        foreach (var (legacy, wtfdig) in new[] { (true, false), (true, true), (false, false), (false, true) })
+        {
+            RunGroup($"M9 Ultrasonic state wiring (legacy {legacy}, WTFDIG {wtfdig})", () =>
+            {
+                string[] upstream = ["UltrasonicSpreadTank", "UltrasonicSpreadRest", "UltrasonicSpreadDPS", "UltrasonicAmp"];
+                string[] restored = ["LegacyUltrasonicSpreadTank", "LegacyUltrasonicSpreadRest", "LegacyUltrasonicAmp"];
+                var expected = legacy && !wtfdig ? restored : upstream;
+                var config = Service.Config.Get<M9.M09SVampFataleConfig>();
+                var prevWtfd = config.UseWTFDIG;
+                var prevLegacy = config.Game8LegacyUltrasonic;
+                config.UseWTFDIG = wtfdig;
+                config.Game8LegacyUltrasonic = legacy;
+                try
+                {
+                    using var f = new Fixture("M09SVampFatale");
+                    AssignNavigationParty(f);
+                    string[] Active() => [.. f.Module.Components.Select(c => c.GetType().Name).Where(n => n.Contains("Ultrasonic")).Order()];
+                    var towers = f.States().Single(s => s.Name == "Towers (party 1)");
+                    f.EnterState(0, towers.ID);
+                    Check(Active().Length == 0, "M9 Ultrasonic is inactive before the first towers");
+                    f.TransitionTo(towers.NextStates![0].ID);
+                    Check(Active().SequenceEqual(expected.Order()), $"M9 first towers activate exactly: {string.Join(", ", expected)}; got {string.Join(", ", Active())}");
+
+                    // Toggling the option mid-mechanic must not strand the active set.
+                    config.Game8LegacyUltrasonic = !legacy;
+                    var puddles = f.States().Single(s => s.ID == towers.ID + 0x10u).NextStates![0];
+                    f.TransitionTo(puddles.ID);
+                    f.TransitionTo(puddles.NextStates![0].ID);
+                    Check(Active().Length == 0, "M9 Ultrasonic is deactivated after the cells");
+                    Check(!f.Errors.Any(e => e.Contains("Ultrasonic")), "M9 Ultrasonic wiring reports no activation errors");
+                }
+                finally
+                {
+                    config.UseWTFDIG = prevWtfd;
+                    config.Game8LegacyUltrasonic = prevLegacy;
+                }
+            });
+        }
     }
 }
