@@ -8,6 +8,8 @@ internal static partial class EncounterChecks
     {
         RunGroup("DMU Yarn Orchestra scatter and actual bait membership", CheckOrchestraBaits);
         RunGroup("DMU Yarn Holy/Flare observed invulnerability", CheckHolyFlare);
+        RunGroup("DMU old Trines", CheckOldTrines);
+        RunGroup("DMU Forsaken bait spots", CheckYarnForsakenSpots);
     }
 
     private static Actor OrchestraBoss(Fixture f)
@@ -21,6 +23,9 @@ internal static partial class EncounterChecks
 
     private static void OrchestraMove(Fixture f, Actor actor, WPos pos)
         => f.World.Execute(new ActorState.OpMove(actor.InstanceID, new Vector4(pos.X, 0, pos.Z, 0)));
+
+    private static WPos? OrchestraSpot(Fixture f, int slot)
+        => ComponentSpot(f.Module.Components.Single(x => x.GetType().Name == "MaddeningOrchestra"), "YarnSpot", slot, f.World.Party[slot]!, (PartyRolesConfig.Assignment)slot);
 
     private static void OrchestraUpdate(Fixture f)
     {
@@ -48,6 +53,7 @@ internal static partial class EncounterChecks
                 var hints = f.ModuleHints(slot, (PartyRolesConfig.Assignment)slot);
                 Check(hints.ForbiddenZones.Count > 0 && hints.ForbiddenZones.All(z => z.shapeDistance.Distance(point) >= 0),
                     $"DMU Orchestra first scatter role{slot} survives aggregate bait hazards");
+                Check(SameSpot(OrchestraSpot(f, slot), point), $"DMU Orchestra first scatter role{slot} draws the Yarn spot");
             }
             for (var i = 0; i < 5; ++i) f.EventCast(boss, (uint)AID.Holy);
             OrchestraUpdate(f);
@@ -70,6 +76,7 @@ internal static partial class EncounterChecks
             for (var slot = 0; slot < 8; ++slot)
             {
                 var hints = f.ModuleHints(slot, (PartyRolesConfig.Assignment)slot);
+                Check(SameSpot(OrchestraSpot(f, slot), second[slot]), $"DMU Orchestra set{a}{b}{c} role{slot} draws the Yarn spot");
                 Check(hints.ForbiddenZones.All(z => z.shapeDistance.Distance(second[slot]) >= 0),
                     $"DMU Orchestra set{a}{b}{c} role{slot} inner/outer/tank destination survives aggregate actual stack and bait hazards");
             }
@@ -115,6 +122,7 @@ internal static partial class EncounterChecks
                 var hints = f.ModuleHints(slot, (PartyRolesConfig.Assignment)slot);
                 Check(hints.ForbiddenZones.Count > 0 && hints.ForbiddenZones.All(z => z.shapeDistance.Distance(point) >= 0),
                     $"DMU Holy observed tank{holySlot} swap role{slot} route survives aggregate live Flare/Holy zones");
+                Check(SameSpot(ComponentSpot(f.Module.Components.Single(), "YarnSpot", f.World.Party[slot]!), point), $"DMU Holy tank{holySlot} role{slot} draws the Yarn spot");
             }
             f.EventCast(boss, (uint)AID.FlareDiffusion);
             f.EventCast(boss, (uint)AID.ChaoticHoly);
