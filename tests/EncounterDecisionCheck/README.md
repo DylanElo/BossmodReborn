@@ -8,7 +8,11 @@ Build BMR separately into an isolated output directory, then run from the reposi
 dotnet run --project tests/EncounterDecisionCheck -c Release -p:BmrDll=C:/absolute/isolated/BossModReborn.dll
 ```
 
-The check prints the loaded DLL's SHA256. `BMR_DEPENDENCIES` overrides the default local Dalamud directory; `BMR_SQPACK` overrides the local read-only game data directory. The latter defaults to the path verified in this workstation's launcher configuration. No user BMR configuration is read or written.
+The check prints the loaded DLL's SHA256. `BMR_DEPENDENCIES` overrides the default local Dalamud directory; `BMR_SQPACK` overrides the local read-only game data directory. The latter defaults to the path verified in this workstation's launcher configuration. Game data is optional: when that directory does not exist the checks run without it. No user BMR configuration is read or written.
+
+GitHub runs these checks on every push and pull request to `main` (`.github/workflows/test.yml`).
+
+`dmu-p2-fixtures-v1.json` is a copy of the file in the dmu-plans repository; copy it again when that one changes, or set `BMR_P2_FIXTURE` to check against another path. The M12SP1 saved-plan mitigation check needs a personal saved plan (`BMR_PLAN_ROOT`) and its mapping file (`BMR_M12_MAP`), so it prints `SKIP` where either is missing.
 
 `Fixture.EnterState` seeks through private native transition methods only as test setup. Subsequent transitions run production callbacks from emitted real world-state operations. `Advance` updates the state machine; `Tick` also executes the module/component frame update. Casts finish only through an explicit `FinishCast` operation; advancing time does not fabricate cast events or elapsed-time updates. Reflection is used to activate internal production component types through the generated factory.
 

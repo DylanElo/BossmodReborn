@@ -1,0 +1,5065 @@
+{
+  "schemaVersion": "1.0.0",
+  "generatedAt": "2026-12-27T07:12:25+09:00",
+  "encounter": "DMU_P2_Forsaken",
+  "description": "Independent shared P2 Forsaken fixture specification for Yan Flash Pilen priority and Pilen south-adjust (Workstreams A & C). Not derived from uz777 grading or Waju geometry.",
+  "sourceRefs": [
+    {
+      "id": "yan_flash_p2",
+      "url": "https://yan-flash.com/ultimate/yosei-ranbu#ult-phase-2",
+      "checkedAt": "2026-12-27T07:05:08+09:00"
+    },
+    {
+      "id": "thaliak_umad",
+      "url": "https://thaliak.com/ultimates/umad/",
+      "checkedAt": "2026-12-27T07:05:08+09:00"
+    },
+    {
+      "id": "lodestone_hona_5693119",
+      "url": "https://jp.finalfantasyxiv.com/lodestone/character/57771207/blog/5693119/",
+      "checkedAt": "2026-12-27T07:05:08+09:00"
+    },
+    {
+      "id": "bmr_dmu_ref",
+      "commit": "252a1d92f20648e77fc1622161bd13cbdbef276d",
+      "files": [
+        "DMUConfig.cs",
+        "P2Forsaken.cs",
+        "Phase2.cs",
+        "DMUPirenChecks.cs"
+      ]
+    },
+    {
+      "id": "uz777_ref_non_oracle",
+      "commit": "499dbc5a3308599a878b5779e3243e2d6df5879c",
+      "note": "Used for terminology & initial pairing cross-check only; NOT grading oracle."
+    }
+  ],
+  "distinctDimensionsNote": "uz777 yarn/lean toggles initial pairing (MT/H1 vs MT/ST). Yan Pilen priority vs south-adjust toggles position adjustment within the same Yan fixed pairs.",
+  "roles": {
+    "order": [
+      "MT",
+      "ST",
+      "H1",
+      "H2",
+      "D1",
+      "D2",
+      "D3",
+      "D4"
+    ],
+    "wajuKeyMap": {
+      "MT": "t1",
+      "ST": "t2",
+      "H1": "h1",
+      "H2": "h2",
+      "D1": "m1",
+      "D2": "m2",
+      "D3": "r1",
+      "D4": "r2"
+    },
+    "fixedPairs": [
+      [
+        "MT",
+        "H1"
+      ],
+      [
+        "ST",
+        "H2"
+      ],
+      [
+        "D1",
+        "D3"
+      ],
+      [
+        "D2",
+        "D4"
+      ]
+    ],
+    "familyPriority": [
+      "Healer",
+      "Tank",
+      "Melee",
+      "Ranged"
+    ],
+    "priorityOrder": [
+      "H1",
+      "H2",
+      "MT",
+      "ST",
+      "D1",
+      "D2",
+      "D3",
+      "D4"
+    ],
+    "groupSchedule": {
+      "A": [
+        1,
+        2,
+        3,
+        8
+      ],
+      "B": [
+        4,
+        5,
+        6,
+        7
+      ]
+    }
+  },
+  "geometry": {
+    "coordinateFrameTowers": "tower_relative_active_pair_south",
+    "coordinateFrameFinalBait": "arena_fixed_waymark_A_true_north",
+    "towerRotationStepDeg": 45,
+    "towerRotationDirections": [
+      "CW",
+      "CCW"
+    ],
+    "towerRadiusYalms": 4.0,
+    "towerOffsetFromCenterYalms": 8.0,
+    "spellwaveConeFullDeg": 90,
+    "spellwaveConeHalfDeg": 45,
+    "spellwaveConeRangeYalms": 40.0,
+    "allThingsEndingConeFullDeg": 180,
+    "allThingsEndingConeHalfDeg": 90,
+    "discrepancies": [
+      {
+        "id": "waju_cone_angle_123",
+        "wajuValue": 123,
+        "confirmedValue": 90,
+        "semantics": "full_angle_deg",
+        "status": "open_verify_in_stage1_2"
+      }
+    ]
+  },
+  "unresolvedFields": {
+    "withinFamilyTiebreakSource": "bmr_and_hona_pending_pov",
+    "cloneFacing": "unverified_random_vs_closest",
+    "finalBaitSnapshotTiming": "pending_recorded_jp_pov",
+    "lodestone404": [
+      "5750208",
+      "5749193",
+      "5739544"
+    ],
+    "bmrSouthAdjustGap": "DMUConfig.P2ForsakenStrategy.South_Adjust uses NA Kroxy-Rinon on Set 4, not Yan H/M left vs T/R right.",
+    "bmrEvenPriorityBug": "Phase2.cs:625 UpdatePirenAssignments assigns even-set takers via flat H>T>M>R without grouping by Cone vs Spread. If both supports receive Circle and both DPS receive Cone (e.g. Set 6 here), flat sorting puts 2 Circles in SW and 2 Cones in SE. DMUPirenChecks only tested opposite-marker support/DPS pairs on waves 2/4/6.",
+    "excludedUnverifiedAttributions": [
+      "AT Network",
+      "Lolita/Kirin",
+      "Lidon"
+    ]
+  },
+  "thaliakRelativeTimingsSec": {
+    "forsakenCast": 7,
+    "set1_odd": 13,
+    "pf1_cast": 22,
+    "set2_even": 23,
+    "ate1_and_set3_odd": 34,
+    "pf2_cast": 43,
+    "set4_even": 44,
+    "ate2": 54,
+    "set5_odd": 55,
+    "pf3_cast": 64,
+    "set6_even": 65,
+    "ate3": 75,
+    "set7_odd": 76,
+    "pf4_cast": 85,
+    "set8_even": 86,
+    "final_ate": 96
+  },
+  "initialStates32": [
+    {
+      "id": "init_00_MT_D1_supcone",
+      "supportStack": "MT",
+      "dpsStack": "D1",
+      "supportOtherMarker": "cone",
+      "dpsOtherMarker": "circle",
+      "initialDebuffs": {
+        "MT": "stack",
+        "ST": "cone",
+        "H1": "cone",
+        "H2": "cone",
+        "D1": "stack",
+        "D2": "circle",
+        "D3": "circle",
+        "D4": "circle"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D1",
+            "D3"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D2",
+            "D4"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "H1",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "MT",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D3",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D1",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "H1",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "MT",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D3",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D1",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "ST": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H2": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D2": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D4": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_01_MT_D1_supcircle",
+      "supportStack": "MT",
+      "dpsStack": "D1",
+      "supportOtherMarker": "circle",
+      "dpsOtherMarker": "cone",
+      "initialDebuffs": {
+        "MT": "stack",
+        "ST": "circle",
+        "H1": "circle",
+        "H2": "circle",
+        "D1": "stack",
+        "D2": "cone",
+        "D3": "cone",
+        "D4": "cone"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D1",
+            "D3"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D2",
+            "D4"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "D3",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "MT",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "H1",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D1",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "D3",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "MT",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "H1",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D1",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "ST": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H2": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D2": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D4": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_02_MT_D2_supcone",
+      "supportStack": "MT",
+      "dpsStack": "D2",
+      "supportOtherMarker": "cone",
+      "dpsOtherMarker": "circle",
+      "initialDebuffs": {
+        "MT": "stack",
+        "ST": "cone",
+        "H1": "cone",
+        "H2": "cone",
+        "D1": "circle",
+        "D2": "stack",
+        "D3": "circle",
+        "D4": "circle"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D2",
+            "D4"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D1",
+            "D3"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "H1",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "MT",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D4",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D2",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "H1",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "MT",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D4",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D2",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "ST": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H2": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D1": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D3": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_03_MT_D2_supcircle",
+      "supportStack": "MT",
+      "dpsStack": "D2",
+      "supportOtherMarker": "circle",
+      "dpsOtherMarker": "cone",
+      "initialDebuffs": {
+        "MT": "stack",
+        "ST": "circle",
+        "H1": "circle",
+        "H2": "circle",
+        "D1": "cone",
+        "D2": "stack",
+        "D3": "cone",
+        "D4": "cone"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D2",
+            "D4"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D1",
+            "D3"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "D4",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "MT",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "H1",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D2",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "D4",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "MT",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "H1",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D2",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "ST": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H2": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D1": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D3": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_04_MT_D3_supcone",
+      "supportStack": "MT",
+      "dpsStack": "D3",
+      "supportOtherMarker": "cone",
+      "dpsOtherMarker": "circle",
+      "initialDebuffs": {
+        "MT": "stack",
+        "ST": "cone",
+        "H1": "cone",
+        "H2": "cone",
+        "D1": "circle",
+        "D2": "circle",
+        "D3": "stack",
+        "D4": "circle"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D1",
+            "D3"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D2",
+            "D4"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "H1",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "MT",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D1",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D3",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "H1",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "MT",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D1",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D3",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "ST": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H2": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D2": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D4": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_05_MT_D3_supcircle",
+      "supportStack": "MT",
+      "dpsStack": "D3",
+      "supportOtherMarker": "circle",
+      "dpsOtherMarker": "cone",
+      "initialDebuffs": {
+        "MT": "stack",
+        "ST": "circle",
+        "H1": "circle",
+        "H2": "circle",
+        "D1": "cone",
+        "D2": "cone",
+        "D3": "stack",
+        "D4": "cone"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D1",
+            "D3"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D2",
+            "D4"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "D1",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "MT",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "H1",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D3",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "D1",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "MT",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "H1",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D3",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "ST": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H2": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D2": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D4": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_06_MT_D4_supcone",
+      "supportStack": "MT",
+      "dpsStack": "D4",
+      "supportOtherMarker": "cone",
+      "dpsOtherMarker": "circle",
+      "initialDebuffs": {
+        "MT": "stack",
+        "ST": "cone",
+        "H1": "cone",
+        "H2": "cone",
+        "D1": "circle",
+        "D2": "circle",
+        "D3": "circle",
+        "D4": "stack"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D2",
+            "D4"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D1",
+            "D3"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "H1",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "MT",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D2",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D4",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "H1",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "MT",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D2",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D4",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "ST": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H2": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D1": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D3": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_07_MT_D4_supcircle",
+      "supportStack": "MT",
+      "dpsStack": "D4",
+      "supportOtherMarker": "circle",
+      "dpsOtherMarker": "cone",
+      "initialDebuffs": {
+        "MT": "stack",
+        "ST": "circle",
+        "H1": "circle",
+        "H2": "circle",
+        "D1": "cone",
+        "D2": "cone",
+        "D3": "cone",
+        "D4": "stack"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D2",
+            "D4"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D1",
+            "D3"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "D2",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "MT",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "H1",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D4",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "D2",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "MT",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "H1",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D4",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "ST": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H2": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D1": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D3": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_08_ST_D1_supcone",
+      "supportStack": "ST",
+      "dpsStack": "D1",
+      "supportOtherMarker": "cone",
+      "dpsOtherMarker": "circle",
+      "initialDebuffs": {
+        "MT": "cone",
+        "ST": "stack",
+        "H1": "cone",
+        "H2": "cone",
+        "D1": "stack",
+        "D2": "circle",
+        "D3": "circle",
+        "D4": "circle"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D1",
+            "D3"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D2",
+            "D4"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "H2",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "ST",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D3",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D1",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "H2",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "ST",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D3",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D1",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "MT": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H1": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D2": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D4": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_09_ST_D1_supcircle",
+      "supportStack": "ST",
+      "dpsStack": "D1",
+      "supportOtherMarker": "circle",
+      "dpsOtherMarker": "cone",
+      "initialDebuffs": {
+        "MT": "circle",
+        "ST": "stack",
+        "H1": "circle",
+        "H2": "circle",
+        "D1": "stack",
+        "D2": "cone",
+        "D3": "cone",
+        "D4": "cone"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D1",
+            "D3"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D2",
+            "D4"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "D3",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "ST",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "H2",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D1",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "D3",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "ST",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "H2",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D1",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "MT": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H1": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D2": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D4": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_10_ST_D2_supcone",
+      "supportStack": "ST",
+      "dpsStack": "D2",
+      "supportOtherMarker": "cone",
+      "dpsOtherMarker": "circle",
+      "initialDebuffs": {
+        "MT": "cone",
+        "ST": "stack",
+        "H1": "cone",
+        "H2": "cone",
+        "D1": "circle",
+        "D2": "stack",
+        "D3": "circle",
+        "D4": "circle"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D2",
+            "D4"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D1",
+            "D3"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "H2",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "ST",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D4",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D2",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "H2",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "ST",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D4",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D2",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "MT": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H1": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D1": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D3": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_11_ST_D2_supcircle",
+      "supportStack": "ST",
+      "dpsStack": "D2",
+      "supportOtherMarker": "circle",
+      "dpsOtherMarker": "cone",
+      "initialDebuffs": {
+        "MT": "circle",
+        "ST": "stack",
+        "H1": "circle",
+        "H2": "circle",
+        "D1": "cone",
+        "D2": "stack",
+        "D3": "cone",
+        "D4": "cone"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D2",
+            "D4"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D1",
+            "D3"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "D4",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "ST",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "H2",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D2",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "D4",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "ST",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "H2",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D2",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "MT": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H1": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D1": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D3": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_12_ST_D3_supcone",
+      "supportStack": "ST",
+      "dpsStack": "D3",
+      "supportOtherMarker": "cone",
+      "dpsOtherMarker": "circle",
+      "initialDebuffs": {
+        "MT": "cone",
+        "ST": "stack",
+        "H1": "cone",
+        "H2": "cone",
+        "D1": "circle",
+        "D2": "circle",
+        "D3": "stack",
+        "D4": "circle"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D1",
+            "D3"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D2",
+            "D4"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "H2",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "ST",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D1",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D3",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "H2",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "ST",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D1",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D3",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "MT": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H1": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D2": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D4": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_13_ST_D3_supcircle",
+      "supportStack": "ST",
+      "dpsStack": "D3",
+      "supportOtherMarker": "circle",
+      "dpsOtherMarker": "cone",
+      "initialDebuffs": {
+        "MT": "circle",
+        "ST": "stack",
+        "H1": "circle",
+        "H2": "circle",
+        "D1": "cone",
+        "D2": "cone",
+        "D3": "stack",
+        "D4": "cone"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D1",
+            "D3"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D2",
+            "D4"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "D1",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "ST",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "H2",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D3",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "D1",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "ST",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "H2",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D3",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "MT": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H1": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D2": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D4": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_14_ST_D4_supcone",
+      "supportStack": "ST",
+      "dpsStack": "D4",
+      "supportOtherMarker": "cone",
+      "dpsOtherMarker": "circle",
+      "initialDebuffs": {
+        "MT": "cone",
+        "ST": "stack",
+        "H1": "cone",
+        "H2": "cone",
+        "D1": "circle",
+        "D2": "circle",
+        "D3": "circle",
+        "D4": "stack"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D2",
+            "D4"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D1",
+            "D3"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "H2",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "ST",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D2",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D4",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "H2",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "ST",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D2",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D4",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "MT": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H1": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D1": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D3": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_15_ST_D4_supcircle",
+      "supportStack": "ST",
+      "dpsStack": "D4",
+      "supportOtherMarker": "circle",
+      "dpsOtherMarker": "cone",
+      "initialDebuffs": {
+        "MT": "circle",
+        "ST": "stack",
+        "H1": "circle",
+        "H2": "circle",
+        "D1": "cone",
+        "D2": "cone",
+        "D3": "cone",
+        "D4": "stack"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D2",
+            "D4"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D1",
+            "D3"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "D2",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "ST",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "H2",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D4",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "D2",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "ST",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "H2",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D4",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "MT": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H1": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D1": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D3": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_16_H1_D1_supcone",
+      "supportStack": "H1",
+      "dpsStack": "D1",
+      "supportOtherMarker": "cone",
+      "dpsOtherMarker": "circle",
+      "initialDebuffs": {
+        "MT": "cone",
+        "ST": "cone",
+        "H1": "stack",
+        "H2": "cone",
+        "D1": "stack",
+        "D2": "circle",
+        "D3": "circle",
+        "D4": "circle"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D1",
+            "D3"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D2",
+            "D4"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "MT",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H1",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D3",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D1",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "MT",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H1",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D3",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D1",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "ST": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H2": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D2": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D4": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_17_H1_D1_supcircle",
+      "supportStack": "H1",
+      "dpsStack": "D1",
+      "supportOtherMarker": "circle",
+      "dpsOtherMarker": "cone",
+      "initialDebuffs": {
+        "MT": "circle",
+        "ST": "circle",
+        "H1": "stack",
+        "H2": "circle",
+        "D1": "stack",
+        "D2": "cone",
+        "D3": "cone",
+        "D4": "cone"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D1",
+            "D3"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D2",
+            "D4"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "D3",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H1",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "MT",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D1",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "D3",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H1",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "MT",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D1",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "ST": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H2": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D2": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D4": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_18_H1_D2_supcone",
+      "supportStack": "H1",
+      "dpsStack": "D2",
+      "supportOtherMarker": "cone",
+      "dpsOtherMarker": "circle",
+      "initialDebuffs": {
+        "MT": "cone",
+        "ST": "cone",
+        "H1": "stack",
+        "H2": "cone",
+        "D1": "circle",
+        "D2": "stack",
+        "D3": "circle",
+        "D4": "circle"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D2",
+            "D4"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D1",
+            "D3"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "MT",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H1",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D4",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D2",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "MT",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H1",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D4",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D2",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "ST": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H2": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D1": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D3": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_19_H1_D2_supcircle",
+      "supportStack": "H1",
+      "dpsStack": "D2",
+      "supportOtherMarker": "circle",
+      "dpsOtherMarker": "cone",
+      "initialDebuffs": {
+        "MT": "circle",
+        "ST": "circle",
+        "H1": "stack",
+        "H2": "circle",
+        "D1": "cone",
+        "D2": "stack",
+        "D3": "cone",
+        "D4": "cone"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D2",
+            "D4"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D1",
+            "D3"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "D4",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H1",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "MT",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D2",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "D4",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H1",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "MT",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D2",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "ST": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H2": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D1": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D3": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_20_H1_D3_supcone",
+      "supportStack": "H1",
+      "dpsStack": "D3",
+      "supportOtherMarker": "cone",
+      "dpsOtherMarker": "circle",
+      "initialDebuffs": {
+        "MT": "cone",
+        "ST": "cone",
+        "H1": "stack",
+        "H2": "cone",
+        "D1": "circle",
+        "D2": "circle",
+        "D3": "stack",
+        "D4": "circle"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D1",
+            "D3"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D2",
+            "D4"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "MT",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H1",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D1",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D3",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "MT",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H1",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D1",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D3",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "ST": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H2": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D2": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D4": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_21_H1_D3_supcircle",
+      "supportStack": "H1",
+      "dpsStack": "D3",
+      "supportOtherMarker": "circle",
+      "dpsOtherMarker": "cone",
+      "initialDebuffs": {
+        "MT": "circle",
+        "ST": "circle",
+        "H1": "stack",
+        "H2": "circle",
+        "D1": "cone",
+        "D2": "cone",
+        "D3": "stack",
+        "D4": "cone"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D1",
+            "D3"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D2",
+            "D4"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "D1",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H1",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "MT",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D3",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "D1",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H1",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "MT",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D3",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "ST": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H2": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D2": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D4": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_22_H1_D4_supcone",
+      "supportStack": "H1",
+      "dpsStack": "D4",
+      "supportOtherMarker": "cone",
+      "dpsOtherMarker": "circle",
+      "initialDebuffs": {
+        "MT": "cone",
+        "ST": "cone",
+        "H1": "stack",
+        "H2": "cone",
+        "D1": "circle",
+        "D2": "circle",
+        "D3": "circle",
+        "D4": "stack"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D2",
+            "D4"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D1",
+            "D3"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "MT",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H1",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D2",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D4",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "MT",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H1",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D2",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D4",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "ST": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H2": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D1": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D3": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_23_H1_D4_supcircle",
+      "supportStack": "H1",
+      "dpsStack": "D4",
+      "supportOtherMarker": "circle",
+      "dpsOtherMarker": "cone",
+      "initialDebuffs": {
+        "MT": "circle",
+        "ST": "circle",
+        "H1": "stack",
+        "H2": "circle",
+        "D1": "cone",
+        "D2": "cone",
+        "D3": "cone",
+        "D4": "stack"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D2",
+            "D4"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D1",
+            "D3"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "D2",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H1",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "MT",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D4",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "D2",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H1",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "MT",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D4",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "ST": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H2": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D1": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D3": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_24_H2_D1_supcone",
+      "supportStack": "H2",
+      "dpsStack": "D1",
+      "supportOtherMarker": "cone",
+      "dpsOtherMarker": "circle",
+      "initialDebuffs": {
+        "MT": "cone",
+        "ST": "cone",
+        "H1": "cone",
+        "H2": "stack",
+        "D1": "stack",
+        "D2": "circle",
+        "D3": "circle",
+        "D4": "circle"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D1",
+            "D3"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D2",
+            "D4"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "ST",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H2",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D3",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D1",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "ST",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H2",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D3",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D1",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "MT": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H1": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D2": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D4": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_25_H2_D1_supcircle",
+      "supportStack": "H2",
+      "dpsStack": "D1",
+      "supportOtherMarker": "circle",
+      "dpsOtherMarker": "cone",
+      "initialDebuffs": {
+        "MT": "circle",
+        "ST": "circle",
+        "H1": "circle",
+        "H2": "stack",
+        "D1": "stack",
+        "D2": "cone",
+        "D3": "cone",
+        "D4": "cone"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D1",
+            "D3"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D2",
+            "D4"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "D3",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H2",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "ST",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D1",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "D3",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H2",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "ST",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D1",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "MT": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H1": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D2": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D4": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_26_H2_D2_supcone",
+      "supportStack": "H2",
+      "dpsStack": "D2",
+      "supportOtherMarker": "cone",
+      "dpsOtherMarker": "circle",
+      "initialDebuffs": {
+        "MT": "cone",
+        "ST": "cone",
+        "H1": "cone",
+        "H2": "stack",
+        "D1": "circle",
+        "D2": "stack",
+        "D3": "circle",
+        "D4": "circle"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D2",
+            "D4"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D1",
+            "D3"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "ST",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H2",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D4",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D2",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "ST",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H2",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D4",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D2",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "MT": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H1": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D1": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D3": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_27_H2_D2_supcircle",
+      "supportStack": "H2",
+      "dpsStack": "D2",
+      "supportOtherMarker": "circle",
+      "dpsOtherMarker": "cone",
+      "initialDebuffs": {
+        "MT": "circle",
+        "ST": "circle",
+        "H1": "circle",
+        "H2": "stack",
+        "D1": "cone",
+        "D2": "stack",
+        "D3": "cone",
+        "D4": "cone"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D2",
+            "D4"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D1",
+            "D3"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "D4",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H2",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "ST",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D2",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "D4",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H2",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "ST",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D2",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "MT": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H1": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D1": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D3": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_28_H2_D3_supcone",
+      "supportStack": "H2",
+      "dpsStack": "D3",
+      "supportOtherMarker": "cone",
+      "dpsOtherMarker": "circle",
+      "initialDebuffs": {
+        "MT": "cone",
+        "ST": "cone",
+        "H1": "cone",
+        "H2": "stack",
+        "D1": "circle",
+        "D2": "circle",
+        "D3": "stack",
+        "D4": "circle"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D1",
+            "D3"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D2",
+            "D4"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "ST",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H2",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D1",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D3",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "ST",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H2",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D1",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D3",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "MT": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H1": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D2": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D4": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_29_H2_D3_supcircle",
+      "supportStack": "H2",
+      "dpsStack": "D3",
+      "supportOtherMarker": "circle",
+      "dpsOtherMarker": "cone",
+      "initialDebuffs": {
+        "MT": "circle",
+        "ST": "circle",
+        "H1": "circle",
+        "H2": "stack",
+        "D1": "cone",
+        "D2": "cone",
+        "D3": "stack",
+        "D4": "cone"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D1",
+            "D3"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D2",
+            "D4"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "D1",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H2",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "ST",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D3",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "D1",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H2",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "ST",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D3",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "MT": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H1": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D2": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D4": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_30_H2_D4_supcone",
+      "supportStack": "H2",
+      "dpsStack": "D4",
+      "supportOtherMarker": "cone",
+      "dpsOtherMarker": "circle",
+      "initialDebuffs": {
+        "MT": "cone",
+        "ST": "cone",
+        "H1": "cone",
+        "H2": "stack",
+        "D1": "circle",
+        "D2": "circle",
+        "D3": "circle",
+        "D4": "stack"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D2",
+            "D4"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D1",
+            "D3"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "ST",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H2",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D2",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D4",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "ST",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H2",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D2",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D4",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "MT": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H1": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D1": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D3": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    },
+    {
+      "id": "init_31_H2_D4_supcircle",
+      "supportStack": "H2",
+      "dpsStack": "D4",
+      "supportOtherMarker": "circle",
+      "dpsOtherMarker": "cone",
+      "initialDebuffs": {
+        "MT": "circle",
+        "ST": "circle",
+        "H1": "circle",
+        "H2": "stack",
+        "D1": "cone",
+        "D2": "cone",
+        "D3": "cone",
+        "D4": "stack"
+      },
+      "groups": {
+        "A": {
+          "sets": [
+            1,
+            2,
+            3,
+            8
+          ],
+          "roles": [
+            "ST",
+            "H2",
+            "D2",
+            "D4"
+          ]
+        },
+        "B": {
+          "sets": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "roles": [
+            "MT",
+            "H1",
+            "D1",
+            "D3"
+          ]
+        }
+      },
+      "set1Expected": {
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "D2",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H2",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "ST",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D4",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "D2",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H2",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "ST",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D4",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "MT": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H1": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D1": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D3": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        }
+      }
+    }
+  ],
+  "divergingFullTrace8Sets": {
+    "id": "trace_diverge_01",
+    "description": "Full 8-set + Set 9 trace showing Set 4 guaranteed divergence (H/M left vs H/T left), Set 5 stateful south-swap (H2 swaps to SE, opposite of priority), Set 8 sign handoff (Bind1/Ignore1 left, Bind2/Ignore2 right), and Set 9 Waymark A final bait.",
+    "initial": {
+      "supportStack": "MT",
+      "dpsStack": "D1",
+      "supportOtherMarker": "cone",
+      "dpsOtherMarker": "circle",
+      "groupA": [
+        "MT",
+        "H1",
+        "D1",
+        "D3"
+      ],
+      "groupB": [
+        "ST",
+        "H2",
+        "D2",
+        "D4"
+      ]
+    },
+    "steps": [
+      {
+        "set": 1,
+        "group": "A",
+        "parity": "odd",
+        "thaliakSec": 13,
+        "debuffs": {
+          "MT": "stack",
+          "H1": "cone",
+          "D1": "stack",
+          "D3": "circle"
+        },
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "H1",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "MT",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D3",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D1",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "H1",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "MT",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D3",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D1",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "ST": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H2": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D2": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D4": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        },
+        "diverges": false,
+        "note": "Both presets place TH stack left (SW) and DPS stack right (SE) on Set 1."
+      },
+      {
+        "set": 2,
+        "group": "A",
+        "parity": "even",
+        "thaliakSec": 23,
+        "pastOrFutureCast": "Past's End or Future's End (#1 at 00:22)",
+        "debuffs": {
+          "MT": "circle",
+          "H1": "cone",
+          "D1": "cone",
+          "D3": "circle"
+        },
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "H1",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "inner"
+            },
+            {
+              "role": "MT",
+              "marker": "circle",
+              "tower": "SW",
+              "position": "rear"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D1",
+              "marker": "cone",
+              "tower": "SE",
+              "position": "inner"
+            },
+            {
+              "role": "D3",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "MT",
+              "marker": "circle",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H1",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D1",
+              "marker": "cone",
+              "tower": "SE",
+              "position": "inner"
+            },
+            {
+              "role": "D3",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            }
+          ],
+          "southSwapRoles": []
+        },
+        "nonSoakers": {
+          "ST": {
+            "side": "left",
+            "slot": "nw_clone_bait"
+          },
+          "H2": {
+            "side": "left",
+            "slot": "left_cone_bait"
+          },
+          "D2": {
+            "side": "right",
+            "slot": "ne_clone_bait"
+          },
+          "D4": {
+            "side": "right",
+            "slot": "right_cone_bait"
+          }
+        },
+        "diverges": false,
+        "divergenceNote": "Priority globally re-sorts H1, MT left / D1, D3 right (matches side here, swaps order if D1 were H/T). South-adjust keeps Set 1 sides since markers differ."
+      },
+      {
+        "set": 3,
+        "group": "A",
+        "parity": "odd",
+        "thaliakSec": 34,
+        "allThingsEnding": "#1 resolves at 00:34",
+        "debuffs": {
+          "MT": "stack",
+          "H1": "stack",
+          "D1": "cone",
+          "D3": "circle"
+        },
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "D1",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H1",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D3",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "MT",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "D1",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H1",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D3",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "MT",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ],
+          "southSwapRole": "MT"
+        },
+        "nonSoakers": {
+          "ST": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H2": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D2": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D4": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        },
+        "set8MarkerHandoffAfterSet3": {
+          "MT": "bind1",
+          "H1": "ignore1",
+          "D1": "bind2",
+          "D3": "ignore2"
+        },
+        "diverges": false,
+        "note": "MT was south/rear on Set 2 SW and swaps to SE in south-adjust, matching priority here; self-marks applied for Set 8."
+      },
+      {
+        "set": 4,
+        "group": "B",
+        "parity": "even",
+        "thaliakSec": 44,
+        "groupSwitch": "A->B",
+        "pastOrFutureCast": "Past's End or Future's End (#2 at 00:43)",
+        "debuffs": {
+          "ST": "cone",
+          "H2": "circle",
+          "D2": "cone",
+          "D4": "circle"
+        },
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "ST",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "inner"
+            },
+            {
+              "role": "H2",
+              "marker": "circle",
+              "tower": "SW",
+              "position": "rear"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D2",
+              "marker": "cone",
+              "tower": "SE",
+              "position": "inner"
+            },
+            {
+              "role": "D4",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "H2",
+              "marker": "circle",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "D2",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "ST",
+              "marker": "cone",
+              "tower": "SE",
+              "position": "inner"
+            },
+            {
+              "role": "D4",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "MT": {
+            "side": "left",
+            "slot": "nw_clone_bait"
+          },
+          "H1": {
+            "side": "left",
+            "slot": "left_cone_bait"
+          },
+          "D1": {
+            "side": "right",
+            "slot": "ne_clone_bait"
+          },
+          "D3": {
+            "side": "right",
+            "slot": "right_cone_bait"
+          }
+        },
+        "diverges": true,
+        "divergenceNote": "GUARANTEED Set 4 divergence: priority = SW(H2,ST) / SE(D2,D4); south-adjust = SW(H2,D2) / SE(ST,D4)."
+      },
+      {
+        "set": 5,
+        "group": "B",
+        "parity": "odd",
+        "thaliakSec": 55,
+        "allThingsEnding": "#2 resolves at 00:54",
+        "debuffs": {
+          "ST": "cone",
+          "H2": "stack",
+          "D2": "stack",
+          "D4": "circle"
+        },
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "ST",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "H2",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D4",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D2",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "ST",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "D2",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D4",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "H2",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ],
+          "southSwapRole": "H2"
+        },
+        "nonSoakers": {
+          "MT": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H1": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D1": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D3": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        },
+        "diverges": true,
+        "divergenceNote": "CRITICAL south-adjust test: H2 and D2 collide on SW. H2 was south/rear in Set 4 SW, so south-adjust swaps H2->SE (D2 stays SW). Priority keeps H2->SW, D2->SE."
+      },
+      {
+        "set": 6,
+        "group": "B",
+        "parity": "even",
+        "thaliakSec": 65,
+        "pastOrFutureCast": "Past's End or Future's End (#3 at 01:04)",
+        "debuffs": {
+          "ST": "circle",
+          "H2": "circle",
+          "D2": "cone",
+          "D4": "cone"
+        },
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "D2",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "inner"
+            },
+            {
+              "role": "H2",
+              "marker": "circle",
+              "tower": "SW",
+              "position": "rear"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D4",
+              "marker": "cone",
+              "tower": "SE",
+              "position": "inner"
+            },
+            {
+              "role": "ST",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "ST",
+              "marker": "circle",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "D2",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "H2",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D4",
+              "marker": "cone",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ],
+          "southSwapRoles": []
+        },
+        "nonSoakers": {
+          "MT": {
+            "side": "left",
+            "slot": "nw_clone_bait"
+          },
+          "H1": {
+            "side": "left",
+            "slot": "left_cone_bait"
+          },
+          "D1": {
+            "side": "right",
+            "slot": "ne_clone_bait"
+          },
+          "D3": {
+            "side": "right",
+            "slot": "right_cone_bait"
+          }
+        },
+        "diverges": true,
+        "divergenceNote": "Per-marker even priority sorts cones (D2>D4) and circles (H2>ST) separately: priority = SW(D2 cone, H2 circle) / SE(D4 cone, ST circle). South-adjust keeps Set 5 sides (different markers): SW(D2 cone, ST circle) / SE(D4 cone, H2 circle)."
+      },
+      {
+        "set": 7,
+        "group": "B",
+        "parity": "odd",
+        "thaliakSec": 76,
+        "allThingsEnding": "#3 resolves at 01:15",
+        "debuffs": {
+          "ST": "stack",
+          "H2": "cone",
+          "D2": "circle",
+          "D4": "stack"
+        },
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "H2",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "ST",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D2",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D4",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "H2",
+              "marker": "cone",
+              "tower": "SW",
+              "position": "rear"
+            },
+            {
+              "role": "ST",
+              "marker": "stack",
+              "tower": "SW",
+              "position": "inner"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D2",
+              "marker": "circle",
+              "tower": "SE",
+              "position": "rear"
+            },
+            {
+              "role": "D4",
+              "marker": "stack",
+              "tower": "SE",
+              "position": "inner"
+            }
+          ],
+          "southSwapRole": null
+        },
+        "nonSoakers": {
+          "MT": {
+            "side": "left",
+            "slot": "sw_stack_help"
+          },
+          "H1": {
+            "side": "left",
+            "slot": "sw_cone_bait"
+          },
+          "D1": {
+            "side": "right",
+            "slot": "se_stack_help"
+          },
+          "D3": {
+            "side": "right",
+            "slot": "se_stack_help"
+          }
+        },
+        "emittedNext": "4x stack (failstate guard per Thaliak)",
+        "diverges": false,
+        "divergenceNote": "State-dependent side retention differs from global priority."
+      },
+      {
+        "set": 8,
+        "group": "A",
+        "parity": "even",
+        "thaliakSec": 86,
+        "groupSwitch": "B->A",
+        "pastOrFutureCast": "Past's End or Future's End (#4 at 01:25)",
+        "debuffs": {
+          "MT": "cone",
+          "H1": "circle",
+          "D1": "cone",
+          "D3": "circle"
+        },
+        "handoffSigns": {
+          "MT": "bind1",
+          "H1": "ignore1",
+          "D1": "bind2",
+          "D3": "ignore2"
+        },
+        "yan_pilen_priority": {
+          "SW": [
+            {
+              "role": "MT",
+              "marker": "cone",
+              "sign": "Bind1",
+              "tower": "SW",
+              "position": "inner"
+            },
+            {
+              "role": "H1",
+              "marker": "circle",
+              "sign": "Ignore1",
+              "tower": "SW",
+              "position": "rear"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D1",
+              "marker": "cone",
+              "sign": "Bind2",
+              "tower": "SE",
+              "position": "inner"
+            },
+            {
+              "role": "D3",
+              "marker": "circle",
+              "sign": "Ignore2",
+              "tower": "SE",
+              "position": "rear"
+            }
+          ]
+        },
+        "yan_pilen_south_adjust": {
+          "SW": [
+            {
+              "role": "MT",
+              "marker": "cone",
+              "sign": "Bind1",
+              "tower": "SW",
+              "position": "inner"
+            },
+            {
+              "role": "H1",
+              "marker": "circle",
+              "sign": "Ignore1",
+              "tower": "SW",
+              "position": "rear"
+            }
+          ],
+          "SE": [
+            {
+              "role": "D1",
+              "marker": "cone",
+              "sign": "Bind2",
+              "tower": "SE",
+              "position": "inner"
+            },
+            {
+              "role": "D3",
+              "marker": "circle",
+              "sign": "Ignore2",
+              "tower": "SE",
+              "position": "rear"
+            }
+          ]
+        },
+        "nonSoakers": {
+          "ST": {
+            "side": "left",
+            "slot": "nw_clone_bait"
+          },
+          "H2": {
+            "side": "left",
+            "slot": "left_cone_bait"
+          },
+          "D2": {
+            "side": "right",
+            "slot": "ne_clone_bait"
+          },
+          "D4": {
+            "side": "right",
+            "slot": "right_cone_bait"
+          }
+        },
+        "diverges": false,
+        "note": "Both presets resolve Set 8 strictly by overhead number signs: Bind1/Ignore1 -> SW, Bind2/Ignore2 -> SE."
+      },
+      {
+        "set": 9,
+        "group": "ALL",
+        "parity": "final_bait",
+        "thaliakSec": 96,
+        "pastAction": "Wait CLOSE at Waymark A (stay) until All Things Ending cast starts",
+        "futureAction": "Wait FAR / cross at Waymark A until All Things Ending cast starts, then dodge behind",
+        "targetFrame": "arena_fixed_waymark_A_true_north",
+        "unresolved": [
+          "cloneFacing",
+          "finalBaitSnapshotTiming"
+        ]
+      }
+    ]
+  },
+  "negativeFixtures": [
+    {
+      "id": "neg_wrong_group_soak",
+      "fault": "wrong_group_member",
+      "description": "Group B player enters tower on Set 1 with valid 2+2 count -> must fail assignment grading without silently mutating debuffs."
+    },
+    {
+      "id": "neg_missing_or_extra_soaker",
+      "fault": "invalid_tower_count",
+      "description": "3 players in SW and 1 in SE -> must flag both tower count failure and strategy error."
+    },
+    {
+      "id": "neg_cone_angle_123",
+      "fault": "cone_angle_mismatch",
+      "description": "Verify a test point at 50 deg off centerline is SAFE for confirmed 90 deg full-angle Spellwave cone (45 deg half-angle), catching a 123 deg over-wide cone."
+    },
+    {
+      "id": "neg_set8_duplicate_marker",
+      "fault": "duplicate_handoff_sign",
+      "description": "Two Set 8 soakers both have Bind1 -> must fail closed and refuse to invent priority."
+    }
+  ]
+}
