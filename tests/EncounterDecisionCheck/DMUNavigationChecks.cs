@@ -9,6 +9,7 @@ internal static partial class EncounterChecks
         RunGroup("DMU Yarn teleport strategy", CheckYarnTeleStrategy);
         RunGroup("DMU Yarn melee inner", CheckYarnMeleeInnerNavigation);
         RunGroup("DMU Yarn gravity", CheckYarnGravitasNavigation);
+        RunGroup("DMU Yarn gravity Double Trouble", CheckYarnGravityDoubleTroubleNavigation);
         RunGroup("DMU EU boss split", () => CheckDecisiveBattleNavigation());
         RunGroup("DMU Yarn boss split", () => CheckDecisiveBattleNavigation(true));
         RunGroup("DMU forked water", CheckForkedWaterNavigation);
@@ -231,5 +232,48 @@ internal static partial class EncounterChecks
             }
         }
         Service.Config.Get<DMUConfig>().YarnPirenStrategy = false;
+    }
+
+    private static void CheckYarnGravityDoubleTroubleNavigation()
+    {
+        var config = Service.Config.Get<DMUConfig>();
+        config.YarnPirenStrategy = true;
+        // Yellow orb cleaves the east half, purple the west half.
+        foreach (var (orb, cleavesWest) in new[] { (OID.YellowOrb, false), (OID.PurpleOrb, true) })
+        {
+            using var f = new Fixture("DMU");
+            DMUParty(f);
+            var wave = f.Activate("BossMod.Dawntrail.Ultimate.DMU.GravitationalWave");
+            var component = f.Activate("BossMod.Dawntrail.Ultimate.DMU.DoubleTroubleTrapStacksGravitas");
+            component.GetType().GetField("resolving")!.SetValue(component, true);
+            Check(f.Hints(component, 0).ForbiddenZones.Count == 0, "DMU Yarn gravity Double Trouble: no route before the debuffs");
+            var orbActor = f.AddActor(0x600, (uint)orb, ActorType.EventObj, Class.None, new(100, 100));
+            f.World.Execute(new ActorState.OpEventObjectAnimation(orbActor.InstanceID, 0x40, 0x80));
+            // One support (slot 0) and one DPS (slot 4) hold the debuff.
+            f.Status(f.World.Party[0]!, 0, new(5078, 0, f.Now.AddSeconds(8), 0));
+            f.Status(f.World.Party[4]!, 0, new(5078, 0, f.Now.AddSeconds(8), 0));
+
+            CheckSpots(true);
+            var caster = f.AddActor(0x601, (uint)OID.Helper, ActorType.Enemy, Class.None, new(100, 100));
+            f.EventCast(caster, (uint)AID.GravitationalWave);
+            CheckSpots(false);
+
+            void CheckSpots(bool cleavePending)
+            {
+                for (var i = 0; i < 8; ++i)
+                {
+                    var support = i < 4;
+                    var holder = i is 0 or 4;
+                    var x = support ? (holder ? 92f : 95f) : (holder ? 108f : 105f);
+                    // While the cleave is pending, the side it covers waits just across the centre line.
+                    if (cleavePending && support == cleavesWest)
+                        x = support ? 101.5f : 98.5f;
+                    var zones = f.Hints(component, i, (PartyRolesConfig.Assignment)i).ForbiddenZones;
+                    Check(zones.Count == 1 && zones[0].shapeDistance.Distance(new(x, 100)) > 0.9f,
+                        $"DMU Yarn gravity Double Trouble: slot{i} route, {(cleavesWest ? "west" : "east")} cleave {(cleavePending ? "pending" : "resolved")}");
+                }
+            }
+        }
+        config.YarnPirenStrategy = false;
     }
 }
