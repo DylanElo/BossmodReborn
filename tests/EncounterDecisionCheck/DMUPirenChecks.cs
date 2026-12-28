@@ -403,12 +403,9 @@ internal static partial class EncounterChecks
     // Exhaustive cross-check directly against shared dmu-p2-fixtures-v1.json (32x2 initial states + 8x2 diverging trace + NA South_Adjust isolation).
     private static void CheckPirenFixturesJsonCrossCheck()
     {
-        const string fixturePath = @"C:\Users\dylan\Projects\dmu-plans\dmu-p2-fixtures-v1.json";
-        if (!File.Exists(fixturePath))
-        {
-            Console.WriteLine($"SKIP fixture cross-check (missing {fixturePath})");
-            return;
-        }
+        // The copy next to this project is used unless BMR_P2_FIXTURE points at another one, such as the dmu-plans original.
+        var fixturePath = Environment.GetEnvironmentVariable("BMR_P2_FIXTURE")
+            ?? Path.Combine(AppContext.BaseDirectory, "dmu-p2-fixtures-v1.json");
         using var doc = JsonDocument.Parse(File.ReadAllText(fixturePath));
         var root = doc.RootElement;
         var roleToSlot = new Dictionary<string, int>

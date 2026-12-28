@@ -21,7 +21,8 @@ internal static partial class EncounterChecks
 
         // Regression 2: replay all 7 saved M12SP1 mitigation entries against upstream's new semantic state IDs
         // using read-only mapping copy (NEVER writes to Dylan's saved plan file).
-        const string mapPath = @"C:\Users\dylan\Projects\dmu-plans\artifacts\m12sp1-mitigation-map-v1.json";
+        var mapPath = Environment.GetEnvironmentVariable("BMR_M12_MAP")
+            ?? @"C:\Users\dylan\Projects\dmu-plans\artifacts\m12sp1-mitigation-map-v1.json";
         var planRoot = Environment.GetEnvironmentVariable("BMR_PLAN_ROOT") ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "XIVLauncher", "pluginConfigs", "BossModReborn", "autorot", "plans");
@@ -64,6 +65,11 @@ internal static partial class EncounterChecks
                 Check(Math.Abs(actions[i].ActivationIn - expected) < 0.05f && actions[i].TrackName == track,
                     $"M12SP1 mitigation #{i + 1} {track} ({beat}): expected {expected:F1}s, got {actions[i].ActivationIn:F3}s");
             }
+        }
+        else
+        {
+            var missing = string.Join(" and ", new[] { mapPath, planPath }.Where(p => !File.Exists(p)));
+            Console.WriteLine($"SKIP M12SP1 saved-plan mitigation remap: it reads a personal saved plan and its mapping file (missing {missing})");
         }
 
         f.Module.StateMachine.Reset();
