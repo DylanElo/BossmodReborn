@@ -568,6 +568,15 @@ sealed class DoubleTroubleTrapStacksGravitas(BossModule module) : DoubleTroubleT
             return;
         }
 
+        if (dmuConfig.YarnPirenStrategy)
+        {
+            if (Stacks.Count != 0 && YarnSafeSpot(actor) is var yarnSpot && yarnSpot != default)
+            {
+                hints.AddForbiddenZone(new SDInvertedCircle(yarnSpot, PositionAIRadius.PRECISE), Stacks[0].Activation);
+            }
+            return;
+        }
+
         if (northSafeSpots == null || southSafeSpots == null)
         {
             SetupSafeSpots();
@@ -618,6 +627,16 @@ sealed class DoubleTroubleTrapStacksGravitas(BossModule module) : DoubleTroubleT
 
     protected override void DrawForegroundHints(int pcSlot, Actor pc)
     {
+        if (dmuConfig.YarnPirenStrategy)
+        {
+            var yarnSpot = YarnSafeSpot(pc);
+            if (yarnSpot != default)
+            {
+                Arena.ZoneCircleOutline(yarnSpot, PositionDrawSize.NORMAL, Colors.Safe, 2.0f);
+            }
+            return;
+        }
+
         if (northSafeSpots == null || southSafeSpots == null)
         {
             SetupSafeSpots();
@@ -659,6 +678,20 @@ sealed class DoubleTroubleTrapStacksGravitas(BossModule module) : DoubleTroubleT
 
         safeSpot = AdjustSafeSpot(safeSpot);
         Arena.ZoneCircleOutline(safeSpot, PositionDrawSize.NORMAL, Colors.Safe, 2.0f);
+    }
+
+    // Yarn Flash / Piren (JP) splits like the first Double Trouble: supports west, DPS east, debuff holders outside. While the half-room
+    // cleave that covers that side is still pending, wait just across the centre line.
+    private WPos YarnSafeSpot(Actor actor)
+    {
+        var spots = P1DoubleTroubleKnockBackData.StackSafeSpots.GetValueOrDefault(actor.Role);
+        var spot = IsStackTarget(actor) ? spots.stackDebuff : spots.stackHelper;
+        if (spot != default && gravitationalWave is { aoes.Count: > 0 } && gravitationalWave.aoes[0].Check(spot))
+        {
+            return new(Module.Center.X + (spot.X < Module.Center.X ? 1.5f : -1.5f), spot.Z);
+        }
+
+        return spot;
     }
 
     // Handles checking which strategy to use for setting up the safe spots
