@@ -26,7 +26,7 @@ sealed class GravenImage3FlagrantFire(BossModule module) : FlagrantFire(module)
     {
         if (mechanic == SpreadStack.Stack)
         {
-            hints.Add(dmuConfig.GravenImage3 == DMUConfig.P1GravenImage3Strategy.GravenImage3KefkaBin
+            hints.Add(dmuConfig.GravenImage3 == DMUConfig.P1GravenImage3Strategy.GravenImage3KefkaBin || dmuConfig.YarnPirenStrategy
                 ? "Fire: Stack (Supports SE / DPS NW)"
                 : "Fire: Stack (Supports S / DPS N)");
         }
@@ -50,6 +50,16 @@ sealed class GravenImage3FlagrantFire(BossModule module) : FlagrantFire(module)
         }
         var assignment = partyConfig[Raid.Members[pcSlot].ContentId];
 
+        if (dmuConfig.YarnPirenStrategy)
+        {
+            var yarnSpot = YarnSpot(assignment);
+            if (yarnSpot != default)
+            {
+                Arena.ZoneCircleOutline(yarnSpot, PositionDrawSize.NORMAL, Colors.Safe, 2.0f);
+            }
+            return;
+        }
+
         // LPDU has no fixed spread spots for ranged players
         var hasKefkaBinRange = dmuConfig.GravenImage3 == DMUConfig.P1GravenImage3Strategy.GravenImage3KefkaBin &&
                                P1GravenImage3Data.TryGetKefkaBinRangeSpot(assignment, out _);
@@ -71,6 +81,17 @@ sealed class GravenImage3FlagrantFire(BossModule module) : FlagrantFire(module)
     {
         if (dmuConfig.GravenImage3 == DMUConfig.P1GravenImage3Strategy.GravenImage3None)
         {
+            return;
+        }
+
+        if (dmuConfig.YarnPirenStrategy)
+        {
+            // cacheLightning is non-empty whenever YarnSpot returns a spot
+            var yarnSpot = YarnSpot(assignment);
+            if (yarnSpot != default)
+            {
+                hints.AddForbiddenZone(new SDInvertedCircle(yarnSpot, PositionAIRadius.PRECISE), cacheLightning[0].Activation);
+            }
             return;
         }
 
@@ -113,6 +134,41 @@ sealed class GravenImage3FlagrantFire(BossModule module) : FlagrantFire(module)
 
         // Melee players: They have a safeSpot always around the boss
         hints.AddForbiddenZone(new SDInvertedCircle(safeSpot, PositionAIRadius.PRECISE), cacheLightning[0].Activation);
+    }
+
+    // The Yarn guide gives no spot before the thunder shows, so nothing is drawn or pre-positioned until then.
+    private WPos YarnSpot(PartyRolesConfig.Assignment assignment)
+    {
+        if (cacheLightning.Count == 0 || mechanic == SpreadStack.None)
+        {
+            return default;
+        }
+
+        var candidates = mechanic == SpreadStack.Stack
+            ? P1GravenImage3Data.YarnStackCandidates(assignment)
+            : P1GravenImage3Data.YarnSpreadCandidates(assignment);
+        WPos best = default;
+        var bestClearance = 0f; // a spot inside the lightning is never suggested
+        foreach (var offset in candidates)
+        {
+            var spot = Arena.Center + offset;
+            var clearance = float.MaxValue;
+            foreach (var aoe in cacheLightning)
+            {
+                if (aoe.ShapeDistance != null)
+                {
+                    clearance = Math.Min(clearance, aoe.ShapeDistance.Distance(spot));
+                }
+            }
+
+            if (clearance > bestClearance)
+            {
+                best = spot;
+                bestClearance = clearance;
+            }
+        }
+
+        return best;
     }
 
     private WPos SafeSpot(Actor actor, PartyRolesConfig.Assignment assignment)

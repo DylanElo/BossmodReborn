@@ -684,10 +684,10 @@ sealed class DMUStates : StateMachineBuilder
             .DeactivateOnExit<SlapHappyBaits>();
 
         ComponentCondition<BlackHole>(id + 0x480u, 7.3f, static comp => comp.NumCasts > 21, "Tethers set 4-1")
-            .ActivateOnEnter<LookUponMeAndDespairAOE>();
+            .ActivateOnEnter<LookUponMeAndDespairAOE>()
+            .ActivateOnEnter<P3Blizzard>(); // early so it sees which side the middle line comes from
         ComponentCondition<BlackHole>(id + 0x490u, 7.0f, static comp => comp.NumCasts > 23, "Tethers set 4-2 + Middle line AOE")
-            .DeactivateOnExit<LookUponMeAndDespairAOE>()
-            .ActivateOnExit<P3Blizzard>();
+            .DeactivateOnExit<LookUponMeAndDespairAOE>();
 
         ActorCast(id + 0x500u, _module.ExdeathP3, AID.BlizzardIIICast, 5.3f, 3.0f, true, "1st Blizzard Baits")
             .DeactivateOnEnter<KefkaMax>()

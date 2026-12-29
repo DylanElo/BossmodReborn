@@ -2101,7 +2101,14 @@ sealed class BlackHole(BossModule module) : Components.BaitAwayTethers(module, n
             Arena.AddLine(blackHoleActor.Position, target.Position, assignedToMe ? Colors.Safe : Colors.Danger, 3.0f);
         }
 
-        if (dmuConfig.BlackHole != DMUConfig.P3BlackHoleStrategy.BlackHoleNone && currentSet.Length > 0 && Tethers.Count > 0)
+        if (config.YarnPirenStrategy)
+        {
+            if (YarnSpot(pc) is { } spot)
+            {
+                Arena.ZoneCircleOutline(spot, 1.0f, Colors.Safe, 2.0f);
+            }
+        }
+        else if (dmuConfig.BlackHole != DMUConfig.P3BlackHoleStrategy.BlackHoleNone && currentSet.Length > 0 && Tethers.Count > 0)
         {
             var assignedIdx = AssignedTetherIndex(pcSlot);
             if (assignedIdx >= 0)
@@ -2126,6 +2133,24 @@ sealed class BlackHole(BossModule module) : Components.BaitAwayTethers(module, n
                 Arena.ZoneCircleOutline(Module.Center, 1.0f, Colors.Safe, 2.0f);
             }
         }
+    }
+
+    // The role order in the Black Hole dropdown does not apply to Yarn: the circle follows the party's markers, like the lines.
+    private WPos? YarnSpot(Actor actor)
+    {
+        var index = YarnAssignedTether(actor);
+        if (index >= 0)
+        {
+            var dir = (Tethers[index].blackHole.Position - Module.Center).Normalized();
+            // Same directions as the text hint: the first beam baits counterclockwise, every later one clockwise.
+            var aim = NumCasts == 0 ? 75f.Degrees() : -75f.Degrees();
+            return Module.Center + dir.Rotate(aim) * 10.0f;
+        }
+
+        var recipients = YarnRecipients();
+        return Tethers.Count > 0 && recipients.Length > 0 && YarnMarkersKnown() && !recipients.Any(s => WorldState.Waymarks[s] == actor.InstanceID)
+            ? Module.Center
+            : null;
     }
 
     // TODO move into data actor at some point called CWWith
@@ -2177,8 +2202,57 @@ sealed class P3Blizzard(DMU module) : Components.GenericBaitAway(module, centerA
     private readonly Actor kefkaBoss = module.BossP3()!;
     private DateTime activation;
 
+    // Yarn's "north" for the spread before the towers: the side Kefka's last middle line came from (estimated reading).
+    private WDir yarnNorth;
+
+    private bool YarnActive => dmuConfig.YarnPirenStrategy && dmuConfig.StompAMole != DMUConfig.P3StompAMoleStrategy.StompAMoleNone;
+
+    // True until the second puddles have dropped: nobody should leave for a tower before that.
+    public bool YarnHoldsPosition => YarnActive && boss != null && NumCasts <= 8 && yarnNorth != default;
+
+    // Centre to bait the first puddles, then the spread spot until the second puddles have dropped.
+    private WPos? YarnSpot(PartyRolesConfig.Assignment assignment)
+    {
+        if (!YarnHoldsPosition)
+        {
+            return null;
+        }
+
+        (float East, float South)? offset = assignment switch
+        {
+            PartyRolesConfig.Assignment.MT or PartyRolesConfig.Assignment.H1 => (-5f, -10f),
+            PartyRolesConfig.Assignment.OT or PartyRolesConfig.Assignment.H2 => (5f, -10f),
+            PartyRolesConfig.Assignment.M1 or PartyRolesConfig.Assignment.R1 => (-5f, 9f),
+            PartyRolesConfig.Assignment.M2 or PartyRolesConfig.Assignment.R2 => (5f, 9f),
+            _ => null
+        };
+        if (offset is not { } o)
+        {
+            return null;
+        }
+
+        return NumCasts == 0 ? Module.Center : Module.Center + yarnNorth.OrthoR() * o.East - yarnNorth * o.South;
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (YarnSpot(assignment) is { } spot)
+        {
+            // Spread-avoidance from the generic bait would fight the prescribed centre bait and paired spots.
+            hints.AddForbiddenZone(new SDInvertedCircle(spot, 1f), activation);
+            return;
+        }
+
+        base.AddAIHints(slot, actor, assignment, hints);
+    }
+
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
+        if (spell.Action.ID == (uint)AID.LookUponMeAndDespairAOE)
+        {
+            yarnNorth = -spell.Rotation.ToDirection();
+        }
+
         if (spell.Action.ID == (uint)AID.BlizzardIIICast)
         {
             boss = caster;
@@ -2221,6 +2295,15 @@ sealed class P3Blizzard(DMU module) : Components.GenericBaitAway(module, centerA
             return;
         }
 
+        if (dmuConfig.YarnPirenStrategy)
+        {
+            if (YarnHoldsPosition)
+            {
+                hints.Add(NumCasts == 0 ? "Bait Blizzard in the middle" : "Spread to your spot", false);
+            }
+            return;
+        }
+
         hints.Add(NumCasts < 8 ? "Blizzard Bait 1 (green) -> Bait 2 (red)" : "Blizzard Bait 2 (green)", false);
     }
 
@@ -2239,6 +2322,15 @@ sealed class P3Blizzard(DMU module) : Components.GenericBaitAway(module, centerA
             return;
         }
         var assignment = partyConfig[Raid.Members[pcSlot].ContentId];
+
+        if (dmuConfig.YarnPirenStrategy)
+        {
+            if (YarnSpot(assignment) is { } spot)
+            {
+                Arena.ZoneCircleOutline(spot, 1.0f, Colors.Safe, 2.0f);
+            }
+            return;
+        }
 
         if (pc.Class.IsDD())
         {
@@ -2500,6 +2592,8 @@ sealed class StompAMole(BossModule module) : Components.GenericTowers(module)
 
         if (!config.YarnPirenStrategy || partyConfig.SlotsPerAssignment(Raid).Length == 0)
             return;
+        if (Module.FindComponent<P3Blizzard>() is { YarnHoldsPosition: true })
+            return; // towers can appear while the party still has to drop the second puddles at its spread spots
         var role = partyConfig[Raid.Members[slot].ContentId];
         TowerSide? side = role switch
         {

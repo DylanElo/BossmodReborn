@@ -376,6 +376,31 @@ public class P1GravenImage3Data
         [PartyRolesConfig.Assignment.OT] = new WPos(106.000f, 106.000f),
     };
 
+    // Yan Flash (JP) spots as offsets from centre, estimated from its two diagrams to about 1y. The thunder can be
+    // mirrored, so each role has every variant listed and the caller takes the one furthest from the lightning.
+    public static WDir[] YarnSpreadCandidates(PartyRolesConfig.Assignment assignment) => assignment switch
+    {
+        PartyRolesConfig.Assignment.R1 => [new(-18f, -5.5f), new(-18f, 5.5f)],
+        PartyRolesConfig.Assignment.R2 => [new(5.5f, -18f), new(-5.5f, -18f)],
+        PartyRolesConfig.Assignment.H1 => [new(5.5f, 18f), new(-5.5f, 18f)],
+        PartyRolesConfig.Assignment.H2 => [new(18f, -5.5f), new(18f, 5.5f)],
+        PartyRolesConfig.Assignment.M1 => [new(-7.7f, -6.3f), new(-6.3f, -7.7f), new(-6.3f, -6.3f), new(-7.7f, -7.7f)],
+        PartyRolesConfig.Assignment.M2 => [new(7.7f, -7.7f), new(6.3f, -6.3f), new(6.3f, -7.7f), new(7.7f, -6.3f)],
+        PartyRolesConfig.Assignment.OT => [new(6.3f, 7.7f), new(7.7f, 6.3f), new(7.7f, 7.7f), new(6.3f, 6.3f)],
+        PartyRolesConfig.Assignment.MT => [new(-6.3f, 6.3f), new(-7.7f, 7.7f), new(-7.7f, 6.3f), new(-6.3f, 7.7f)],
+        _ => []
+    };
+
+    // DPS stack at marker 1 (NW) with M1, tanks and healers at marker 3 (SE) with OT.
+    public static WDir[] YarnStackCandidates(PartyRolesConfig.Assignment assignment) => assignment switch
+    {
+        PartyRolesConfig.Assignment.M1 or PartyRolesConfig.Assignment.M2 or PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.R2
+            => YarnSpreadCandidates(PartyRolesConfig.Assignment.M1),
+        PartyRolesConfig.Assignment.MT or PartyRolesConfig.Assignment.OT or PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.H2
+            => YarnSpreadCandidates(PartyRolesConfig.Assignment.OT),
+        _ => []
+    };
+
     public static bool TryGetKefkaBinRangeSpot(PartyRolesConfig.Assignment assignment, out WPos spot)
         => rangeSpotsKefkaBin.TryGetValue(assignment, out spot);
 

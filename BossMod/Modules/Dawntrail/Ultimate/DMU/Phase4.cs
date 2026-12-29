@@ -313,6 +313,32 @@ sealed class AntiLight(BossModule module) : BossComponent(module)
     private readonly DMUConfig dmuConfig = Service.Config.Get<DMUConfig>();
     public int NumCasts = 0;
 
+    // Yarn's "north" for the beams: the side Neo Exdeath is on.
+    private WDir neoNorth;
+
+    // Inside the correct half, tanks and healers stand north and DPS south (estimated from the Yan Flash diagram).
+    private WPos? YarnSpot(int slot, PartyRolesConfig.Assignment assignment)
+    {
+        if (!dmuConfig.YarnPirenStrategy || neoNorth == default || Sides(slot) is not { } sides)
+            return null;
+        float? south = assignment switch
+        {
+            PartyRolesConfig.Assignment.MT or PartyRolesConfig.Assignment.OT or PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.H2 => -9f,
+            PartyRolesConfig.Assignment.M1 or PartyRolesConfig.Assignment.M2 or PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.R2 => 9f,
+            _ => null
+        };
+        if (south is not { } z)
+            return null;
+        var east = neoNorth.OrthoR();
+        var side = (sides.correct.Position - Module.Center).Dot(east);
+        if (Math.Abs(side) < 3f)
+            return null; // the halves are not split east/west from Neo, so the guide's picture does not apply
+        var spot = Module.Center + east * (side > 0f ? 7f : -7f) - neoNorth * z;
+        var shape = new AOEShapeRect(47f, 10.5f);
+        return shape.Check(spot, sides.correct.Position, sides.correct.Rotation) && !shape.Check(spot, sides.wrong.Position, sides.wrong.Rotation)
+            ? spot : null;
+    }
+
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
         if (spell.Action.ID == (uint)AID.WhiteAntilight)
@@ -329,6 +355,8 @@ sealed class AntiLight(BossModule module) : BossComponent(module)
             ((uint)AID.FloodOfNaught2) or ((uint)AID.FloodOfNaught3))
         {
             spellID = spell.Action.ID;
+            var toNeo = caster.Position - Module.Center;
+            neoNorth = toNeo.LengthSq() > 1f ? toNeo.Normalized() : default;
         }
     }
 
@@ -391,6 +419,9 @@ sealed class AntiLight(BossModule module) : BossComponent(module)
         var shape = new AOEShapeRect(47f, 10.5f);
         shape.Draw(Arena, sides.correct.Position, sides.correct.Rotation, Colors.SafeFromAOE);
         shape.Draw(Arena, sides.wrong.Position, sides.wrong.Rotation, Colors.AOE);
+        var slots = Service.Config.Get<PartyRolesConfig>().SlotsPerAssignment(Raid);
+        if (slots.Length > 0 && YarnSpot(pcSlot, Service.Config.Get<PartyRolesConfig>()[Raid.Members[pcSlot].ContentId]) is { } spot)
+            Arena.ZoneCircleOutline(spot, 1.0f, Colors.Safe, 2.0f);
     }
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
@@ -412,6 +443,8 @@ sealed class AntiLight(BossModule module) : BossComponent(module)
         // This beam is a required hit: death/field and wound color decide which half is safe.
         hints.AddForbiddenZone(new SDInvertedUnion([shape.Distance(sides.correct.Position, sides.correct.Rotation)]), deadline);
         hints.AddForbiddenZone(shape, sides.wrong.Position, sides.wrong.Rotation, deadline);
+        if (YarnSpot(slot, assignment) is { } spot)
+            hints.GoalZones.Add(AIHints.GoalProximity(spot, PositionAIRadius.NORMAL, PositionWeights.PRE_POSITION)); // preference only, so overlapping mechanics win
     }
 
     private (Actor correct, Actor wrong)? Sides(int slot)
