@@ -97,10 +97,10 @@ public sealed class DMUConfig : ConfigNode
         PartyRolesConfig.Assignment.OT => new(4.5f, -4.5f),
         PartyRolesConfig.Assignment.M1 => new(-4.5f, 4.5f),
         PartyRolesConfig.Assignment.M2 => new(4.5f, 4.5f),
-        PartyRolesConfig.Assignment.R1 => new(-10.5f, -10.5f),
-        PartyRolesConfig.Assignment.R2 => new(10.5f, -10.5f),
-        PartyRolesConfig.Assignment.H1 => new(-10.5f, 10.5f),
-        PartyRolesConfig.Assignment.H2 => new(10.5f, 10.5f),
+        PartyRolesConfig.Assignment.R1 => new(-9.25f, -9.25f),
+        PartyRolesConfig.Assignment.R2 => new(9.25f, -9.25f),
+        PartyRolesConfig.Assignment.H1 => new(-9.25f, 9.25f),
+        PartyRolesConfig.Assignment.H2 => new(9.25f, 9.25f),
         _ => default
     };
 

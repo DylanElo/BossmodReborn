@@ -146,9 +146,7 @@ sealed class Gravitas(BossModule module) : Components.UniformStackSpread(module,
         {
             if (spreadTethers[pcSlot])
             {
-                var safeSpot = Yarn(side == P1GravitasData.Side.NORTH
-                    ? P1GravitasData.SpreadSafeSpots.GetValueOrDefault(assignment).north
-                    : P1GravitasData.SpreadSafeSpots.GetValueOrDefault(assignment).south);
+                var safeSpot = SpreadSpot(assignment);
                 if (safeSpot == default)
                 {
                     return;
@@ -219,9 +217,7 @@ sealed class Gravitas(BossModule module) : Components.UniformStackSpread(module,
 
         if (spreadTethers[slot])
         {
-            var safeSpot = Yarn(side == P1GravitasData.Side.NORTH
-                ? P1GravitasData.SpreadSafeSpots.GetValueOrDefault(assignment).north
-                : P1GravitasData.SpreadSafeSpots.GetValueOrDefault(assignment).south);
+            var safeSpot = SpreadSpot(assignment);
             if (safeSpot == default)
             {
                 return;
@@ -258,6 +254,25 @@ sealed class Gravitas(BossModule module) : Components.UniformStackSpread(module,
 
     // Yarn starts on the south set and repeats north: same geometry as the default, mirrored across the arena's east-west line.
     private WPos Yarn(WPos p) => dmuConfig.YarnPirenStrategy && p != default ? new(p.X, 2f * Module.Center.Z - p.Z) : p;
+
+    // Yarn keeps each player on the same side (west or east) for both sets of spreads, unlike the default, which swaps.
+    // So Yarn takes the south set as written when the first puddles are south, and mirrors it for the second.
+    private WPos SpreadSpot(PartyRolesConfig.Assignment assignment)
+    {
+        var (north, south) = P1GravitasData.SpreadSafeSpots.GetValueOrDefault(assignment);
+        if (!dmuConfig.YarnPirenStrategy)
+        {
+            return side == P1GravitasData.Side.NORTH ? north : south;
+        }
+        // Yan puts healers and ranged nearer the middle line and further out than the shared table does.
+        south = assignment switch
+        {
+            PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.H1 => new(90.5f, 115f),
+            PartyRolesConfig.Assignment.R2 or PartyRolesConfig.Assignment.H2 => new(109.5f, 115f),
+            _ => south
+        };
+        return side == P1GravitasData.Side.NORTH ? south : Yarn(south);
+    }
 
     private WPos GetStackSafeSpot()
     {

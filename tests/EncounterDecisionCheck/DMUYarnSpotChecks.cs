@@ -103,6 +103,13 @@ internal static partial class EncounterChecks
                 previous = route[wave];
             }
             Check(Spot() == null, $"DMU {name} Forsaken shows no spot after the 4th wave");
+
+            using var blocked = new Fixture("DMU");
+            DMUParty(blocked);
+            var all = blocked.Activate("BossMod.Dawntrail.Ultimate.DMU.P5ForsakenBait");
+            for (var i = 0; i < route.Length; ++i)
+                blocked.StartCast(blocked.AddActor((ulong)(0x520 + i), (uint)OID.Helper, ActorType.Enemy, Class.None, route[i]), (uint)AID.ForsakenAOEBait, 5, location: route[i]);
+            Check(ComponentSpot(all, "CurrentSafeSpot") == null, $"DMU {name} Forsaken shows no spot when every candidate is covered");
         }
         config.YarnPirenStrategy = false;
     }

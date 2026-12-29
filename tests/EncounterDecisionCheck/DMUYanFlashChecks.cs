@@ -13,7 +13,60 @@ internal static partial class EncounterChecks
         CheckYarnGravenImage3();
         CheckYarnBlizzardSpread();
         CheckYarnAntiLight();
+        CheckYarnGravitasSpread();
+        CheckYarnLimitCut();
         config.YarnPirenStrategy = previous;
+    }
+
+    private static void CheckYarnGravitasSpread()
+    {
+        // Slots are MT, OT, H1, H2, M1, M2, R1, R2. West/east must not change between the two sets.
+        (float x, float z)[] first = [(-8.5f, 0), (8.5f, 0), (-9.5f, 15f), (9.5f, 15f), (-8.5f, 0), (8.5f, 0), (-9.5f, 15f), (9.5f, 15f)];
+        using var f = new Fixture("DMU");
+        DMUParty(f);
+        var component = f.Activate("BossMod.Dawntrail.Ultimate.DMU.Gravitas");
+        // NORTH is the component's name for the first set, which Yarn plays with the puddles south.
+        foreach (var (side, mirror) in new[] { (P1GravitasData.Side.NORTH, 1f), (P1GravitasData.Side.SOUTH, -1f) })
+        {
+            component.GetType().GetField("side")!.SetValue(component, side);
+            for (var slot = 0; slot < 8; ++slot)
+            {
+                var spot = ComponentSpot(component, "SpreadSpot", (PartyRolesConfig.Assignment)slot);
+                WPos expected = new(100 + first[slot].x, 100 + mirror * first[slot].z);
+                Check(SameSpot(spot, expected), $"DMU Yarn gravity spread, puddle side {side} slot {slot}: {spot} expected {expected}");
+            }
+        }
+    }
+
+    // Yan's macros: from where Kefka's first dash lands, the numbers line up going the opposite way to Kefka's turn,
+    // #1 half a step from the landing and each next one 45 degrees further.
+    private static void CheckYarnLimitCut()
+    {
+        for (var arrival = 0; arrival < 360; arrival += 45)
+        foreach (var turn in new[] { 1, -1 }) // 1 is a clockwise Kefka
+        {
+            using var f = new Fixture("DMU");
+            DMUParty(f);
+            var component = f.Activate("BossMod.Dawntrail.Ultimate.DMU.UltimaBlasterLimitCut");
+            var center = new WPos(100, 100);
+            WDir Clockwise(WDir dir, float degrees) => dir.Rotate((-degrees).Degrees());
+            var land = Clockwise(new(0, -1), arrival);
+            var first = f.AddActor(0x930, (uint)OID.Helper, ActorType.Enemy, Class.None, center - land * 20f);
+            var second = f.AddActor(0x931, (uint)OID.Helper, ActorType.Enemy, Class.None, center - Clockwise(land, 45f * turn) * 20f);
+            f.EventCast(first, (uint)AID.UltimaBlaster);
+            f.EventCast(second, (uint)AID.UltimaBlaster);
+            uint[] icons = [(uint)IconID.OrbNumber1, (uint)IconID.OrbNumber2, (uint)IconID.OrbNumber3, (uint)IconID.OrbNumber4,
+                (uint)IconID.OrbNumber5, (uint)IconID.OrbNumber6, (uint)IconID.OrbNumber7, (uint)IconID.OrbNumber8];
+            for (var slot = 0; slot < 8; ++slot)
+                component.OnEventIcon(f.World.Party[slot]!, icons[slot], f.World.Party[slot]!.InstanceID);
+            for (var slot = 0; slot < 8; ++slot)
+            {
+                var expected = center + Clockwise(land, -turn * (22.5f + 45f * slot)) * 19f;
+                var zone = f.Hints(component, slot, (PartyRolesConfig.Assignment)slot).ForbiddenZones[^1].shapeDistance;
+                Check(zone.Distance(expected) > 0.5f && zone.Distance(center) < 0,
+                    $"DMU Yarn limit cut landing {arrival} turn {turn}: #{slot + 1} stands where Yan's macro puts it, {expected}");
+            }
+        }
     }
 
     private static Actor AddFacing(Fixture f, ulong id, WPos position, float degrees)
@@ -168,6 +221,10 @@ internal static partial class EncounterChecks
                 Check(hints.GoalZones.Count == 1 && hints.ForbiddenZones.All(z => z.shapeDistance.Distance(expected) >= 0),
                     $"DMU Yarn anti-light slot {slot}: preference spot lies inside the required beam");
             }
+            f.Status(f.World.Party[0]!, 1, default);
+            component.Update();
+            Check(ComponentSpot(component, "YarnSpot", 0, PartyRolesConfig.Assignment.MT) == null && f.Hints(component, 0, PartyRolesConfig.Assignment.MT).ForbiddenZones.Count == 0,
+                "DMU anti-light: no half is picked before the wound colour is known");
         }
     }
 }
