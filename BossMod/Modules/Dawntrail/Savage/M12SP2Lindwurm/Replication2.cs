@@ -111,6 +111,47 @@ class Replication2Staging(BossModule module)
     }
 }
 
+// Ushiko (JP) spots. East (B marker) is relative north, so they are fixed in the arena.
+// Same numbers as the JP preset of the Splatoon script M12S_P2_Clones_2, so both overlays agree.
+static class Replication2Ushiko
+{
+    public static bool Active => Service.Config.Get<M12S2LindwurmConfig>().Rep2Strategy == Replication2Strategy.Ushiko;
+
+    // while the boss jumps and the proteans and defamations go off
+    public static WPos Spread(Replication2Role role) => At(role switch
+    {
+        Replication2Role.Boss => new(13.75f, 0f),
+        Replication2Role.Stack1 => new(19f, 4f),
+        Replication2Role.Cone1 => new(17.5f, 8f),
+        Replication2Role.Defam1 => new(0f, 19.5f),
+        Replication2Role.None => new(-19.5f, 0f),
+        Replication2Role.Stack2 => new(19f, -2.5f),
+        Replication2Role.Cone2 => new(18f, -7f),
+        _ => new WDir(0f, -19.5f) // Defam2
+    });
+
+    // light party stacks
+    public static WPos Stack(Replication2Role role)
+    {
+        var side = IsClockwiseSide(role) ? 1f : -1f;
+        return At(role.IsCone ? new(8.5f, 2.5f * side) : new(6f, 4.5f * side));
+    }
+
+    // timeless spite: stacks on the inner boss ring, cones at max melee behind them, everyone else in the middle
+    public static WPos Netherwrath(Replication2Role role)
+    {
+        var side = IsClockwiseSide(role) ? 1f : -1f;
+        return At(role.IsStack ? new(15.8f, 2.5f * side) : role.IsCone ? new(17.5f, 5.5f * side) : new(8f, -0.5f));
+    }
+
+    public static void Draw(MiniArena arena, Actor pc, WPos spot) => arena.ZoneCircleOutline(spot, 1f, pc.Position.InCircle(spot, 2f) ? Colors.Safe : Colors.Vulnerable);
+
+    // the light party going clockwise from B: it ends up south
+    private static bool IsClockwiseSide(Replication2Role role) => role is Replication2Role.Boss or Replication2Role.Cone1 or Replication2Role.Stack1 or Replication2Role.Defam1;
+
+    private static WPos At(WDir offset) => new WPos(100f, 100f) + offset;
+}
+
 class Replication2FirefallSplash : Components.UniformStackSpread
 {
     public int NumCasts;
@@ -227,6 +268,12 @@ class Replication2ScaldingWaves : Components.GenericBaitProximity
         var role = clone.AssignedRole;
         if (!role.IsCone && !role.IsStack)
         {
+            return;
+        }
+
+        if (Replication2Ushiko.Active)
+        {
+            Replication2Ushiko.Draw(Arena, pc, Replication2Ushiko.Spread(role));
             return;
         }
 
@@ -410,6 +457,15 @@ class Replication2ManaBurst : Components.UniformStackSpread
 
         var role = clone.AssignedRole;
 
+        if (Replication2Ushiko.Active)
+        {
+            if (role.IsDefam || role == Replication2Role.Boss)
+            {
+                Replication2Ushiko.Draw(Arena, pc, Replication2Ushiko.Spread(role));
+            }
+            return;
+        }
+
         // Only show hints for players with no tether (Boss role) and defamation players
         if (!role.IsDefam)
         {
@@ -525,6 +581,11 @@ class Replication2HeavySlam : Components.UniformStackSpread
         }
 
         var playerRole = playerClone.AssignedRole;
+        if (Replication2Ushiko.Active && !_staging.HidePositions && Module.FindComponent<Replication2ManaBurst>() == null)
+        {
+            Replication2Ushiko.Draw(Arena, pc, Replication2Ushiko.Stack(playerRole));
+        }
+
         var config = Service.Config.Get<M12S2LindwurmConfig>();
         var eff = config.GetReplication2();
         var isBCStrat = eff.RelativeNorth == Clockspot.W;
@@ -1280,6 +1341,11 @@ sealed class Replication2TimelessSpite(BossModule module) : Components.UniformSt
         var config = Service.Config.Get<M12S2LindwurmConfig>();
         var eff = config.GetReplication2();
         var isBCStrat = eff.RelativeNorth == Clockspot.W;
+
+        if (Replication2Ushiko.Active && _netherwrathActive && _activation != default)
+        {
+            Replication2Ushiko.Draw(Arena, pc, Replication2Ushiko.Netherwrath(role));
+        }
 
         // For BC strat during Netherwrath phase
         if (isBCStrat && _netherwrathActive && _activation != default)

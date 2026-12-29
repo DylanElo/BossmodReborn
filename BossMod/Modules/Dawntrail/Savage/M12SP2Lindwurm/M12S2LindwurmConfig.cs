@@ -113,6 +113,7 @@ public sealed class M12S2LindwurmConfig : ConfigNode
             Replication2Strategy.DN => Replication2Effective.FromPreset(Replication2Presets.DN),
             Replication2Strategy.BananaCodex => Replication2Effective.FromPreset(Replication2Presets.BC),
             Replication2Strategy.CloneZone => Replication2Effective.FromPreset(Replication2Presets.DN),
+            Replication2Strategy.Ushiko => Replication2Effective.FromPreset(Replication2Presets.Ushiko),
             _ => Replication2Effective.FromPreset(Replication2Presets.DN)
         };
     }
@@ -136,7 +137,10 @@ public enum Replication2Strategy
     BananaCodex,
 
     [PropertyDisplay("Clone Zone/Caro (same tethers as DN)")]
-    CloneZone
+    CloneZone,
+
+    [PropertyDisplay("Ushiko (JP, B marker/east = north)")]
+    Ushiko
 }
 
 //
@@ -266,6 +270,9 @@ public static class Replication2Presets
             Replication2Role.Stack2
         ]
     );
+
+    // Ushiko (JP) - same role order as Banana Codex, but counted from east (B marker)
+    public static readonly Replication2Preset Ushiko = new(Clockspot.E, BC.Roles);
 }
 
 public static class Replication3Presets
