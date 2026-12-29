@@ -460,7 +460,8 @@ sealed class GravitasPuddles(BossModule module) : Components.PersistentInvertibl
         }
     }
 
-    private bool ShouldSoakNorth(int slot, Actor actor) => (actor.Class.IsSupport(), doubleTroublePlayers[slot]) switch
+    // Yarn Flash (JP) splits by role only: supports soak north and DPS south, debuff holders included.
+    private bool ShouldSoakNorth(int slot, Actor actor) => dmuConfig.YarnPirenStrategy ? actor.Class.IsSupport() : (actor.Class.IsSupport(), doubleTroublePlayers[slot]) switch
     {
         (false, false) => true, // DPS with no debuff -> takes north puddles
         (false, true) => false, // DPS with debuff -> takes south puddles
@@ -680,11 +681,11 @@ sealed class DoubleTroubleTrapStacksGravitas(BossModule module) : DoubleTroubleT
         Arena.ZoneCircleOutline(safeSpot, PositionDrawSize.NORMAL, Colors.Safe, 2.0f);
     }
 
-    // Yarn Flash / Piren (JP) splits like the first Double Trouble: supports west, DPS east, debuff holders outside. While the half-room
-    // cleave that covers that side is still pending, wait just across the centre line.
+    // Yarn Flash / Piren (JP): supports west, DPS east. While the half-room cleave that covers a spot is still pending, wait just
+    // across the centre line.
     private WPos YarnSafeSpot(Actor actor)
     {
-        var spots = P1DoubleTroubleKnockBackData.StackSafeSpots.GetValueOrDefault(actor.Role);
+        var spots = P1DoubleTroubleKnockBackData.YarnGravityDoubleTroubleSpots.GetValueOrDefault(actor.Role);
         var spot = IsStackTarget(actor) ? spots.stackDebuff : spots.stackHelper;
         if (spot != default && gravitationalWave is { aoes.Count: > 0 } && gravitationalWave.aoes[0].Check(spot))
         {
