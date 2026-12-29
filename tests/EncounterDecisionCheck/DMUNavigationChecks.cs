@@ -10,6 +10,8 @@ internal static partial class EncounterChecks
         RunGroup("DMU Yarn melee inner", CheckYarnMeleeInnerNavigation);
         RunGroup("DMU Yarn gravity", CheckYarnGravitasNavigation);
         RunGroup("DMU Yarn gravity Double Trouble", CheckYarnGravityDoubleTroubleNavigation);
+        RunGroup("DMU Yarn gravity puddle soak", CheckGravityPuddleSoakNavigation);
+        RunGroup("DMU Yarn teleport Double Trouble", CheckYarnTeleDoubleTroubleNavigation);
         RunGroup("DMU EU boss split", () => CheckDecisiveBattleNavigation());
         RunGroup("DMU Yarn boss split", () => CheckDecisiveBattleNavigation(true));
         RunGroup("DMU forked water", CheckForkedWaterNavigation);
@@ -264,16 +266,77 @@ internal static partial class EncounterChecks
                 {
                     var support = i < 4;
                     var holder = i is 0 or 4;
-                    var x = support ? (holder ? 92f : 95f) : (holder ? 108f : 105f);
+                    var x = support ? (holder ? 95.5f : 97f) : (holder ? 104.5f : 103f);
+                    var z = holder ? 100f : support ? 97f : 103f;
                     // While the cleave is pending, the side it covers waits just across the centre line.
                     if (cleavePending && support == cleavesWest)
                         x = support ? 101.5f : 98.5f;
                     var zones = f.Hints(component, i, (PartyRolesConfig.Assignment)i).ForbiddenZones;
-                    Check(zones.Count == 1 && zones[0].shapeDistance.Distance(new(x, 100)) > 0.9f,
+                    Check(zones.Count == 1 && zones[0].shapeDistance.Distance(new(x, z)) > 0.9f,
                         $"DMU Yarn gravity Double Trouble: slot{i} route, {(cleavesWest ? "west" : "east")} cleave {(cleavePending ? "pending" : "resolved")}");
                 }
             }
         }
         config.YarnPirenStrategy = false;
+    }
+
+    private static void CheckGravityPuddleSoakNavigation()
+    {
+        var config = Service.Config.Get<DMUConfig>();
+        WPos north = new(100, 91), south = new(100, 109);
+        foreach (var yarn in new[] { true, false })
+        {
+            config.YarnPirenStrategy = yarn;
+            using var f = new Fixture("DMU");
+            DMUParty(f);
+            var component = f.Activate("BossMod.Dawntrail.Ultimate.DMU.GravitasPuddles");
+            // One support (slot 0) and one DPS (slot 4) hold the debuff.
+            f.Status(f.World.Party[0]!, 0, new(5078, 0, f.Now.AddSeconds(8), 0));
+            f.Status(f.World.Party[4]!, 0, new(5078, 0, f.Now.AddSeconds(8), 0));
+            var northPuddle = f.AddActor(0x700, (uint)OID.GravitasPuddles, ActorType.EventObj, Class.None, north);
+            var southPuddle = f.AddActor(0x701, (uint)OID.GravitasPuddles, ActorType.EventObj, Class.None, south);
+            f.World.Execute(new ActorState.OpEventObjectAnimation(northPuddle.InstanceID, 0x10, 0x20));
+            f.World.Execute(new ActorState.OpEventObjectAnimation(southPuddle.InstanceID, 0x10, 0x20));
+            for (var i = 0; i < 8; ++i)
+            {
+                var support = i < 4;
+                var holder = i is 0 or 4;
+                // Yarn splits by role only; the other strategies keep their debuff swap.
+                var soakNorth = yarn ? support : support == holder;
+                var zones = f.Hints(component, i, (PartyRolesConfig.Assignment)i).ForbiddenZones;
+                Check(zones.Count == 1 && zones[0].shapeDistance.Distance(soakNorth ? north : south) > 0 && zones[0].shapeDistance.Distance(soakNorth ? south : north) < 0,
+                    $"DMU {(yarn ? "Yarn" : "non-Yarn")} puddle soak: slot{i} goes {(soakNorth ? "north" : "south")}");
+            }
+        }
+        config.YarnPirenStrategy = false;
+    }
+
+    private static void CheckYarnTeleDoubleTroubleNavigation()
+    {
+        var config = Service.Config.Get<DMUConfig>();
+        var saved = config.P1TeleTrouncing;
+        // The saved arrow setting stays on its default: the preset alone has to pick the spots.
+        config.P1TeleTrouncing = DMUConfig.P1TeleTrouncingStrategy.Freaky_Arrow;
+        foreach (var yarn in new[] { true, false })
+        {
+            config.YarnPirenStrategy = yarn;
+            using var f = new Fixture("DMU");
+            DMUParty(f);
+            var component = f.Activate("BossMod.Dawntrail.Ultimate.DMU.DoubleTroubleTrapStacksTeleTrouncing");
+            component.GetType().GetField("resolving")!.SetValue(component, true);
+            f.Status(f.World.Party[0]!, 0, new(5078, 0, f.Now.AddSeconds(8), 0));
+            f.Status(f.World.Party[4]!, 0, new(5078, 0, f.Now.AddSeconds(8), 0));
+            for (var i = 0; i < 8; ++i)
+            {
+                var support = i < 4;
+                var holder = i is 0 or 4;
+                var x = support ? (holder ? 92f : 95f) : (holder ? 108f : 105f);
+                var spot = yarn ? new WPos(x, 100) : support ? (holder ? new WPos(94, 94) : new WPos(96, 96)) : (holder ? new WPos(106, 106) : new WPos(104, 104));
+                var zones = f.Hints(component, i, (PartyRolesConfig.Assignment)i).ForbiddenZones;
+                Check(zones.Count == 1 && zones[0].shapeDistance.Distance(spot) > 0.9f, $"DMU {(yarn ? "Yarn" : "non-Yarn")} teleport Double Trouble: slot{i} route");
+            }
+        }
+        config.YarnPirenStrategy = false;
+        config.P1TeleTrouncing = saved;
     }
 }
