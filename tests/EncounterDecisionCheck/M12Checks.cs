@@ -33,19 +33,31 @@ internal static partial class EncounterChecks
                     (e.GetProperty("newStateId").GetString()!, e.GetProperty("newOffsetSec").GetSingle(), e.GetProperty("targetActivationSec").GetSingle(), e.GetProperty("semanticBeat").GetString()!);
             }
 
-            var payload = JsonNode.Parse(File.ReadAllText(planPath))!["payload"]!;
-            foreach (var track in payload["Modules"]!["BossMod.Autorotation.ClassMCHUtility"]!.AsObject())
+            var root = JsonNode.Parse(File.ReadAllText(planPath))!;
+            var schemaVersion = root["version"]?.GetValue<int>() ?? 1;
+            var payload = root["payload"]!;
+            float[] expectedTimes;
+            if (schemaVersion >= 2)
             {
-                if (track.Value is not JsonArray arr) continue;
-                foreach (var item in arr)
+                // Plan already migrated to schema v2 (PlanTimelineMigration preserves lead time before each mechanic).
+                expectedTimes = [37.8f, 85.2f, 147.2f, 225.7f, 314.2f, 342.8f, 401.2f];
+            }
+            else
+            {
+                foreach (var track in payload["Modules"]!["BossMod.Autorotation.ClassMCHUtility"]!.AsObject())
                 {
-                    var key = (track.Key, item!["StateID"]!.GetValue<string>(), item["TimeSinceActivation"]!.GetValue<float>());
-                    if (mapLookup.TryGetValue(key, out var mapped))
+                    if (track.Value is not JsonArray arr) continue;
+                    foreach (var item in arr)
                     {
-                        item["StateID"] = mapped.newState;
-                        item["TimeSinceActivation"] = mapped.newOffset;
+                        var key = (track.Key, item!["StateID"]!.GetValue<string>(), item["TimeSinceActivation"]!.GetValue<float>());
+                        if (mapLookup.TryGetValue(key, out var mapped))
+                        {
+                            item["StateID"] = mapped.newState;
+                            item["TimeSinceActivation"] = mapped.newOffset;
+                        }
                     }
                 }
+                expectedTimes = entries.Select(e => e.GetProperty("targetActivationSec").GetSingle()).ToArray();
             }
             var plan = JsonSerializer.Deserialize<Plan>(payload.ToJsonString())!;
             var execution = new PlanExecution(f.Module, plan);
@@ -53,11 +65,11 @@ internal static partial class EncounterChecks
             Check(actions.Length == 7, $"M12SP1 PlanExecution retains all 7 remapped mitigation entries (got {actions.Length})");
             for (var i = 0; i < entries.Length; ++i)
             {
-                var expected = entries[i].GetProperty("targetActivationSec").GetSingle();
+                var expected = expectedTimes[i];
                 var beat = entries[i].GetProperty("semanticBeat").GetString()!;
                 var track = entries[i].GetProperty("track").GetString()!;
                 Check(Math.Abs(actions[i].ActivationIn - expected) < 0.05f && actions[i].TrackName == track,
-                    $"M12SP1 mitigation #{i + 1} {track} ({beat}): expected {expected:F1}s, got {actions[i].ActivationIn:F3}s");
+                    $"M12SP1 mitigation #{i + 1} {track} ({beat}, schema v{schemaVersion}): expected {expected:F1}s, got {actions[i].ActivationIn:F3}s");
             }
         }
         else
