@@ -1,6 +1,39 @@
 ﻿namespace BossMod.Dawntrail.Savage.M10STheXtremes;
 
-sealed class DeepAerial(BossModule module) : Components.CastTowers(module, (uint)AID.DeepAerial, 6f, 2, 2);
+sealed class DeepAerial(BossModule module) : Components.CastTowers(module, (uint)AID.DeepAerial, 6f, 2, 2)
+{
+    private readonly M10STheXtremesConfig _config = Service.Config.Get<M10STheXtremesConfig>();
+    private readonly PartyRolesConfig _roles = Service.Config.Get<PartyRolesConfig>();
+
+    // Game8 (JP): the two healers go into the water cage. WTFDIG strats set their own soakers.
+    public override void Update()
+    {
+        if (_config.HintOption != Strategy.game8 || _config.UseWTFDIG || Towers.Count == 0)
+        {
+            return;
+        }
+
+        BitMask others = default;
+        var healers = 0;
+        for (var i = 0; i < PartyState.MaxPartySize; ++i)
+        {
+            var assignment = _roles[Raid.Members[i].ContentId];
+            if (assignment is PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.H2)
+            {
+                if (Raid[i] is { IsDead: false })
+                {
+                    ++healers;
+                }
+            }
+            else if (assignment < PartyRolesConfig.Assignment.Unassigned)
+            {
+                others.Set(i);
+            }
+        }
+        // with a healer dead or unassigned someone else has to fill in, so don't restrict the tower
+        Towers.Ref(0).ForbiddenSoakers = healers == 2 ? others : default;
+    }
+}
 sealed class WateryGrave(BossModule module) : Components.Adds(module, (uint)OID.WateryGrave)
 {
     // show circle size to avoid moving tethers over it

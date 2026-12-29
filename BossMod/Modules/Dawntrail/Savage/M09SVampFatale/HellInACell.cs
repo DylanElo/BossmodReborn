@@ -8,7 +8,8 @@ sealed class BloodyBondage(BossModule module) : Components.CastTowers(module, (u
     private static readonly M09SVampFataleConfig _config = Service.Config.Get<M09SVampFataleConfig>();
     private static readonly PartyRolesConfig _partyConfig = Service.Config.Get<PartyRolesConfig>();
     private BitMask _soaked;
-    private readonly string[] _towerLabel = ["T", "H", "M", "R"];
+    // Role that takes each tower, clockwise from north. Game8 (JP): tank, melee, ranged, healer.
+    private static string[] TowerLabels => _config.Assignments == M09SVampFataleConfig.AssignmentStrategy.Game8 ? ["T", "M", "R", "H"] : ["T", "H", "M", "R"];
 
     // (towers[i].Position - Arena.Center).ToAngle().Deg, Util/Angle says S=0, W=-90, E=90, N=-/+180
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
@@ -79,7 +80,7 @@ sealed class BloodyBondage(BossModule module) : Components.CastTowers(module, (u
                 else if (numInside == 0)
                 {
                     towers[i].Shape.Outline(Arena, towers[i].Position, towers[i].Rotation, default, 2f);
-                    Arena.TextWorld(towers[i].Position, _towerLabel[i], Colors.Safe);
+                    Arena.TextWorld(towers[i].Position, TowerLabels[i], Colors.Safe);
                 }
             }
         }
@@ -175,10 +176,24 @@ sealed class BloodyBondage(BossModule module) : Components.CastTowers(module, (u
             }
             else
             {
-                // melee sacrifices uptime if they immediately move to towers
-                // inverted forbidden zone an option to delay movement?
                 ref readonly var t = ref towers[index];
-                hints.GoalZones.Add(AIHints.GoalSingleTarget(t.Position, 3f, 9f));
+                if (_config.Assignments == M09SVampFataleConfig.AssignmentStrategy.Game8)
+                {
+                    // be in the tower by the time the cast finishes, melee keep uptime while there is still time to walk
+                    hints.AddForbiddenZone(new SDInvertedCircle(t.Position, Radius), t.Activation);
+                    var len = towers.Length;
+                    for (var i = 0; i < len; ++i)
+                    {
+                        if (i != index)
+                        {
+                            hints.AddForbiddenZone(towers[i].Shape, towers[i].Position, default, towers[i].Activation);
+                        }
+                    }
+                }
+                else
+                {
+                    hints.GoalZones.Add(AIHints.GoalSingleTarget(t.Position, 3f, 9f));
+                }
             }
         }
     }
@@ -200,7 +215,13 @@ sealed class BloodyBondage(BossModule module) : Components.CastTowers(module, (u
             _ => -1
         };
 
-        return index;
+        return _config.Assignments != M09SVampFataleConfig.AssignmentStrategy.Game8 ? index : index switch
+        {
+            1 => 3, // healer
+            2 => 1, // melee
+            3 => 2, // ranged
+            _ => index
+        };
     }
 
     private int GetLightParty(int pcSlot)
