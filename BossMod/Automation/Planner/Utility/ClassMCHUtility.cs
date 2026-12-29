@@ -37,8 +37,10 @@ public sealed class ClassMCHUtility(IRotationModuleHost manager, Actor player) :
         if (Manager is not PlanManager { BossModPressesPlannedActions: false })
             ExecuteShared(strategy, IDLimitBreak3, primaryTarget);
         var dismantle = strategy.Option(Track.Dismantle);
-        if (dismantle.As<SimpleOption>() == SimpleOption.Use)
-            PushPlannedUtility(dismantle, MCH.AID.Dismantle, ResolveTarget(dismantle.Value) ?? primaryTarget);
+        // A named target that can't be resolved yet must not be swapped for whatever is being attacked: wait for it.
+        if (dismantle.As<SimpleOption>() == SimpleOption.Use
+            && (dismantle.Value.Target == StrategyTarget.Automatic ? primaryTarget : ResolveTarget(dismantle.Value)) is { } dismantleTarget)
+            PushPlannedUtility(dismantle, MCH.AID.Dismantle, dismantleTarget);
 
         // TODO: for 'if-not-active' strategy, add configurable min-time-left
         // TODO: combine 87/88 options
