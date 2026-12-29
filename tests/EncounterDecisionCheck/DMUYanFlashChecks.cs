@@ -13,7 +13,28 @@ internal static partial class EncounterChecks
         CheckYarnGravenImage3();
         CheckYarnBlizzardSpread();
         CheckYarnAntiLight();
+        CheckYarnGravitasSpread();
         config.YarnPirenStrategy = previous;
+    }
+
+    private static void CheckYarnGravitasSpread()
+    {
+        // Slots are MT, OT, H1, H2, M1, M2, R1, R2. West/east must not change between the two sets.
+        (float x, float z)[] first = [(-8.5f, 0), (8.5f, 0), (-13.5f, 12.5f), (13.5f, 12.5f), (-8.5f, 0), (8.5f, 0), (-13.5f, 12.5f), (13.5f, 12.5f)];
+        using var f = new Fixture("DMU");
+        DMUParty(f);
+        var component = f.Activate("BossMod.Dawntrail.Ultimate.DMU.Gravitas");
+        // NORTH is the component's name for the first set, which Yarn plays with the puddles south.
+        foreach (var (side, mirror) in new[] { (P1GravitasData.Side.NORTH, 1f), (P1GravitasData.Side.SOUTH, -1f) })
+        {
+            component.GetType().GetField("side")!.SetValue(component, side);
+            for (var slot = 0; slot < 8; ++slot)
+            {
+                var spot = ComponentSpot(component, "SpreadSpot", (PartyRolesConfig.Assignment)slot);
+                WPos expected = new(100 + first[slot].x, 100 + mirror * first[slot].z);
+                Check(SameSpot(spot, expected), $"DMU Yarn gravity spread, puddle side {side} slot {slot}: {spot} expected {expected}");
+            }
+        }
     }
 
     private static Actor AddFacing(Fixture f, ulong id, WPos position, float degrees)
