@@ -397,7 +397,7 @@ sealed class DoubleTroubleTrapStacksTeleTrouncing(BossModule module) : DoubleTro
 {
     private WPos GetSafeSpot(Actor actor)
     {
-        var spots = dmuConfig.TeleTrouncing switch
+        var spots = dmuConfig.TeleTrouncingStrategy() switch
         {
             DMUConfig.P1TeleTrouncingStrategy.Freaky_Arrow => P1DoubleTroubleKnockBackData.TeleTrouncingDoubleTroubleSpots,
             DMUConfig.P1TeleTrouncingStrategy.Static_Freaky => P1DoubleTroubleKnockBackData.StaticFreakyDoubleTroubleSpots,

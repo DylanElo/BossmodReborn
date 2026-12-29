@@ -80,6 +80,7 @@ public class P1WaveCannonData
 public class P1DoubleTroubleKnockBackData
 {
     public static IReadOnlyDictionary<Role, (WPos stackDebuff, WPos stackHelper)> StackSafeSpots => stackSafeSpots;
+    public static IReadOnlyDictionary<Role, (WPos stackDebuff, WPos stackHelper)> YarnGravityDoubleTroubleSpots => yarnGravityDoubleTroubleSpots;
     public static IReadOnlyDictionary<Role, (WPos stackDebuff, WPos stackHelper)> TeleTrouncingDoubleTroubleSpots => teleTrouncingDoubleTroubleSpots;
     public static IReadOnlyDictionary<Role, (WPos stackDebuff, WPos stackHelper)> StaticFreakyDoubleTroubleSpots => staticFreakyDoubleTroubleSpots;
     public static IReadOnlyDictionary<Role, (WPos stackDebuff, WPos stackHelper)> FilipinoBoxDoubleTroubleSpots => filipinoBoxDoubleTroubleSpots;
@@ -106,6 +107,16 @@ public class P1DoubleTroubleKnockBackData
         [Role.Ranged] = (new WPos(108.000f, 100.000f), new WPos(105.000f, 100.000f)),
         [Role.Healer] = (new WPos(92.000f, 100.000f), new WPos(95.000f, 100.000f)),
         [Role.Tank] = (new WPos(92.000f, 100.000f), new WPos(95.000f, 100.000f)),
+    };
+
+    // Yarn Flash (JP), gravity phase: helpers stand diagonally from their debuff holder, so the knockback carries supports
+    // toward the north puddle and DPS toward the south one.
+    private static readonly Dictionary<Role, (WPos stackDebuff, WPos stackHelper)> yarnGravityDoubleTroubleSpots = new()
+    {
+        [Role.Melee] = (new WPos(104.500f, 100.000f), new WPos(103.000f, 103.000f)),
+        [Role.Ranged] = (new WPos(104.500f, 100.000f), new WPos(103.000f, 103.000f)),
+        [Role.Healer] = (new WPos(95.500f, 100.000f), new WPos(97.000f, 97.000f)),
+        [Role.Tank] = (new WPos(95.500f, 100.000f), new WPos(97.000f, 97.000f)),
     };
 
     private static readonly Dictionary<Role, (WPos stackDebuff, WPos stackHelper)> teleTrouncingDoubleTroubleSpots = new()
