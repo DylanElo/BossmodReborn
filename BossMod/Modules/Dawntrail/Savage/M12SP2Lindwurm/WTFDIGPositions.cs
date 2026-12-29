@@ -75,7 +75,8 @@ sealed partial class WTFDIGPositions(BossModule module) : WTFDIGSpots(module)
         {
             return ResolveSuperchain(slot, assignment, mana);
         }
-        if (Module.FindComponent<Replication2Staging>() is { } staging)
+        // WTFDIG has no Ushiko spots; the module draws its own for that strategy
+        if (Module.FindComponent<Replication2Staging>() is { } staging && !Replication2Ushiko.Active)
         {
             return ResolveReplication2(slot, actor, assignment, staging);
         }

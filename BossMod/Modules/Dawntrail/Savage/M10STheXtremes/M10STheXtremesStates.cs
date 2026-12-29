@@ -74,16 +74,20 @@ sealed class M10STheXtremesStates : StateMachineBuilder
 
     private void DeepBlue(uint id, float delay)
     {
+        // Targetable only hints downtime for Red (primary actor); Blue's own windows need the hints set here
         ActorTargetable(id, _module.DeepBlue, true, delay, "Blue targetable") //90.53
+            .SetHint(StateMachine.StateHint.DowntimeEnd)
             .ActivateOnEnter<FreakyPyrotation>() // use to hide takeoff LP stack until after freaky
             .ActivateOnEnter<AwesomeSplashSlab>();
 
         ActorTargetable(id + 0x10u, _module.DeepBlue, false, 15.4f, "Untargetable") // 105.9
+            .SetHint(StateMachine.StateHint.DowntimeStart)
             .ActivateOnEnter<SickSwell1>()
             .ActivateOnEnter<SickestTakeOff>();
 
         //ActorTargetable(id + 0x20, _module.DeepBlue, true, 11.3f, "Targetable") //117.2 - 117.61 stack/spread
-        ComponentCondition<AwesomeSplashSlab>(id + 0x20u, 11.7f, static comp => !comp.Active, "Stack/spread")
+        ComponentCondition<AwesomeSplashSlab>(id + 0x20u, 11.7f, static comp => !comp.Active, "Stack/spread") // Blue is back just before this resolves
+            .SetHint(StateMachine.StateHint.DowntimeEnd)
             .ActivateOnExit<AlleyOopWater>()
             .ActivateOnExit<AlleyOopWaterAfter>()
             .DeactivateOnExit<SickSwell1>()
