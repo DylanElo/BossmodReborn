@@ -59,7 +59,7 @@ internal static partial class EncounterChecks
         RunGroup("required decision coverage", () =>
         {
             foreach (var method in new[] { nameof(CheckM11), nameof(CheckM12), nameof(CheckDMU), nameof(CheckSavageNavigation),
-                nameof(CheckDMUNavigation), nameof(CheckDMUBlackHole), nameof(CheckDMUWind), nameof(CheckDMUPiren), nameof(CheckDMUOrchestra), nameof(CheckFloodNavigation),
+                nameof(CheckDMUNavigation), nameof(CheckDMUBlackHole), nameof(CheckDMUYanFlash), nameof(CheckDMUWind), nameof(CheckDMUPiren), nameof(CheckDMUOrchestra), nameof(CheckFloodNavigation),
                 nameof(CheckM12P2), nameof(CheckDMURemaining), nameof(CheckM12Handoff), nameof(CheckM12Spheres),
                 nameof(CheckM09Ultrasonic), nameof(CheckRemainingTiming), nameof(CheckPlanMigration) })
                 Check(typeof(EncounterChecks).GetMethod(method, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static) != null,
@@ -72,6 +72,7 @@ internal static partial class EncounterChecks
         RunGroup("Savage navigation", () => CheckSavageNavigation());
         RunGroup("DMU navigation", () => CheckDMUNavigation());
         RunGroup("DMU black hole", () => CheckDMUBlackHole());
+        RunGroup("DMU Yan Flash spots", () => CheckDMUYanFlash());
         RunGroup("DMU elemental navigation", () => CheckDMUWind());
         RunGroup("DMU Piren navigation", () => CheckDMUPiren());
         RunGroup("DMU orchestra navigation", () => CheckDMUOrchestra());
@@ -95,6 +96,7 @@ internal static partial class EncounterChecks
     static partial void CheckSavageNavigation();
     static partial void CheckDMUNavigation();
     static partial void CheckDMUBlackHole();
+    static partial void CheckDMUYanFlash();
     static partial void CheckDMUWind();
     static partial void CheckDMUPiren();
     static partial void CheckDMUOrchestra();

@@ -53,6 +53,18 @@ internal static partial class EncounterChecks
                 bh.AddHints(slot,f.World.Party[slot]!,text);
                 Check(text.Any(t=>t.Item1=="Take your marked Black Hole tether!")==wave.Contains(slot),
                     $"DMU BH beam {beam}: text assignment matches actual pickup slot {slot}");
+                // The drawn circle follows the same markers as the text: the aim spot for a marked player, centre for everyone else.
+                var spot = ComponentSpot(bh, "YarnSpot", f.World.Party[slot]!);
+                var aimed = spot is { } value && !value.AlmostEqual(new(100, 100), 0.1f);
+                Check(aimed == wave.Contains(slot), $"DMU BH beam {beam}: aim circle only for marked slot {slot}");
+                if (!wave.Contains(slot))
+                    Check(SameSpot(spot, new(100, 100)), $"DMU BH beam {beam}: unmarked slot {slot} circle stays in the centre");
+                else
+                {
+                    var radial = (holes[Array.IndexOf(wave, slot)].Position - new WPos(100, 100)).Normalized();
+                    var side = beam == 0 ? radial.OrthoL() : radial.OrthoR();
+                    Check((spot!.Value - new WPos(100, 100)).Dot(side) > 9f, $"DMU BH beam {beam}: aim circle for slot {slot} is on the bait side of its own hole");
+                }
             }
             if (beam == 0)
             {
@@ -64,6 +76,7 @@ internal static partial class EncounterChecks
                 var unknownText=new BossComponent.TextHints();
                 bh.AddHints(0,f.World.Party[0]!,unknownText);
                 Check(!unknownText.Any(t=>t.Item1.Contains("marked Black Hole")),"DMU BH invalid marker text does not invent an assignment");
+                Check(ComponentSpot(bh, "YarnSpot", f.World.Party[0]!) == null, "DMU BH invalid markers draw no circle");
                 f.World.Execute(new WaymarkState.OpSignChange(Sign.Ignore2, f.World.Party[7]!.InstanceID));
                 var source = holes[0];
                 f.World.Execute(new ActorState.OpTether(source.InstanceID, new((uint)TetherID.BlackHoleTether, f.World.Party[0]!.InstanceID)));
