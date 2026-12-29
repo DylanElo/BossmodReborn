@@ -43,6 +43,8 @@ internal static partial class EncounterChecks
             "next phase's planned Tactician is listed from the previous phase, 30s on the early side");
         Check(later.Length == 1 && Math.Abs(later[0].WindowEndIn - later[0].ActivationIn - 3) < 0.01f, "a later window keeps its length");
         Check(early.Any(a => a.TrackName == "Tactician" && Math.Abs(a.ActivationIn) < 0.1f), "the current phase's window is reported as before");
+        var burst = early.Where(a => a.TrackName == "Burst").ToArray();
+        Check(burst.Length == 1 && Math.Abs(burst[0].ActivationIn - secondStart) < 0.1f, "next phase's burst window is listed at its planned time");
         Check(!Upcoming(secondStart - 40).Any(a => a.ActivationIn > 1), "a later window beyond the look-ahead is left out");
 
         // the last state of phase 1, held past its planned end: the next phase has still not started
@@ -53,6 +55,8 @@ internal static partial class EncounterChecks
         f.World.Frame.Timestamp = f.World.Frame.Timestamp.AddSeconds(600);
         var overdue = Upcoming().Where(a => a.TrackName == "Tactician").ToArray();
         Check(overdue.Length == 1 && overdue[0].ActivationIn == 5, "a phase that has not started is never reported as open or about to open");
+
+        Check(Upcoming().Any(a => a.TrackName == "Burst" && a.ActivationIn == 15), "a later burst window never looks about to open");
 
         f.EnterState(1, second);
         var entered = Upcoming();

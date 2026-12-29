@@ -44,6 +44,8 @@ public sealed class PlanExecution
     private const float LaterPhaseMinDelay = 5f;
     // a phase killed early brings the next one forward; report its utility this much sooner so it is not spent just before
     private const float LaterPhaseUtilityLead = 30f;
+    // a later burst window must not look close enough to pot, bank or fire for while the current phase is still up
+    private const float LaterPhaseBurstMinDelay = 15f;
 
     public PlanExecution(BossModule module, Plan? plan)
     {
@@ -174,7 +176,7 @@ public sealed class PlanExecution
         int TargetParam);
 
     // returns planned entries within [now, now + lookAheadSeconds), resolved along the currently active branch of the plan
-    // utility planned for later phases is listed too (all their branches), with ActivationIn estimated on the low side
+    // entries of later phases are listed too (all their branches): utility estimated on the early side, burst markers as planned
     // only tracks whose non-default options all resolve to a single associated action (1:1, or one action shared by every option) are exported; others are skipped
     public List<PlannedAction> GetUpcomingPlannedActions(WorldState ws, int playerSlot, float lookAheadSeconds = 60)
     {
@@ -229,12 +231,9 @@ public sealed class PlanExecution
                     }
                     else
                     {
-                        if (marker)
-                        {
-                            continue;
-                        }
-
-                        activationIn = Math.Max(Math.Max(e.WindowStart - t - LaterPhaseUtilityLead, e.WindowStart - PhaseStart(e.BranchID)), LaterPhaseMinDelay);
+                        activationIn = marker
+                            ? Math.Max(e.WindowStart - t, LaterPhaseBurstMinDelay)
+                            : Math.Max(Math.Max(e.WindowStart - t - LaterPhaseUtilityLead, e.WindowStart - PhaseStart(e.BranchID)), LaterPhaseMinDelay);
                         windowEndIn = activationIn + (e.WindowEnd - e.WindowStart);
                     }
 
