@@ -647,6 +647,9 @@ sealed class ForsakenShapes(BossModule module) : BossComponent(module)
                     return;
                 rightSoakers.Set(slot);
             }
+            // Each tower takes one cone and one spread; marks that pair two of a kind are a mistake, so show no spots.
+            if (!OneConeOneSpread(leftSoakers) || !OneConeOneSpread(rightSoakers))
+                return;
             swSoakers = leftSoakers;
             seSoakers = rightSoakers;
             return;
@@ -715,6 +718,20 @@ sealed class ForsakenShapes(BossModule module) : BossComponent(module)
         }
         if (swSoakers.NumSetBits() != 2 || seSoakers.NumSetBits() != 2)
             swSoakers = seSoakers = default;
+    }
+
+    private bool OneConeOneSpread(BitMask soakers)
+    {
+        var cones = 0;
+        var spreads = 0;
+        foreach (var slot in soakers.SetBits())
+        {
+            if (shapes[slot] == Shape.Cone)
+                ++cones;
+            else if (shapes[slot] == Shape.Spread)
+                ++spreads;
+        }
+        return cones == 1 && spreads == 1;
     }
 
     // Yan Flash Pilen South-Adjust (ぴれん南調整): isolated from NA South_Adjust and priority YarnPirenStrategy.
@@ -842,7 +859,7 @@ sealed class ForsakenShapes(BossModule module) : BossComponent(module)
     public override void AddGlobalHints(Actor actor, GlobalHints hints)
     {
         if (dmuConfig.YarnPirenStrategy && currentTowerSet == 8 && (swSoakers.None() || seSoakers.None()))
-            hints.Add("Piren tower 8: need Bind 1/2 and Ignore 1/2 on the four tower players");
+            hints.Add("Piren tower 8: need Bind 1/2 and Ignore 1/2 on the four tower players, one cone and one spread per side");
     }
 
     public void DrawPirenSafeSpot(int slot, WPos leftTower, WPos rightTower, Action<WPos, float, uint, float> add)
