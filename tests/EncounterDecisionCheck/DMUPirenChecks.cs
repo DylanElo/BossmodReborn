@@ -121,6 +121,13 @@ internal static partial class EncounterChecks
             if (wave == 8)
             {
                 Check(Read<BitMask>(shapes, "swSoakers").None() && Read<BitMask>(shapes, "seSoakers").None(), "DMU Piren tower 8: no invented marker priority");
+                // Four distinct marks on the right players, but with both spreads on one side.
+                f.World.Execute(new WaymarkState.OpSignChange(Sign.Bind1, f.World.Party[healer]!.InstanceID));
+                f.World.Execute(new WaymarkState.OpSignChange(Sign.Ignore1, f.World.Party[ranged]!.InstanceID));
+                f.World.Execute(new WaymarkState.OpSignChange(Sign.Bind2, f.World.Party[tank]!.InstanceID));
+                f.World.Execute(new WaymarkState.OpSignChange(Sign.Ignore2, f.World.Party[melee]!.InstanceID));
+                shapes.Update();
+                Check(Read<BitMask>(shapes, "swSoakers").None() && Read<BitMask>(shapes, "seSoakers").None(), "DMU Piren tower 8: two spreads or two cones on one side show no spots");
                 f.World.Execute(new WaymarkState.OpSignChange(Sign.Ignore1, f.World.Party[healer]!.InstanceID));
                 f.World.Execute(new WaymarkState.OpSignChange(Sign.Bind1, f.World.Party[melee]!.InstanceID));
                 f.World.Execute(new WaymarkState.OpSignChange(Sign.Bind2, f.World.Party[tank]!.InstanceID));
