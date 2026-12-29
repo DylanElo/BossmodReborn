@@ -37,6 +37,14 @@ public sealed class PlanExecution
     private readonly List<ModuleData> Strategies = [];
     private readonly List<EntryData> ForcedTargets = [];
 
+    // every phase has its own range of branch ids, so these tell which phase a state or an entry belongs to
+    private readonly (int EndBranch, float StartTime)[] Phases;
+
+    // a later phase has not started, so its entries are never reported as open or about to open
+    private const float LaterPhaseMinDelay = 5f;
+    // a phase killed early brings the next one forward; report its utility this much sooner so it is not spent just before
+    private const float LaterPhaseUtilityLead = 30f;
+
     public PlanExecution(BossModule module, Plan? plan)
     {
         Module = module;
@@ -45,6 +53,13 @@ public sealed class PlanExecution
 
         var tree = new StateMachineTree(module.StateMachine);
         tree.ApplyTimings(plan?.PhaseDurations);
+
+        Phases = new (int, float)[tree.Phases.Count];
+        for (var i = 0; i < Phases.Length; ++i)
+        {
+            var phase = tree.Phases[i];
+            Phases[i] = (phase.StartingNode.BranchID + phase.StartingNode.NumBranches, phase.StartTime);
+        }
 
         StateData? nextPhaseStart = null;
         for (var i = tree.Phases.Count - 1; i >= 0; --i)
@@ -159,6 +174,7 @@ public sealed class PlanExecution
         int TargetParam);
 
     // returns planned entries within [now, now + lookAheadSeconds), resolved along the currently active branch of the plan
+    // utility planned for later phases is listed too (all their branches), with ActivationIn estimated on the low side
     // only tracks whose non-default options all resolve to a single associated action (1:1, or one action shared by every option) are exported; others are skipped
     public List<PlannedAction> GetUpcomingPlannedActions(WorldState ws, int playerSlot, float lookAheadSeconds = 60)
     {
@@ -170,7 +186,15 @@ public sealed class PlanExecution
 
         var s = FindCurrentStateData();
         var t = GetVirtualTime(s);
-        var maxT = t + lookAheadSeconds;
+        var currentPhaseEndBranch = 0;
+        foreach (var phase in Phases)
+        {
+            currentPhaseEndBranch = phase.EndBranch;
+            if (s.BranchID < phase.EndBranch)
+            {
+                break;
+            }
+        }
 
         for (var mi = 0; mi < Strategies.Count; ++mi)
         {
@@ -191,12 +215,30 @@ public sealed class PlanExecution
                 for (var ei = 0; ei < entries.Count; ++ei)
                 {
                     var e = entries[ei];
-                    if (e.WindowEnd < t || e.WindowStart > maxT)
+                    var later = e.BranchID >= currentPhaseEndBranch;
+                    float activationIn, windowEndIn;
+                    if (!later)
                     {
-                        continue;
+                        if (e.WindowEnd < t || !e.IntersectBranchRange(s.BranchID, s.NumBranches))
+                        {
+                            continue;
+                        }
+
+                        activationIn = e.WindowStart - t;
+                        windowEndIn = e.WindowEnd - t;
+                    }
+                    else
+                    {
+                        if (marker)
+                        {
+                            continue;
+                        }
+
+                        activationIn = Math.Max(Math.Max(e.WindowStart - t - LaterPhaseUtilityLead, e.WindowStart - PhaseStart(e.BranchID)), LaterPhaseMinDelay);
+                        windowEndIn = activationIn + (e.WindowEnd - e.WindowStart);
                     }
 
-                    if (!e.IntersectBranchRange(s.BranchID, s.NumBranches) || !FilterEntry(e, ws, playerSlot))
+                    if (activationIn > lookAheadSeconds || !FilterEntry(e, ws, playerSlot))
                     {
                         continue;
                     }
@@ -218,8 +260,8 @@ public sealed class PlanExecution
                         config.Options[stv.Option].InternalName,
                         (uint)action.Type,
                         action.ID,
-                        e.WindowStart - t,
-                        e.WindowEnd - t,
+                        activationIn,
+                        windowEndIn,
                         (int)stv.Target,
                         stv.TargetParam));
                 }
@@ -228,6 +270,18 @@ public sealed class PlanExecution
 
         result.Sort((a, b) => a.ActivationIn.CompareTo(b.ActivationIn));
         return result;
+    }
+
+    private float PhaseStart(int branchID)
+    {
+        foreach (var phase in Phases)
+        {
+            if (branchID < phase.EndBranch)
+            {
+                return phase.StartTime;
+            }
+        }
+        return Phases[^1].StartTime;
     }
 
     private StateData ProcessState(StateMachineTree tree, StateMachineTree.Node curState, StateData? prev, StateData? nextPhaseStart)

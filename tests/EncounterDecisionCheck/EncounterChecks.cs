@@ -62,7 +62,7 @@ internal static partial class EncounterChecks
                 nameof(CheckDMUNavigation), nameof(CheckDMUBlackHole), nameof(CheckDMUYanFlash), nameof(CheckDMUWind), nameof(CheckDMUPiren), nameof(CheckDMUOrchestra), nameof(CheckFloodNavigation),
                 nameof(CheckM12P2), nameof(CheckDMURemaining), nameof(CheckM12Handoff), nameof(CheckM12Spheres),
                 nameof(CheckM09Ultrasonic), nameof(CheckRemainingTiming), nameof(CheckPlanMigration),
-                nameof(CheckM09RoleSpots), nameof(CheckM12Ushiko), nameof(CheckM10), nameof(CheckFRU) })
+                nameof(CheckM09RoleSpots), nameof(CheckM12Ushiko), nameof(CheckM10), nameof(CheckFRU), nameof(CheckPlanPhases) })
                 Check(typeof(EncounterChecks).GetMethod(method, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static) != null,
                     $"required production decision checks implemented: {method}");
         });
@@ -87,6 +87,7 @@ internal static partial class EncounterChecks
         RunGroup("Observed timing decisions", () => CheckRemainingTiming());
         RunGroup("Plan migration", () => CheckPlanMigration());
         RunGroup("FRU decisions", () => CheckFRU());
+        RunGroup("Plan windows across phases", () => CheckPlanPhases());
         var assembly = typeof(BossModule).Assembly.Location;
         Console.WriteLine($"PASS {_passed} assertions against production encounter code; assembly {assembly}");
         Console.WriteLine($"SHA256 {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(assembly)))}");
@@ -115,6 +116,7 @@ internal static partial class EncounterChecks
     static partial void CheckM12Ushiko();
     static partial void CheckM10();
     static partial void CheckFRU();
+    static partial void CheckPlanPhases();
 
     private static void RunGroup(string name, Action run)
     {
