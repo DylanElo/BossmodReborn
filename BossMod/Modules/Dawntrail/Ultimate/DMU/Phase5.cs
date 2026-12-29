@@ -641,8 +641,22 @@ sealed class MaddeningOrchestra(DMU module) : Components.GenericBaitAway(module,
                     ++eligible;
             if (eligible != 3)
                 return null;
-            offset = actor.Role == Role.Tank ? new(0, -10)
-                : offset / offset.Length() * (magicVulnerability[slot] > WorldState.CurrentTime ? 16f : 8f);
+            if (actor.Role == Role.Tank)
+                offset = new(0, -10);
+            else if (magicVulnerability[slot] <= WorldState.CurrentTime)
+                offset = offset / offset.Length() * 8f;
+            else
+                // Already hit: out of the way and already on the south side for the flare.
+                offset = assignment switch
+                {
+                    PartyRolesConfig.Assignment.R1 => new(-16f, 1.5f),
+                    PartyRolesConfig.Assignment.R2 => new(16f, 1.5f),
+                    PartyRolesConfig.Assignment.H1 => new(-11f, 11.5f),
+                    PartyRolesConfig.Assignment.H2 => new(11f, 11.5f),
+                    PartyRolesConfig.Assignment.M1 => new(-3f, 11.5f),
+                    PartyRolesConfig.Assignment.M2 => new(3f, 11.5f),
+                    _ => offset
+                };
         }
         return Module.Center + offset;
     }
@@ -1407,7 +1421,7 @@ sealed class P5ForsakenBait(BossModule module) : Components.SimpleAOEs(module, (
             if (!blocked)
                 return candidate;
         }
-        return spots[idx];
+        return null;
     }
 
     public override void AddHints(int slot, Actor actor, TextHints hints)

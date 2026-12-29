@@ -66,7 +66,9 @@ internal static partial class EncounterChecks
             for (var slot = 0; slot < 8; ++slot)
             {
                 var hit = slot == a || slot == b || slot == c;
-                var offset = slot < 2 ? new WDir(0, -10) : scatter[slot] / scatter[slot].Length() * (hit ? 16f : 8f);
+                // Yan: unhit players step in towards the middle; hit players get out of the way, already heading south.
+                WDir[] away = [default, default, new(-11, 11.5f), new(11, 11.5f), new(-3, 11.5f), new(3, 11.5f), new(-16, 1.5f), new(16, 1.5f)];
+                var offset = slot < 2 ? new WDir(0, -10) : hit ? away[slot] : scatter[slot] / scatter[slot].Length() * 8f;
                 second[slot] = f.Module.Center + offset;
                 OrchestraMove(f, f.World.Party[slot]!, second[slot]);
             }

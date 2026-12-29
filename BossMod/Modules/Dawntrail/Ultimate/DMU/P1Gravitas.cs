@@ -264,6 +264,13 @@ sealed class Gravitas(BossModule module) : Components.UniformStackSpread(module,
         {
             return side == P1GravitasData.Side.NORTH ? north : south;
         }
+        // Yan puts healers and ranged nearer the middle line and further out than the shared table does.
+        south = assignment switch
+        {
+            PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.H1 => new(90.5f, 115f),
+            PartyRolesConfig.Assignment.R2 or PartyRolesConfig.Assignment.H2 => new(109.5f, 115f),
+            _ => south
+        };
         return side == P1GravitasData.Side.NORTH ? south : Yarn(south);
     }
 

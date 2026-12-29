@@ -20,7 +20,7 @@ internal static partial class EncounterChecks
     private static void CheckYarnGravitasSpread()
     {
         // Slots are MT, OT, H1, H2, M1, M2, R1, R2. West/east must not change between the two sets.
-        (float x, float z)[] first = [(-8.5f, 0), (8.5f, 0), (-13.5f, 12.5f), (13.5f, 12.5f), (-8.5f, 0), (8.5f, 0), (-13.5f, 12.5f), (13.5f, 12.5f)];
+        (float x, float z)[] first = [(-8.5f, 0), (8.5f, 0), (-9.5f, 15f), (9.5f, 15f), (-8.5f, 0), (8.5f, 0), (-9.5f, 15f), (9.5f, 15f)];
         using var f = new Fixture("DMU");
         DMUParty(f);
         var component = f.Activate("BossMod.Dawntrail.Ultimate.DMU.Gravitas");
@@ -189,6 +189,10 @@ internal static partial class EncounterChecks
                 Check(hints.GoalZones.Count == 1 && hints.ForbiddenZones.All(z => z.shapeDistance.Distance(expected) >= 0),
                     $"DMU Yarn anti-light slot {slot}: preference spot lies inside the required beam");
             }
+            f.Status(f.World.Party[0]!, 1, default);
+            component.Update();
+            Check(ComponentSpot(component, "YarnSpot", 0, PartyRolesConfig.Assignment.MT) == null && f.Hints(component, 0, PartyRolesConfig.Assignment.MT).ForbiddenZones.Count == 0,
+                "DMU anti-light: no half is picked before the wound colour is known");
         }
     }
 }

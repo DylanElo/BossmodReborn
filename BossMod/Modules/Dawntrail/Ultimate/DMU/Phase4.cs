@@ -466,19 +466,26 @@ sealed class AntiLight(BossModule module) : BossComponent(module)
             return null;
         }
 
+        // Without exactly one wound colour there is no telling which half is right.
+        var blackWound = HasBuff(buffs, (uint)SID.BlackWound) || HasBuff(buffs, (uint)SID.BlackWound1);
+        if (blackWound == (HasBuff(buffs, (uint)SID.WhiteWound) || HasBuff(buffs, (uint)SID.WhiteWound1)))
+        {
+            return null;
+        }
+
         Actor? correctSide = null;
         Actor? wrongSide = null;
 
         if (HasBuff(buffs, (uint)SID.BeyondDeath) || HasBuff(buffs, (uint)SID.BeyondDeath1))
         {
-            var requireWhite = HasBuff(buffs, (uint)SID.BlackWound) || HasBuff(buffs, (uint)SID.BlackWound1);
+            var requireWhite = blackWound;
             correctSide = requireWhite ? whiteAntiLight : blackAntiLight;
             wrongSide = requireWhite ? blackAntiLight : whiteAntiLight;
         }
 
         if (HasBuff(buffs, (uint)SID.AllaganField))
         {
-            var requireWhite = HasBuff(buffs, (uint)SID.BlackWound) || HasBuff(buffs, (uint)SID.BlackWound1);
+            var requireWhite = blackWound;
             correctSide = requireWhite ? blackAntiLight : whiteAntiLight;
             wrongSide = requireWhite ? whiteAntiLight : blackAntiLight;
         }
@@ -636,8 +643,17 @@ sealed class ForkedWater(BossModule module) : Components.UniformStackSpread(modu
             north = (neo.Position - Arena.Center).Normalized();
         }
         var spread = Spreads.Any(s => s.Target == pc);
-        var direction = spread ? (pc.Class.IsSupport() ? north.OrthoL() : north.OrthoR()) : (pc.Class.IsSupport() ? north : -north);
-        add(Arena.Center + direction * 12f, 1f, active ? Colors.Safe : Colors.Danger, 2f);
+        WDir offset;
+        if (spread && config.YarnPirenStrategy && FirstSet)
+        {
+            // Yan's first set: the lone spreads go north-east and south-east of Neo Exdeath's north.
+            offset = (pc.Class.IsSupport() ? north : -north) * 11f + north.OrthoR() * 11f;
+        }
+        else
+        {
+            offset = (spread ? (pc.Class.IsSupport() ? north.OrthoL() : north.OrthoR()) : (pc.Class.IsSupport() ? north : -north)) * 12f;
+        }
+        add(Arena.Center + offset, 1f, active ? Colors.Safe : Colors.Danger, 2f);
     }
 
     public override void AddHints(int slot, Actor actor, TextHints hints)

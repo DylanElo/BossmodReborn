@@ -116,7 +116,7 @@ internal static partial class EncounterChecks
 
     private static void CheckYarnMeleeInnerNavigation()
     {
-        var expected = new WPos[] { new(95.5f, 95.5f), new(104.5f, 95.5f), new(89.5f, 110.5f), new(110.5f, 110.5f), new(95.5f, 104.5f), new(104.5f, 104.5f), new(89.5f, 89.5f), new(110.5f, 89.5f) };
+        var expected = new WPos[] { new(95.5f, 95.5f), new(104.5f, 95.5f), new(90.75f, 109.25f), new(109.25f, 109.25f), new(95.5f, 104.5f), new(104.5f, 104.5f), new(90.75f, 90.75f), new(109.25f, 90.75f) };
         foreach (var yarn in new[] { true, false })
         {
             Service.Config.Get<DMUConfig>().YarnPirenStrategy = yarn;
@@ -192,7 +192,8 @@ internal static partial class EncounterChecks
             foreach (var slot in Enumerable.Range(0, 8))
             {
                 var zones = f.Hints(component, slot, (PartyRolesConfig.Assignment)slot).ForbiddenZones;
-                var expected = (slot, truth) switch { (2, false) => new WPos(88, 100), (6, true) => new WPos(112, 100), _ => slot < 4 ? new WPos(100, 88) : new WPos(100, 112) };
+                // Yan's first set puts the lone spreads north-east (support) and south-east (DPS) of Neo's north.
+                var expected = (slot, truth) switch { (2, false) => yarn && firstSet ? new WPos(111, 89) : new WPos(88, 100), (6, true) => yarn && firstSet ? new WPos(111, 111) : new WPos(112, 100), _ => slot < 4 ? new WPos(100, 88) : new WPos(100, 112) };
                 if (yarn && firstSet)
                     expected = f.Module.Center + (expected - f.Module.Center).Rotate(rotation.Degrees());
                 Check(zones.Count > 0 && zones[^1].shapeDistance.Distance(expected) > 0 && zones[^1].shapeDistance.Distance(new(100, 100)) < 0,

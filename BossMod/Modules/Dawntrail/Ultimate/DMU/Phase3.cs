@@ -1785,6 +1785,7 @@ sealed class BlackHole(BossModule module) : Components.BaitAwayTethers(module, n
 {
     private readonly DMUConfig config = Service.Config.Get<DMUConfig>();
     private readonly List<(Actor blackHole, ulong target)> Tethers = [];
+    private WPos? firstHole;
     public DateTime NextSet => activation;
     private readonly KefkaMax? kefkaMax = module.FindComponent<KefkaMax>();
     private readonly DMUConfig dmuConfig = Service.Config.Get<DMUConfig>();
@@ -1833,7 +1834,14 @@ sealed class BlackHole(BossModule module) : Components.BaitAwayTethers(module, n
         if (index < 0)
             return -1;
         var radial = Tethers[index].blackHole.Position - Module.Center;
-        return radial.LengthSq() >= 64f && Math.Min(Math.Abs(radial.X), Math.Abs(radial.Z)) <= 0.5f ? index : -1;
+        if (radial.LengthSq() < 64f || Math.Min(Math.Abs(radial.X), Math.Abs(radial.Z)) > 0.5f)
+            return -1;
+        if (NumCasts != 1)
+            return index;
+        // First set, second pair: Attack 2 takes the hole across from the first one and Attack 1 takes the other.
+        var across = firstHole is { } first
+            ? Tethers.FindIndex(t => (t.blackHole.Position - Module.Center).Normalized().Dot((first - Module.Center).Normalized()) < -0.9f) : -1;
+        return across < 0 ? -1 : index == 1 ? across : 1 - across;
     }
 
 
@@ -1899,6 +1907,8 @@ sealed class BlackHole(BossModule module) : Components.BaitAwayTethers(module, n
             Tethers.RemoveAll(t => t.blackHole.InstanceID == source.InstanceID);
             Tethers.Add((source, tether.Target));
             SortTethersCW();
+            if (NumCasts == 0)
+                firstHole ??= source.Position;
         }
     }
 
@@ -2148,9 +2158,12 @@ sealed class BlackHole(BossModule module) : Components.BaitAwayTethers(module, n
         }
 
         var recipients = YarnRecipients();
-        return Tethers.Count > 0 && recipients.Length > 0 && YarnMarkersKnown() && !recipients.Any(s => WorldState.Waymarks[s] == actor.InstanceID)
-            ? Module.Center
-            : null;
+        if (Tethers.Count == 0 || recipients.Length == 0 || !YarnMarkersKnown() || recipients.Any(s => WorldState.Waymarks[s] == actor.InstanceID))
+            return null;
+        // Attack 2 takes the hole across from the first one next, so starts over on that side.
+        return NumCasts == 0 && Tethers.Count == 1 && WorldState.Waymarks[Sign.Attack2] == actor.InstanceID
+            ? Module.Center - (Tethers[0].blackHole.Position - Module.Center).Normalized() * 3.5f
+            : Module.Center;
     }
 
     // TODO move into data actor at some point called CWWith
