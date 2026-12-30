@@ -86,6 +86,7 @@ internal static partial class EncounterChecks
         var pairDps = initialDpsStack is 4 or 6 ? 4 : 5;
         var angle = (-rotation * 45f).Degrees();
         var allRoutesSafe = true;
+        var allSoakersInside = true;
         var allAssignmentsCorrect = true;
         var allHintPointsCorrect = true;
         var firstRouteFailure = "";
@@ -158,12 +159,14 @@ internal static partial class EncounterChecks
                 else if (dpsHelper)
                     offset = odd ? new(2.4f, 2.8f) : slot is 4 or 5 ? new(4.2f, -4.2f) : new(a + 4.5f, a);
                 else if (icons[slot] == (uint)IconID.TowerSpreadIcon)
-                    offset = new(left[slot] ? -a : a, a + 3.8f);
+                    offset = new(left[slot] ? -a : a, a + 3.5f);
                 else if (icons[slot] == (uint)IconID.TowerConeIcon)
-                    offset = new(left[slot] ? -a : a, odd ? a + 3 : 2);
+                    offset = new(left[slot] ? -a : a, odd ? a + 3 : 2.4f);
                 else
                     offset = left[slot] ? new(-a, a - 1) : new(4.2f, 2.8f);
                 expected[slot] = f.Module.Center + offset.Rotate(angle);
+                if (takers.Contains(slot))
+                    allSoakersInside &= (offset - new WDir(left[slot] ? -a : a, a)).Length() <= 3.51f;
                 f.World.Execute(new ActorState.OpMove(f.World.Party[slot]!.InstanceID, new(expected[slot].X, 0, expected[slot].Z, 0)));
             }
             spreads.Update();
@@ -201,6 +204,7 @@ internal static partial class EncounterChecks
         var label = $"support {initialSupportStack}, DPS {initialDpsStack}, cone {supportCone}, rotation {rotation}";
         Check(allAssignmentsCorrect, "DMU Piren actual pairs/priority/markers all eight waves: " + label);
         Check(allHintPointsCorrect, "DMU Piren actual navigation all roles and waves: " + label + firstRouteFailure);
+        Check(allSoakersInside, "DMU Piren tower soakers stand at least 0.49y inside their tower: " + label);
         Check(allRoutesSafe, "DMU Piren routes survive native tower/cone/stack/spread safety: " + label + firstSafetyFailure);
 
         static T Read<T>(object instance, string name) => (T)instance.GetType().GetField(name)!.GetValue(instance)!;
