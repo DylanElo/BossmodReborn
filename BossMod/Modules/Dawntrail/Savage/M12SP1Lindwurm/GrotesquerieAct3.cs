@@ -101,7 +101,8 @@ sealed class MetamitosisPreview(BossModule module) : BossComponent(module)
     {
         var cardinals = safe == BringDownTheHouse.Pattern.Cardinals;
         var platform = cardinals ? new WDir(-15f * direction.X, -10f * direction.Z) : new WDir(15f * (direction.Z - direction.X), -10f * (direction.X + direction.Z));
-        var corner = cardinals && direction.X == 0f ? new WDir(-4.3f, -4.2f) : new WDir(-4.3f, 4.2f);
+        // supports south-west and DPS north-east, except on the cross pattern's north/south platforms: DPS north-west, supports south-east
+        var corner = new WDir(cardinals && direction.X == 0f ? 4.3f : -4.3f, 4.2f);
         return new WPos(100f, 100f) + platform + (support ? corner : -corner);
     }
 

@@ -97,8 +97,9 @@ sealed class Game8Strategy(BossModule module) : BossComponent(module)
             var cardinal = a switch
             {
                 PartyRolesConfig.Assignment.MT or PartyRolesConfig.Assignment.R1 => 0f,
-                PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.M1 => -90f,
-                PartyRolesConfig.Assignment.H2 or PartyRolesConfig.Assignment.R2 => 90f,
+                // +90 is the caster's left
+                PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.M1 => 90f,
+                PartyRolesConfig.Assignment.H2 or PartyRolesConfig.Assignment.R2 => -90f,
                 _ => 180f
             };
             var baits = support == (_supportsBaitFirst == qc.NumCasts % 8 < 4);
@@ -107,7 +108,7 @@ sealed class Game8Strategy(BossModule module) : BossComponent(module)
         }
 
         // Splintering Nails: looking at the boss from its front, tanks left, DPS middle, healers right.
-        if (_nails)
+        if (_nails && Module.FindComponent<ElevateAndEviscerate>()?.CurrentTarget != actor)
         {
             var off = a switch
             {
