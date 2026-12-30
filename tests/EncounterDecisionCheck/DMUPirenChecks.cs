@@ -271,10 +271,13 @@ internal static partial class EncounterChecks
         var solver = f.Activate("BossMod.Dawntrail.Ultimate.DMU.ForsakenSolverSet1");
         _ = f.Activate("BossMod.Dawntrail.Ultimate.DMU.AllThingsEndingCasts");
         var draw = solver.GetType().GetMethod("DrawSafeSpots", BindingFlags.NonPublic | BindingFlags.Instance)!;
-        (WPos spot, uint color) Drawn()
+        var hold = solver.GetType().GetMethod("HoldWhileCleaved", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        (WPos spot, uint color) Drawn(bool held = false)
         {
             (WPos, uint) drawn = default;
-            draw.Invoke(solver, [6, f.World.Party[6]!, (Action<WPos, float, uint, float>)((p, _, c, _) => drawn = (p, c))]);
+            var record = (Action<WPos, float, uint, float>)((p, _, c, _) => drawn = (p, c));
+            var target = held ? hold.Invoke(solver, [6, f.World.Party[6]!, record])! : record;
+            draw.Invoke(solver, [6, f.World.Party[6]!, target]);
             return drawn;
         }
         var colour = solver.GetType().GetField("colourCircle")!;
@@ -294,6 +297,27 @@ internal static partial class EncounterChecks
             Check(covering ? zones.Count == 0 : zones.Count > 0, $"DMU Piren tower spot {(covering ? "held while a locked kick covers it" : "open when the locked kick misses it")}");
             f.FinishCast(clone);
         }
+
+        // A kick that only just catches the spot: step it clear instead of waiting inside the cone.
+        var shallow = 0;
+        foreach (var side in new[] { 1f, -1f })
+        {
+            var toSpot = spot - new WPos(100, 100);
+            var facing = clone.AngleTo(spot) + (side * MathF.Acos(0.3f / toSpot.Length())).Radians();
+            f.World.Execute(new ActorState.OpMove(clone.InstanceID, new Vector4(100, 0, 100, facing.Rad)));
+            f.StartCast(clone, (uint)AID.AllThingsEnding, 5);
+            var (moved, color) = Drawn(true);
+            if (color == Colors.Safe)
+            {
+                ++shallow;
+                Check((moved - new WPos(100, 100)).Dot(facing.ToDirection()) <= -0.49f, "DMU Piren shallow kick: moved spot is clear of the cone");
+                Check((moved - spot).Length() is > 0.5f and <= 1.6f, "DMU Piren shallow kick: the step is short");
+                var zones = f.Hints(solver, 6, PartyRolesConfig.Assignment.R1).ForbiddenZones;
+                Check(zones.Count > 0 && zones.All(z => z.shapeDistance.Distance(moved) >= 0), "DMU Piren shallow kick: navigation follows the moved spot");
+            }
+            f.FinishCast(clone);
+        }
+        Check(shallow > 0, "DMU Piren shallow kick: at least one side can be stepped clear inside the tower");
     }
 
     private static void CheckPirenEvenSameMarkerPairs(bool supportSpread)
