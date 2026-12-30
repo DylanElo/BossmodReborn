@@ -1191,22 +1191,53 @@ sealed class ForsakenSolverSet1(BossModule module) : BossComponent(module)
         DrawSafeSpots(pcSlot, pc, HoldWhileCleaved(pcSlot, pc, Arena.ZoneCircleOutline));
     }
 
-    // A spot inside an All Things Ending cleave that has not gone off yet is not safe to stand on.
+    // A spot inside an All Things Ending cleave that has not gone off yet is not safe to stand on. When a short step
+    // takes it clear without leaving its tower (or stepping into one), move it there; otherwise show it as not yet.
     private Action<WPos, float, uint, float> HoldWhileCleaved(int slot, Actor actor, Action<WPos, float, uint, float> add) => (position, radius, color, thickness) =>
     {
         if (color == Colors.Safe && Module.FindComponent<AllThingsEndingCasts>() is { } cleaves)
         {
-            foreach (var aoe in cleaves.ActiveAOEs(slot, actor))
+            const float clearance = 0.5f;
+            var aoes = cleaves.ActiveAOEs(slot, actor);
+            var moved = position;
+            var covered = false;
+            foreach (ref readonly var aoe in aoes)
             {
-                if (aoe.Check(position))
-                {
-                    color = Colors.AOE;
-                    break;
-                }
+                covered |= aoe.Check(position);
+                // the cleave is a half-plane in front of its caster
+                var forward = aoe.Rotation.ToDirection();
+                var depth = (moved - aoe.Origin).Dot(forward);
+                if (depth > -clearance)
+                    moved -= forward * (depth + clearance);
             }
+            if (CanStepTo(position, moved, aoes))
+                position = moved;
+            else if (covered)
+                color = Colors.AOE;
         }
         add(position, radius, color, thickness);
     };
+
+    private bool CanStepTo(WPos from, WPos to, ReadOnlySpan<Components.GenericAOEs.AOEInstance> aoes)
+    {
+        if ((to - from).Length() > 1.6f)
+            return false;
+        foreach (ref readonly var aoe in aoes)
+            if (aoe.Check(to))
+                return false;
+        if (towers != null)
+        {
+            foreach (var tower in towers.Towers)
+            {
+                var before = (from - tower.Position).Length();
+                var after = (to - tower.Position).Length();
+                const float radius = 4f;
+                if (before <= radius ? after > Math.Max(radius - 0.3f, before) : after < Math.Min(radius + 0.3f, before))
+                    return false;
+            }
+        }
+        return true;
+    }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
