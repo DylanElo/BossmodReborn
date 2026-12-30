@@ -9,6 +9,7 @@ internal static partial class EncounterChecks
     {
         RunGroup("M10 downtime", CheckM10Downtime);
         RunGroup("M10 Deep Aerial tower (Game8, no WTFDIG)", CheckM10Tower);
+        RunGroup("M10 Watersnaking cone spots (Game8)", CheckM10SnakingCones);
     }
 
     private static void CheckM10Tower()
@@ -36,6 +37,41 @@ internal static partial class EncounterChecks
             tower.Towers.Ref(0).ForbiddenSoakers = default;
             tower.Update();
             Check(tower.Towers[0].ForbiddenSoakers.None(), "M10 the healer restriction stays with the Game8 setting");
+        });
+    }
+
+    // game8.jp/ff14/755672 and kitten-erp-guides snaking_2a: the healer baits alone on the side facing the middle;
+    // on the corner side the ranged stands nearest the wall, then the melee, then the tank.
+    private static void CheckM10SnakingCones()
+    {
+        var config = Service.Config.Get<M10.M10STheXtremesConfig>();
+        var hint = config.HintOption;
+        WithConfig(() => config.HintOption = M10.Strategy.game8, () => config.HintOption = hint, () =>
+        {
+            // bearings from the boss in degrees (south 0, east 90) for MT, OT, H1, H2, M1, M2, R1, R2
+            (string corner, float z, float[] bearing)[] jumps =
+            [
+                ("south-west", 111, [40, 40, 180, 180, 20, 20, 0, 0]),
+                ("north-west", 89, [140, 140, 0, 0, 160, 160, 180, 180])
+            ];
+            foreach (var (corner, z, bearing) in jumps)
+            {
+                using var f = SavageFixture("M10STheXtremes");
+                f.Activate("BossMod.Dawntrail.Savage.M10STheXtremes.DebuffTracker");
+                var cones = f.Activate("BossMod.Dawntrail.Savage.M10STheXtremes.AlleyOopWater");
+                var state = cones.GetType().GetField("CurrentState")!;
+                state.SetValue(cones, Enum.Parse(state.FieldType, "Snaking"));
+                var position = cones.GetType().GetMethod("PlayerPosition", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+                var boss = Helper(f, 0x700, new(80, z), (uint)M10.OID.DeepBlue);
+                foreach (var slot in Everyone)
+                {
+                    var spot = ((WPos position, float radius))position.Invoke(cones, [slot])!;
+                    // the module nudges every spot 1y east, off the arena edge
+                    var got = (spot.position - new WDir(1, 0) - boss.Position).ToAngle();
+                    Check((got - bearing[slot].Degrees()).Normalized().Abs().Deg < 1,
+                        $"M10 {corner} jump: {SlotNames[slot]} baits at bearing {bearing[slot]} (got {got.Deg:f0})");
+                }
+            }
         });
     }
 

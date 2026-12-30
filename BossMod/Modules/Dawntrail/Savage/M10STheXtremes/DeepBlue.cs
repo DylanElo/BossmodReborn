@@ -271,7 +271,7 @@ sealed class AlleyOopWater(BossModule module) : Components.GenericBaitAway(modul
             // boss jumps to NW or SW (AID 46457 to target location around 250s mark); uses same jump ability multiple times throughout fight
             // boss still rotating when cast/bait goes out, use position
             // NA does TH/MR split with TM on outside, HR on inside, DD towards corner
-            // JP does T/MRH split, with T on outside, MRH with M towards corner
+            // JP (game8) does H/TMR split, with H on the side facing the middle; towards the corner: R nearest the wall, then M, then T
             var waters = _debuff.WaterPlayers;
             if (waters.Any())
             {
@@ -300,10 +300,10 @@ sealed class AlleyOopWater(BossModule module) : Components.GenericBaitAway(modul
             {
                 targetPos = role switch
                 {
-                    0 => position + angle.ToDirection() * deepblue.HitboxRadius,
-                    1 => position + (angle + 140f.Degrees() * sign).ToDirection() * deepblue.HitboxRadius,
-                    2 => position + (angle + 180f.Degrees() * sign).ToDirection() * deepblue.HitboxRadius,
-                    3 => position + (angle + 160f.Degrees() * sign).ToDirection() * deepblue.HitboxRadius,
+                    0 => position + (angle + 140f.Degrees() * sign).ToDirection() * deepblue.HitboxRadius,
+                    1 => position + angle.ToDirection() * deepblue.HitboxRadius,
+                    2 => position + (angle + 160f.Degrees() * sign).ToDirection() * deepblue.HitboxRadius,
+                    3 => position + (angle + 180f.Degrees() * sign).ToDirection() * deepblue.HitboxRadius,
                     _ => default
                 };
             }
