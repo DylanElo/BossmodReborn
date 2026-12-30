@@ -323,8 +323,12 @@ sealed class WTFDIGPositions(BossModule module) : WTFDIGSpots(module)
             return "";
         }
         var spot = MetamitosisPreview.PlatformSpot(house.Safe, direction, IsSupport(assignment));
-        AddSpot(spot);
         var cardinals = house.Safe == BringDownTheHouse.Pattern.Cardinals;
+        if (cardinals && direction.X == 0f)
+        {
+            spot = new(2f * Arena.Center.X - spot.X, spot.Z); // the WTFDIG hints keep their own north/south corners
+        }
+        AddSpot(spot);
         var platform = cardinals ? -direction : new WDir(direction.Z - direction.X, -direction.X - direction.Z);
         return $"{Direction(platform)} platform, {(IsSupport(assignment) ? "support" : "DPS")} corner";
     }

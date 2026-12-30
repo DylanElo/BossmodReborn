@@ -284,7 +284,8 @@ sealed class AlleyOopInferno(BossModule module) : Components.SpreadFromCastTarge
             {
                 // T M H R -> AOE 5f radius, assume 1f from edge, say 5.5f inbetween -> 102.5f, 108f, 113.5f, 119f
                 // leeway to move after deep varial resolves
-                var targetPos = varialOrigin.Value + inward + alongWall * (2.5f + role * 5.5f);
+                // always towards the east: fire keeps the east half whichever wall the cast comes from
+                var targetPos = varialOrigin.Value + inward + new WDir(2.5f + role * 5.5f, 0f);
                 return (targetPos, radius);
             }
         }

@@ -9,6 +9,13 @@ sealed class MortalSlayer(BossModule module) : Components.GenericStackSpread(mod
     private static readonly Assignment[] _conga = [Assignment.H1, Assignment.M1, Assignment.R1, Assignment.R2, Assignment.M2, Assignment.H2];
     private static readonly Assignment[] _healers = [Assignment.H1, Assignment.H2];
     private static readonly Assignment[] _dps = [Assignment.M1, Assignment.M2, Assignment.R1, Assignment.R2];
+    // JP light parties: green priority is healer > melee > ranged > swapped ranged; the tank already on the purple side goes first
+    private static readonly Assignment[] _tanksPurpleWest = [Assignment.MT, Assignment.OT];
+    private static readonly Assignment[] _tanksPurpleEast = [Assignment.OT, Assignment.MT];
+    private static readonly Assignment[] _westPurpleWest = [Assignment.H1, Assignment.M1];
+    private static readonly Assignment[] _westPurpleEast = [Assignment.H1, Assignment.M1, Assignment.R1, Assignment.R2];
+    private static readonly Assignment[] _eastPurpleWest = [Assignment.H2, Assignment.M2, Assignment.R2, Assignment.R1];
+    private static readonly Assignment[] _eastPurpleEast = [Assignment.H2, Assignment.M2];
 
     public readonly List<Orb> Orbs = [with(8)];
     public int NumCasts;
@@ -46,7 +53,8 @@ sealed class MortalSlayer(BossModule module) : Components.GenericStackSpread(mod
         }
     }
 
-    public Assignment Soaker(int index, bool conga)
+    // how many earlier orbs go to the same group of soakers
+    private int Earlier(int index)
     {
         var orb = Orbs[index];
         var earlier = 0;
@@ -58,6 +66,24 @@ sealed class MortalSlayer(BossModule module) : Components.GenericStackSpread(mod
                 ++earlier;
             }
         }
+        return earlier;
+    }
+
+    public Assignment LightPartySoaker(int index)
+    {
+        var orb = Orbs[index];
+        var purpleWest = PurpleSide < 0f;
+        var order = orb.Tank ? purpleWest ? _tanksPurpleWest : _tanksPurpleEast
+            : orb.West ? purpleWest ? _westPurpleWest : _westPurpleEast
+            : purpleWest ? _eastPurpleWest : _eastPurpleEast;
+        var earlier = Earlier(index);
+        return earlier < order.Length ? order[earlier] : Assignment.Unassigned;
+    }
+
+    public Assignment Soaker(int index, bool conga)
+    {
+        var orb = Orbs[index];
+        var earlier = Earlier(index);
         if (orb.Tank)
         {
             return earlier == 0 ? Assignment.MT : Assignment.OT;
@@ -237,8 +263,16 @@ sealed class MortalSlayerRoleHints(BossModule module) : BossComponent(module)
         }
 
         var assignment = _roles[Raid.Members[slot].ContentId];
-        var support = assignment != Assignment.Unassigned ? assignment <= Assignment.H2 : actor.Class.IsSupport();
-        var side = support ? purple : -purple;
+        // MT group west, ST group east; the ranged on the purple side swaps with the other tank, so both ranged end up opposite purple.
+        // Without a party role, fall back to supports on the purple side.
+        var side = assignment switch
+        {
+            Assignment.MT or Assignment.OT => purple,
+            Assignment.H1 or Assignment.M1 => -1f,
+            Assignment.H2 or Assignment.M2 => 1f,
+            Assignment.R1 or Assignment.R2 => -purple,
+            _ => actor.Class.IsSupport() ? purple : -purple
+        };
         if (side * (actor.Position.X - Arena.Center.X) < 0f)
         {
             hints.Add($"Go {(side < 0f ? "west" : "east")}!");
@@ -252,7 +286,7 @@ sealed class MortalSlayerRoleHints(BossModule module) : BossComponent(module)
             var orb = _slayer.Orbs[i];
             if (orb.Tank == tank && (tank || orb.West == side < 0f))
             {
-                order += $"{(order.Length != 0 ? " > " : "")}{_slayer.Soaker(i, false)}";
+                order += $"{(order.Length != 0 ? " > " : "")}{(assignment == Assignment.Unassigned ? _slayer.Soaker(i, false) : _slayer.LightPartySoaker(i))}";
             }
         }
         if (order.Length != 0)

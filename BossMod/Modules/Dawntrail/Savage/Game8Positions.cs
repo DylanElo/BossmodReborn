@@ -44,6 +44,14 @@ public abstract class Game8Positions(BossModule module, Func<ArcadionGame8Config
 
     public static bool Active(Components.GenericAOEs? comp, int slot, Actor actor) => comp != null && comp.ActiveAOEs(slot, actor).Length != 0;
 
+    public static bool Hit(Components.GenericAOEs comp, int slot, Actor actor, WPos pos)
+    {
+        foreach (ref readonly var aoe in comp.ActiveAOEs(slot, actor))
+            if (aoe.Check(pos))
+                return true;
+        return false;
+    }
+
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         if (!enabled(_config) || assignment == PartyRolesConfig.Assignment.Unassigned)

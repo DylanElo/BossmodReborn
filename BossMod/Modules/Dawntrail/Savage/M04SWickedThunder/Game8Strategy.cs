@@ -29,19 +29,23 @@ sealed class Game8Strategy(BossModule module) : Game8Positions(module, static c 
                 PartyRolesConfig.Assignment.H1 => -67.5f,
                 _ => -112.5f // D1
             };
-            return At(center, dir, 10f);
+            // this octagon is only a spread layout: show nothing rather than a spot a clone is about to hit
+            var spot = At(center, dir, 10f);
+            return Module.FindComponent<MidnightSabbath>() is var sabbath && sabbath != null && Hit(sabbath, slot, actor, spot) ? null : spot;
         }
 
-        if (Active(Module.FindComponent<SwordQuiverBurst>(), slot, actor))
+        if (Module.FindComponent<SwordQuiverBurst>() is var quiver && quiver != null && Active(quiver, slot, actor))
         {
-            var dir = a switch
+            var (x, z) = a switch
             {
-                PartyRolesConfig.Assignment.MT or PartyRolesConfig.Assignment.M1 => NW,
-                PartyRolesConfig.Assignment.OT or PartyRolesConfig.Assignment.M2 => NE,
-                PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.R1 => SW,
-                _ => SE
+                PartyRolesConfig.Assignment.MT or PartyRolesConfig.Assignment.M1 => (-1f, -1f),
+                PartyRolesConfig.Assignment.OT or PartyRolesConfig.Assignment.M2 => (1f, -1f),
+                PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.R1 => (-1f, 1f),
+                _ => (1f, 1f)
             };
-            return At(center, dir, 8f);
+            // each pair has a corner pocket; when the 4th cut covers that row they take the middle pocket on the same side
+            var corner = center + new WDir(9.5f * x, 13.3f * z);
+            return Hit(quiver, slot, actor, corner) ? center + new WDir(17.5f * x, 0f) : corner;
         }
         return null;
     }
