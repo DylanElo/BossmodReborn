@@ -862,7 +862,7 @@ sealed class ForsakenShapes(BossModule module) : BossComponent(module)
             hints.Add("Piren tower 8: need Bind 1/2 and Ignore 1/2 on the four tower players, one cone and one spread per side");
     }
 
-    public void DrawPirenSafeSpot(int slot, WPos leftTower, WPos rightTower, Action<WPos, float, uint, float> add)
+    public void DrawPirenSafeSpot(int slot, WPos leftTower, WPos rightTower, Action<WPos, float, uint, float> add, uint color)
     {
         var south = ((leftTower + (rightTower - leftTower) * 0.5f) - Arena.Center).Normalized();
         var right = (rightTower - leftTower).Normalized();
@@ -896,7 +896,7 @@ sealed class ForsakenShapes(BossModule module) : BossComponent(module)
                 : assignment is PartyRolesConfig.Assignment.M1 or PartyRolesConfig.Assignment.M2
                     ? right * 4.2f - south * 4.2f : right * (a + 4.5f) + south * a;
         if (offset is WDir position)
-            add(Arena.Center + position, 0.2f, Colors.Safe, 1f);
+            add(Arena.Center + position, 0.2f, color, 1f);
     }
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
@@ -1187,8 +1187,25 @@ sealed class ForsakenSolverSet1(BossModule module) : BossComponent(module)
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        DrawSafeSpots(pcSlot, pc, Arena.ZoneCircleOutline);
+        DrawSafeSpots(pcSlot, pc, HoldWhileCleaved(pcSlot, pc, Arena.ZoneCircleOutline));
     }
+
+    // A spot inside an All Things Ending cleave that has not gone off yet is not safe to stand on.
+    private Action<WPos, float, uint, float> HoldWhileCleaved(int slot, Actor actor, Action<WPos, float, uint, float> add) => (position, radius, color, thickness) =>
+    {
+        if (color == Colors.Safe && Module.FindComponent<AllThingsEndingCasts>() is { } cleaves)
+        {
+            foreach (var aoe in cleaves.ActiveAOEs(slot, actor))
+            {
+                if (aoe.Check(position))
+                {
+                    color = Colors.AOE;
+                    break;
+                }
+            }
+        }
+        add(position, radius, color, thickness);
+    };
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
@@ -1196,11 +1213,11 @@ sealed class ForsakenSolverSet1(BossModule module) : BossComponent(module)
         if (assignment == PartyRolesConfig.Assignment.Unassigned || colourCircle != Colors.Safe)
             return;
         List<ShapeDistance> safeSpots = [];
-        DrawSafeSpots(slot, actor, (position, radius, color, _) =>
+        DrawSafeSpots(slot, actor, HoldWhileCleaved(slot, actor, (position, radius, color, _) =>
         {
             if (color == Colors.Safe)
                 safeSpots.Add(new SDCircle(position, radius));
-        });
+        }));
         if (safeSpots.Count > 0)
             hints.AddForbiddenZone(new SDInvertedUnion([.. safeSpots]), default);
     }
@@ -1226,7 +1243,7 @@ sealed class ForsakenSolverSet1(BossModule module) : BossComponent(module)
         ref var towerSE = ref towersSpan[towers.CurrentSE];
         if (dmuConfig.YarnPirenStrategy)
         {
-            shapes.DrawPirenSafeSpot(pcSlot, towerSW.Position, towerSE.Position, add);
+            shapes.DrawPirenSafeSpot(pcSlot, towerSW.Position, towerSE.Position, add, colourCircle);
             return;
         }
         var posSW = towerSW.Position;
@@ -1492,7 +1509,7 @@ sealed class ForsakenSolverSet2(BossModule module) : BossComponent(module)
         var towerSE = towersSpan[towers.CurrentSE].Position;
         if (dmuConfig.YarnPirenStrategy)
         {
-            shapes.DrawPirenSafeSpot(pcSlot, towerSW, towerSE, add);
+            shapes.DrawPirenSafeSpot(pcSlot, towerSW, towerSE, add, Colors.Safe);
             return;
         }
         var center = Arena.Center;

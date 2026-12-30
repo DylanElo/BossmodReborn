@@ -265,10 +265,12 @@ sealed class Gravitas(BossModule module) : Components.UniformStackSpread(module,
             return side == P1GravitasData.Side.NORTH ? north : south;
         }
         // Yan puts healers and ranged nearer the middle line and further out than the shared table does.
+        // A spread within 10y of a puddle sets it off, and where the party drops the puddles varies by a few yalms,
+        // so these keep 10.8y from the furthest-reaching puddles seen in pulls.
         south = assignment switch
         {
-            PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.H1 => new(90.5f, 115f),
-            PartyRolesConfig.Assignment.R2 or PartyRolesConfig.Assignment.H2 => new(109.5f, 115f),
+            PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.H1 => new(88f, 113f),
+            PartyRolesConfig.Assignment.R2 or PartyRolesConfig.Assignment.H2 => new(112f, 113f),
             _ => south
         };
         return side == P1GravitasData.Side.NORTH ? south : Yarn(south);

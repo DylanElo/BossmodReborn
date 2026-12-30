@@ -21,7 +21,7 @@ internal static partial class EncounterChecks
     private static void CheckYarnGravitasSpread()
     {
         // Slots are MT, OT, H1, H2, M1, M2, R1, R2. West/east must not change between the two sets.
-        (float x, float z)[] first = [(-8.5f, 0), (8.5f, 0), (-9.5f, 15f), (9.5f, 15f), (-8.5f, 0), (8.5f, 0), (-9.5f, 15f), (9.5f, 15f)];
+        (float x, float z)[] first = [(-8.5f, 0), (8.5f, 0), (-12f, 13f), (12f, 13f), (-8.5f, 0), (8.5f, 0), (-12f, 13f), (12f, 13f)];
         using var f = new Fixture("DMU");
         DMUParty(f);
         var component = f.Activate("BossMod.Dawntrail.Ultimate.DMU.Gravitas");
@@ -34,6 +34,10 @@ internal static partial class EncounterChecks
                 var spot = ComponentSpot(component, "SpreadSpot", (PartyRolesConfig.Assignment)slot);
                 WPos expected = new(100 + first[slot].x, 100 + mirror * first[slot].z);
                 Check(SameSpot(spot, expected), $"DMU Yarn gravity spread, puddle side {side} slot {slot}: {spot} expected {expected}");
+                // Furthest-reaching puddles seen in pulls on 30 Dec; a spread within 10y of one sets it off.
+                if (first[slot].z != 0)
+                    foreach (var puddle in new WPos[] { new(98.4f, 109.5f), new(101.3f, 109.9f), new(101.3f, 107.2f), new(99, 109.4f) })
+                        Check((spot!.Value - new WPos(puddle.X, 100 + mirror * (puddle.Z - 100))).Length() > 10.3f, $"DMU Yarn gravity spread clears puddle {puddle}: {spot}");
             }
         }
     }

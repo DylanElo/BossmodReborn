@@ -20,6 +20,7 @@ internal static partial class EncounterChecks
                         CheckPirenTowers(supportStack, dpsStack, supportCone, rotation);
         CheckPirenCloneWait(false);
         CheckPirenCloneWait(true);
+        CheckPirenSpotHeldDuringClones();
         foreach (var supportSpread in new[] { true, false })
             CheckPirenEvenSameMarkerPairs(supportSpread);
         CheckPirenSouthAdjustDivergingTrace();
@@ -240,6 +241,55 @@ internal static partial class EncounterChecks
         if (future)
             Check(kickHints.ForbiddenZones.Any(z => z.shapeDistance.Distance(destination) < 0),
                 "DMU Piren future kick actually forbids old waiting side after snapshot");
+    }
+
+    // The next tower spot must not read as "go now" before the clone kicks lock in, or while one still covers it.
+    private static void CheckPirenSpotHeldDuringClones()
+    {
+        using var f = new Fixture("DMU");
+        DMUParty(f);
+        var shapes = f.Activate("BossMod.Dawntrail.Ultimate.DMU.ForsakenShapes");
+        _ = f.Activate("BossMod.Dawntrail.Ultimate.DMU.PathOfLight");
+        f.World.Execute(new WorldState.OpMapEffect(4, 0x00020001));
+        f.World.Execute(new WorldState.OpMapEffect(6, 0x00020001));
+        object Field(string name) => shapes.GetType().GetField(name)!.GetValue(shapes)!;
+        void Set(string name, object value) => shapes.GetType().GetField(name)!.SetValue(shapes, value);
+        BitMask sw = default, se = default;
+        sw.Set(0);
+        sw.Set(4);
+        se.Set(2);
+        se.Set(6);
+        Set("swSoakers", sw);
+        Set("seSoakers", se);
+        Set("currentTowerSet", 3);
+        var array = (Array)Field("shapes");
+        array.SetValue(Enum.Parse(array.GetType().GetElementType()!, "Spread"), 6);
+        var solver = f.Activate("BossMod.Dawntrail.Ultimate.DMU.ForsakenSolverSet1");
+        _ = f.Activate("BossMod.Dawntrail.Ultimate.DMU.AllThingsEndingCasts");
+        var draw = solver.GetType().GetMethod("DrawSafeSpots", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        (WPos spot, uint color) Drawn()
+        {
+            (WPos, uint) drawn = default;
+            draw.Invoke(solver, [6, f.World.Party[6]!, (Action<WPos, float, uint, float>)((p, _, c, _) => drawn = (p, c))]);
+            return drawn;
+        }
+        var colour = solver.GetType().GetField("colourCircle")!;
+        colour.SetValue(solver, Colors.AOE);
+        var (spot, held) = Drawn();
+        Check(spot != default && held == Colors.AOE && f.Hints(solver, 6, PartyRolesConfig.Assignment.R1).ForbiddenZones.Count == 0, "DMU Piren tower spot waits while the clone baits are open");
+        colour.SetValue(solver, Colors.Safe);
+        Check(Drawn().color == Colors.Safe && f.Hints(solver, 6, PartyRolesConfig.Assignment.R1).ForbiddenZones.Count > 0, "DMU Piren tower spot opens once the kicks lock in");
+
+        var clone = f.AddActor(0x400, (uint)OID.P2KefkaHelpers, ActorType.Enemy, Class.None, new(100, 100));
+        foreach (var covering in new[] { true, false })
+        {
+            var facing = clone.AngleTo(spot) + (covering ? default : 180f.Degrees());
+            f.World.Execute(new ActorState.OpMove(clone.InstanceID, new Vector4(100, 0, 100, facing.Rad)));
+            f.StartCast(clone, (uint)AID.AllThingsEnding, 5);
+            var zones = f.Hints(solver, 6, PartyRolesConfig.Assignment.R1).ForbiddenZones;
+            Check(covering ? zones.Count == 0 : zones.Count > 0, $"DMU Piren tower spot {(covering ? "held while a locked kick covers it" : "open when the locked kick misses it")}");
+            f.FinishCast(clone);
+        }
     }
 
     private static void CheckPirenEvenSameMarkerPairs(bool supportSpread)
