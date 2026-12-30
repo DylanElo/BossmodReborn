@@ -871,19 +871,20 @@ sealed class ForsakenShapes(BossModule module) : BossComponent(module)
         var odd = (currentTowerSet & 1) != 0;
         WDir? offset = null;
         // Yarn's Piren diagrams: tower bottoms, inner stack edge, and north melee clone baits.
+        // Towers are 4y: keep the outer soakers at least 0.5y inside (same points as the Splatoon JP preset).
         if (swSoakers[slot])
             offset = shapes[slot] switch
             {
-                Shape.Cone => right * -a + south * (odd ? a + 3 : 2),
-                Shape.Spread when !odd => right * -a + south * (a + 3.8f),
+                Shape.Cone => right * -a + south * (odd ? a + 3 : 2.4f),
+                Shape.Spread when !odd => right * -a + south * (a + 3.5f),
                 Shape.Stack when odd => right * -a + south * (a - 1),
                 _ => null
             };
         else if (seSoakers[slot])
             offset = shapes[slot] switch
             {
-                Shape.Cone when !odd => right * a + south * 2,
-                Shape.Spread => right * a + south * (a + 3.8f),
+                Shape.Cone when !odd => right * a + south * 2.4f,
+                Shape.Spread => right * a + south * (a + 3.5f),
                 Shape.Stack when odd => right * 4.2f + south * 2.8f,
                 _ => null
             };
