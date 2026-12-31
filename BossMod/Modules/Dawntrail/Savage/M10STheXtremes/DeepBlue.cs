@@ -271,7 +271,7 @@ sealed class AlleyOopWater(BossModule module) : Components.GenericBaitAway(modul
             // boss jumps to NW or SW (AID 46457 to target location around 250s mark); uses same jump ability multiple times throughout fight
             // boss still rotating when cast/bait goes out, use position
             // NA does TH/MR split with TM on outside, HR on inside, DD towards corner
-            // JP does T/MRH split, with T on outside, MRH with M towards corner
+            // JP (game8) does H/TMR split, with H on the side facing the middle; towards the corner: R nearest the wall, then M, then T
             var waters = _debuff.WaterPlayers;
             if (waters.Any())
             {
@@ -283,11 +283,9 @@ sealed class AlleyOopWater(BossModule module) : Components.GenericBaitAway(modul
             var angle = (middle - position).ToAngle();
             var sign = angle.AlmostEqual(0f.Degrees(), 0.1f) ? 1f : -1f;
 
-            WPos targetPos;
-
             if (_config.HintOption == Strategy.Hector)
             {
-                targetPos = role switch
+                var targetPos = role switch
                 {
                     0 => position + angle.ToDirection() * deepblue.HitboxRadius,
                     1 => position + (angle + 30f.Degrees() * sign).ToDirection() * deepblue.HitboxRadius,
@@ -295,22 +293,26 @@ sealed class AlleyOopWater(BossModule module) : Components.GenericBaitAway(modul
                     3 => position + (angle + 150f.Degrees() * sign).ToDirection() * deepblue.HitboxRadius,
                     _ => default
                 };
+
+                // shift a little so circle isn't right on arena bound
+                targetPos += new WDir(1f, 0f);
+                return (targetPos, radius);
             }
             else
             {
-                targetPos = role switch
+                // Cones are 15 degrees to either side of each player, seen from the boss: keep the spots ~33 degrees apart
+                // and far enough out that nobody standing anywhere in one circle is inside a neighbour's cone.
+                var reach = deepblue.HitboxRadius + 2.5f;
+                var targetPos = role switch
                 {
-                    0 => position + angle.ToDirection() * deepblue.HitboxRadius,
-                    1 => position + (angle + 140f.Degrees() * sign).ToDirection() * deepblue.HitboxRadius,
-                    2 => position + (angle + 180f.Degrees() * sign).ToDirection() * deepblue.HitboxRadius,
-                    3 => position + (angle + 160f.Degrees() * sign).ToDirection() * deepblue.HitboxRadius,
+                    0 => position + (angle + 110f.Degrees() * sign).ToDirection() * reach,
+                    1 => position + (angle + 3f.Degrees() * sign).ToDirection() * reach,
+                    2 => position + (angle + 143f.Degrees() * sign).ToDirection() * reach,
+                    3 => position + (angle + 176f.Degrees() * sign).ToDirection() * reach,
                     _ => default
                 };
+                return (targetPos, 0.75f);
             }
-
-            // shift a little so circle isn't right on arena bound
-            targetPos += new WDir(1f, 0f);
-            return (targetPos, radius);
         }
         else if (CurrentState == State.SplitArena)
         {

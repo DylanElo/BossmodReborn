@@ -9,6 +9,7 @@ internal static partial class EncounterChecks
     {
         RunGroup("M10 downtime", CheckM10Downtime);
         RunGroup("M10 Deep Aerial tower (Game8, no WTFDIG)", CheckM10Tower);
+        RunGroup("M10 Watersnaking cone spots (Game8)", CheckM10SnakingCones);
     }
 
     private static void CheckM10Tower()
@@ -36,6 +37,78 @@ internal static partial class EncounterChecks
             tower.Towers.Ref(0).ForbiddenSoakers = default;
             tower.Update();
             Check(tower.Towers[0].ForbiddenSoakers.None(), "M10 the healer restriction stays with the Game8 setting");
+        });
+    }
+
+    // game8.jp/ff14/755672 and kitten-erp-guides snaking_2a: the healer baits alone on the side facing the middle;
+    // on the corner side the ranged stands nearest the wall, then the melee, then the tank.
+    // Each cone is 15 degrees to either side, so a spot is only safe if nobody anywhere in another spot's circle is inside it.
+    private static void CheckM10SnakingCones()
+    {
+        var config = Service.Config.Get<M10.M10STheXtremesConfig>();
+        var hint = config.HintOption;
+        WithConfig(() => config.HintOption = M10.Strategy.game8, () => config.HintOption = hint, () =>
+        {
+            // bearings from the boss in degrees (south 0, east 90) for MT, OT, H1, H2, M1, M2, R1, R2
+            (string corner, bool north, float[] bearing)[] jumps =
+            [
+                ("south-west", false, [70, 70, 177, 177, 37, 37, 4, 4]),
+                ("north-west", true, [110, 110, 3, 3, 143, 143, 176, 176])
+            ];
+            // where tank, healer, melee and ranged stood in three clean pulls of a Game8 party, as (bearing, yalms) on a south-west jump
+            (float bearing, float distance)[][] party =
+            [
+                [(59, 5.2f), (68, 5.1f), (68, 5.8f)],
+                [(177, 7.4f), (178, 9.3f), (177, 5.0f)],
+                [(37, 4.3f), (34, 4.3f), (34, 6.3f)],
+                [(5, 6.6f), (8, 5.3f), (6, 8.7f)]
+            ];
+            string[] roles = ["tank", "healer", "melee", "ranged"];
+            var cone = new AOEShapeCone(60, 15.Degrees());
+            foreach (var (corner, north, bearing) in jumps)
+            {
+                using var f = SavageFixture("M10STheXtremes");
+                f.Activate("BossMod.Dawntrail.Savage.M10STheXtremes.DebuffTracker");
+                var cones = f.Activate("BossMod.Dawntrail.Savage.M10STheXtremes.AlleyOopWater");
+                var state = cones.GetType().GetField("CurrentState")!;
+                state.SetValue(cones, Enum.Parse(state.FieldType, "Snaking"));
+                var position = cones.GetType().GetMethod("PlayerPosition", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+                var boss = Helper(f, 0x700, new(80, north ? 90 : 110), (uint)M10.OID.DeepBlue);
+                f.World.Execute(new ActorState.OpSizeChange(boss.InstanceID, 4)); // Deep Blue's real hitbox
+
+                var spots = Everyone.Select(slot => ((WPos position, float radius))position.Invoke(cones, [slot])!).ToArray();
+                foreach (var slot in Everyone)
+                {
+                    var offset = spots[slot].position - boss.Position;
+                    Check((offset.ToAngle() - bearing[slot].Degrees()).Normalized().Abs().Deg < 1,
+                        $"M10 {corner} jump: {SlotNames[slot]} baits at bearing {bearing[slot]} (got {offset.ToAngle().Deg:f0})");
+                    Check(Math.Abs(spots[slot].position.X - 100) <= 20 && Math.Abs(spots[slot].position.Z - 100) <= 20,
+                        $"M10 {corner} jump: {SlotNames[slot]}'s spot is inside the arena");
+                    if (slot is 0 or 1 or 4 or 5)
+                        Check(offset.Length() + spots[slot].radius <= boss.HitboxRadius + 3.5f, $"M10 {corner} jump: {SlotNames[slot]} stays in melee range");
+                }
+
+                // the centre and the edge of the circle the AI is allowed to stand in
+                WPos[] Within(int role) => [spots[role * 2].position, .. Enumerable.Range(0, 16).Select(i => spots[role * 2].position + (22.5f * i).Degrees().ToDirection() * spots[role * 2].radius)];
+                bool Clips(WPos target, WPos other) => cone.Check(other, boss.Position, Angle.FromDirection(target - boss.Position));
+
+                for (var role = 0; role < 4; ++role)
+                {
+                    for (var other = 0; other < 4; ++other)
+                    {
+                        if (other == role)
+                            continue;
+                        Check(!Within(role).Any(a => Within(other).Any(b => Clips(a, b))),
+                            $"M10 {corner} jump: {roles[role]} and {roles[other]} can't clip each other from anywhere in their circles");
+                        foreach (var (deg, distance) in party[other])
+                        {
+                            var stood = boss.Position + (north ? 180 - deg : deg).Degrees().ToDirection() * distance;
+                            Check(!Within(role).Any(a => Clips(a, stood) || Clips(stood, a)),
+                                $"M10 {corner} jump: {roles[role]}'s spot is clear of a {roles[other]} standing at bearing {deg}, {distance}y");
+                        }
+                    }
+                }
+            }
         });
     }
 
