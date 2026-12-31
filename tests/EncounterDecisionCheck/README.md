@@ -12,7 +12,7 @@ The check prints the loaded DLL's SHA256. `BMR_DEPENDENCIES` overrides the defau
 
 GitHub runs these checks on every push and pull request to `main` (`.github/workflows/test.yml`).
 
-`dmu-p2-fixtures-v1.json` is a copy of the file in the dmu-plans repository; copy it again when that one changes, or set `BMR_P2_FIXTURE` to check against another path. The M12SP1 saved-plan mitigation check needs a personal saved plan (`BMR_PLAN_ROOT`) and its mapping file (`BMR_M12_MAP`), so it prints `SKIP` where either is missing.
+`dmu-p2-fixtures-v1.json` is a copy of the file in the dmu-plans repository; copy it again when that one changes, or set `BMR_P2_FIXTURE` to check against another path. M12SP1 mitigation-export checks run two fixed synthetic schedules in CI, including the historical 85.2s Dismantle opening and a +1.7s edited opening. Both verify every action ID, option, start and window end. To optionally check a personal saved plan, set `BMR_PLAN_ROOT` and `BMR_SQPACK`. That read-only check verifies the current authored anchors and exports, rather than treating personal edits as a timeline regression; v1 input is converted on a temporary copy. Neither check proves the action lands before a live damage snapshot or protects all intended hits.
 
 `Fixture.EnterState` seeks through private native transition methods only as test setup. Subsequent transitions run production callbacks from emitted real world-state operations. `Advance` updates the state machine; `Tick` also executes the module/component frame update. Casts finish only through an explicit `FinishCast` operation; advancing time does not fabricate cast events or elapsed-time updates. Reflection is used to activate internal production component types through the generated factory.
 
