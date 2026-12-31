@@ -27,3 +27,44 @@ Route-completion checks exercise observed tether interception and final ownershi
 Timing checks derive nominal intervals from the pinned cactbot encounter trace and assert deadlines after real cast/portal events, including native NPC cast-finish adjustment. They test delayed starts and duplicate events; they do not measure live network jitter. DMU's one-second reused-animation tolerance is defensive matching logic, not a verified mechanic interval.
 
 The M11S and M12S checks cover state-machine wiring, hazard shapes and deadlines, assignment logic and the opt-in WTFDIG position hints, using made-up positions. Their expected values record what the modules do today; they are not verified against the fights. The position hints they test are the existing presets, which are not the JP strategies, so update these checks when JP presets are added. A new check should be shown to fail on a deliberate mistake in the module.
+
+## Historical Forsaken regression (recorded event subset)
+
+The CI gate also runs `historical-forsaken-v1.json` against the compiled production DLL.
+It is a frozen, anonymized corpus derived from seven actual DMU P2 progression pulls (208 selected events,
+72 event frames, 38 with two visible towers). The reference implementation is source commit
+`759c8e72031225e8db7dc951dc9037c06bc0cbc9` (December 31, 2026): this is an offline reference,
+not a claim that every route is correct in the live game.
+
+The corpus retains only:
+- relative frame ticks, role-slot icons (MT/OT/H1/H2/M1/M2/R1/R2), tower environmental indices;
+- NPC tower resolver coordinates and spell occurrence, not player positions or action targets;
+- reference wave, pair lock, tower geometry and all-role shape/group/recommended point snapshots.
+
+A native replay of the full private log generated the reference snapshots. The test reconstructs the event subset
+in a clean world with anonymous role slots and calls the production ForsakenShapes and PathOfLight components.
+All snapshots must agree, including missing positions, partial icon updates, and transitions between odd/even rounds.
+The fixture is not a full replay: no clone cast/A.I. timing, PvE action execution, rendered UI, player movement,
+server hit snapshots, or round 5–8 resolution is verified here. Those events were not observed in these seven pulls.
+The existing synthetic eight-round/role/rotation fixtures continue to run.
+
+Capture a *candidate* fixture from a local recorded replay on the baseline commit, using a copied BMR config
+with known party roles and Yarn/Piren priority (not south-adjust), and a local game data directory:
+
+~~~powershell
+dotnet run --project tests/EncounterDecisionCheck -c Release -p:BmrDll=C:/isolated/BossModReborn.dll -- --capture-forsaken C:/private/replay.log C:/private/config-copy.json D:/game/sqpack C:/private/new-forsaken.json FULL_40_CHARACTER_BASELINE_SHA
+~~~
+
+The raw log and copied configuration remain local; do not commit or upload them. Capture refuses to overwrite
+an existing output. Inspect the candidate's narrow event schema and compare against the baseline before promoting
+new fixtures. Keep the original v1 corpus and add a separately named historical-forsaken-*.json file; all such files are included in CI. Never regenerate expected outputs simply to make a PR pass. An intentional encounter behaviour change
+must explain exactly which snapshots changed in review and preserve unrelated historical cases.
+
+Check a candidate file before adding it:
+
+~~~powershell
+dotnet run --project tests/EncounterDecisionCheck -c Release -p:BmrDll=C:/isolated/BossModReborn.dll -- --check-historical-forsaken C:/private/new-forsaken.json
+~~~
+
+Run the standard EncounterDecisionCheck command above; CI needs no game installation, private log, or config
+to execute this historical check. The existing test workflow executes this project on every PR.

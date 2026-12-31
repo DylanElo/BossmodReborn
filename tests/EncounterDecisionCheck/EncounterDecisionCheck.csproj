@@ -10,6 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <None Include="dmu-p2-fixtures-v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="historical-forsaken-*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="BossModReborn"><HintPath>$(BmrDll)</HintPath></Reference>
