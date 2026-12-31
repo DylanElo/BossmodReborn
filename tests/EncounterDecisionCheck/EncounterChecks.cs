@@ -79,6 +79,7 @@ internal static partial class EncounterChecks
         RunGroup("Historical Forsaken", HistoricalForsaken.Check);
         RunGroup("DMU orchestra navigation", () => CheckDMUOrchestra());
         RunGroup("DMU remaining decisions", () => CheckDMURemaining());
+        RunGroup("DMU additional synthetic coverage", CheckDMULateSynthetic);
         RunGroup("M12 tether handoff decisions", () => CheckM12Handoff());
         RunGroup("M12 sphere assignment decisions", () => CheckM12Spheres());
         RunGroup("M9 Ultrasonic decisions", () => CheckM09Ultrasonic());
