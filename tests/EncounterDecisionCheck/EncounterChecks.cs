@@ -76,6 +76,7 @@ internal static partial class EncounterChecks
         RunGroup("DMU Yan Flash spots", () => CheckDMUYanFlash());
         RunGroup("DMU elemental navigation", () => CheckDMUWind());
         RunGroup("DMU Piren navigation", () => CheckDMUPiren());
+        RunGroup("Historical Forsaken", HistoricalForsaken.Check);
         RunGroup("DMU orchestra navigation", () => CheckDMUOrchestra());
         RunGroup("DMU remaining decisions", () => CheckDMURemaining());
         RunGroup("M12 tether handoff decisions", () => CheckM12Handoff());

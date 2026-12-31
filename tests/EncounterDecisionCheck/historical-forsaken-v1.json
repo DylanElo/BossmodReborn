@@ -1,0 +1,2138 @@
+{
+  "Schema": 1,
+  "Baseline": "759c8e72031225e8db7dc951dc9037c06bc0cbc9",
+  "Provenance": "Observed DMU P2 priority-Piren tower shape, map and resolution events. Partial progression pulls, anonymous role slots; no player coordinates or action targets.",
+  "Pulls": [
+    {
+      "Id": "forsaken-01",
+      "Frames": [
+        {
+          "Ticks": 85256500,
+          "Events": [
+            {
+              "Kind": "icon",
+              "Role": 6,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 4,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 5,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 0,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 2,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 1,
+              "Icon": 715,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 7,
+              "Icon": 715,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 3,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=1|pairs=True|towers=0:-|MT/Cone/SH/;OT/Stack/L/;H1/Cone/SH/;H2/Cone/L/;M1/Spread/DH/;M2/Spread/R/;R1/Spread/DH/;R2/Stack/R/"
+        },
+        {
+          "Ticks": 100270227,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 3,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 5,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=1|pairs=True|towers=2:100.00,108.00/108.00,100.00|MT/Cone/SH/100.21,103.75;OT/Stack/L/99.29,107.29;H1/Cone/SH/103.61,111.61;H2/Cone/L/102.12,110.12;M1/Spread/DH/103.68,100.28;M2/Spread/R/110.47,102.47;R1/Spread/DH/103.68,100.28;R2/Stack/R/104.95,99.01"
+        },
+        {
+          "Ticks": 201703818,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 2,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 4,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 100.00001,
+              "Z": 108.00001
+            },
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 108.00001,
+              "Z": 100.00001
+            }
+          ],
+          "Expected": "wave=2|pairs=True|towers=2:105.66,105.66/105.66,94.34|MT/Cone/SH/95.80,104.20;OT/Stack/?/;H1/Cone/SH/105.66,110.16;H2/Cone/?/;M1/Spread/DH/95.80,95.80;M2/Spread/?/;R1/Spread/DH/105.66,89.84;R2/Stack/?/"
+        },
+        {
+          "Ticks": 207392531,
+          "Events": [
+            {
+              "Kind": "icon",
+              "Role": 1,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 7,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 3,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=2|pairs=True|towers=2:105.66,105.66/105.66,94.34|MT/Cone/SH/95.80,104.20;OT/Cone/L/102.40,105.66;H1/Cone/SH/105.66,110.16;H2/Spread/L/109.16,105.66;M1/Spread/DH/95.80,95.80;M2/Spread/R/109.16,94.34;R1/Spread/DH/105.66,89.84;R2/Cone/R/102.40,94.34"
+        },
+        {
+          "Ticks": 302998778,
+          "Events": [
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 105.657005,
+              "Z": 94.343
+            },
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 105.657005,
+              "Z": 105.657005
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=0:-|MT/Cone/SH/;OT/Cone/L/;H1/Cone/SH/;H2/Spread/R/;M1/Spread/DH/;M2/Spread/R/;R1/Spread/DH/;R2/Cone/L/"
+        },
+        {
+          "Ticks": 307226913,
+          "Events": [
+            {
+              "Kind": "icon",
+              "Role": 1,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=0:-|MT/Cone/SH/;OT/Spread/?/;H1/Cone/SH/;H2/Spread/?/;M1/Spread/DH/;M2/Spread/?/;R1/Spread/DH/;R2/Cone/?/"
+        },
+        {
+          "Ticks": 310771343,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 1,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 3,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=2:108.00,100.00/100.00,92.00|MT/Cone/SH/103.75,99.79;OT/Spread/?/;H1/Cone/SH/111.61,96.39;H2/Spread/?/;M1/Spread/DH/100.28,96.32;M2/Spread/?/;R1/Spread/DH/100.28,96.32;R2/Cone/?/"
+        }
+      ]
+    },
+    {
+      "Id": "forsaken-02",
+      "Frames": [
+        {
+          "Ticks": 84564883,
+          "Events": [
+            {
+              "Kind": "icon",
+              "Role": 6,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 4,
+              "Icon": 715,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 5,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 0,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 2,
+              "Icon": 715,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 1,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 7,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 3,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=1|pairs=True|towers=0:-|MT/Cone/L/;OT/Cone/SH/;H1/Stack/L/;H2/Cone/SH/;M1/Stack/R/;M2/Spread/DH/;R1/Spread/R/;R2/Spread/DH/"
+        },
+        {
+          "Ticks": 99219920,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 5,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 7,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=1|pairs=True|towers=2:92.00,100.00/100.00,108.00|MT/Cone/L/89.88,102.12;OT/Cone/SH/96.25,100.21;H1/Stack/L/92.71,99.29;H2/Cone/SH/88.39,103.61;M1/Stack/R/100.99,104.95;M2/Spread/DH/99.72,103.68;R1/Spread/R/97.53,110.47;R2/Spread/DH/99.72,103.68"
+        },
+        {
+          "Ticks": 200279126,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 4,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 6,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 92.00001,
+              "Z": 100.00001
+            },
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 100.00001,
+              "Z": 108.00001
+            }
+          ],
+          "Expected": "wave=2|pairs=True|towers=2:94.34,105.66/105.66,105.66|MT/Cone/?/;OT/Cone/SH/95.80,95.80;H1/Stack/?/;H2/Cone/SH/89.84,105.66;M1/Stack/?/;M2/Spread/DH/104.20,95.80;R1/Spread/?/;R2/Spread/DH/110.16,105.66"
+        },
+        {
+          "Ticks": 206584130,
+          "Events": [
+            {
+              "Kind": "icon",
+              "Role": 6,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 4,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 0,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 3,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=2|pairs=True|towers=2:94.34,105.66/105.66,105.66|MT/Spread/?/;OT/Cone/SH/95.80,95.80;H1/Stack/?/;H2/Cone/SH/89.84,105.66;M1/Spread/?/;M2/Spread/DH/104.20,95.80;R1/Cone/?/;R2/Spread/DH/110.16,105.66"
+        },
+        {
+          "Ticks": 300678871,
+          "Events": [
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 94.343,
+              "Z": 105.657005
+            },
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 105.657005,
+              "Z": 105.657005
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=0:-|MT/Spread/R/;OT/Cone/SH/;H1/Stack/L/;H2/Cone/SH/;M1/Spread/R/;M2/Spread/DH/;R1/Cone/L/;R2/Spread/DH/"
+        },
+        {
+          "Ticks": 308544628,
+          "Events": [
+            {
+              "Kind": "icon",
+              "Role": 7,
+              "Icon": 715,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=0:-|MT/Spread/R/;OT/Cone/SH/;H1/Stack/L/;H2/Cone/SH/;M1/Spread/R/;M2/Spread/DH/;R1/Cone/L/;R2/Stack/DH/"
+        },
+        {
+          "Ticks": 309390201,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 3,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 5,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=2:100.00,108.00/108.00,100.00|MT/Spread/R/110.47,102.47;OT/Cone/SH/100.21,103.75;H1/Stack/L/99.29,107.29;H2/Cone/SH/103.61,111.61;M1/Spread/R/110.47,102.47;M2/Spread/DH/103.68,100.28;R1/Cone/L/102.12,110.12;R2/Stack/DH/103.68,100.28"
+        }
+      ]
+    },
+    {
+      "Id": "forsaken-03",
+      "Frames": [
+        {
+          "Ticks": 86117008,
+          "Events": [
+            {
+              "Kind": "icon",
+              "Role": 6,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 4,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 5,
+              "Icon": 715,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 0,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 2,
+              "Icon": 715,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 1,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 7,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 3,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=1|pairs=True|towers=0:-|MT/Cone/L/;OT/Cone/SH/;H1/Stack/L/;H2/Cone/SH/;M1/Spread/DH/;M2/Stack/R/;R1/Spread/DH/;R2/Spread/R/"
+        },
+        {
+          "Ticks": 100754285,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 2,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 4,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=1|pairs=True|towers=2:105.66,105.66/105.66,94.34|MT/Cone/L/108.66,105.66;OT/Cone/SH/102.80,102.50;H1/Stack/L/104.66,105.66;H2/Cone/SH/110.76,105.66;M1/Spread/DH/102.80,97.60;M2/Stack/R/102.80,95.80;R1/Spread/DH/102.80,97.60;R2/Spread/R/109.16,94.34"
+        },
+        {
+          "Ticks": 201737215,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 3,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 5,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=1|pairs=True|towers=4:-|MT/Cone/L/;OT/Cone/SH/;H1/Stack/L/;H2/Cone/SH/;M1/Spread/DH/;M2/Stack/R/;R1/Spread/DH/;R2/Spread/R/"
+        },
+        {
+          "Ticks": 202493954,
+          "Events": [
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 105.657005,
+              "Z": 105.657005
+            },
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 105.657005,
+              "Z": 94.343
+            }
+          ],
+          "Expected": "wave=2|pairs=True|towers=2:100.00,108.00/108.00,100.00|MT/Cone/?/;OT/Cone/SH/94.06,100.00;H1/Stack/?/;H2/Cone/SH/96.82,111.18;M1/Spread/DH/100.00,94.06;M2/Stack/?/;R1/Spread/DH/111.18,96.82;R2/Spread/?/"
+        },
+        {
+          "Ticks": 207815453,
+          "Events": [
+            {
+              "Kind": "icon",
+              "Role": 5,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 0,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 2,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 7,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=2|pairs=True|towers=2:100.00,108.00/108.00,100.00|MT/Spread/L/102.47,110.47;OT/Cone/SH/94.06,100.00;H1/Cone/L/97.70,105.70;H2/Cone/SH/96.82,111.18;M1/Spread/DH/100.00,94.06;M2/Cone/R/105.70,97.70;R1/Spread/DH/111.18,96.82;R2/Spread/R/110.47,102.47"
+        },
+        {
+          "Ticks": 303215502,
+          "Events": [
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 100.00001,
+              "Z": 108.00001
+            },
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 108.00001,
+              "Z": 100.00001
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=0:-|MT/Spread/R/;OT/Cone/SH/;H1/Cone/L/;H2/Cone/SH/;M1/Spread/DH/;M2/Cone/L/;R1/Spread/DH/;R2/Spread/R/"
+        },
+        {
+          "Ticks": 308764910,
+          "Events": [
+            {
+              "Kind": "icon",
+              "Role": 5,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 0,
+              "Icon": 715,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 2,
+              "Icon": 715,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 7,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=0:-|MT/Stack/R/;OT/Cone/SH/;H1/Stack/L/;H2/Cone/SH/;M1/Spread/DH/;M2/Spread/R/;R1/Spread/DH/;R2/Cone/L/"
+        },
+        {
+          "Ticks": 311549461,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 4,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 6,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=2:94.34,105.66/105.66,105.66|MT/Stack/R/104.20,102.80;OT/Cone/SH/97.50,102.80;H1/Stack/L/94.34,104.66;H2/Cone/SH/94.34,110.76;M1/Spread/DH/102.40,102.80;M2/Spread/R/105.66,109.16;R1/Spread/DH/102.40,102.80;R2/Cone/L/94.34,108.66"
+        },
+        {
+          "Ticks": 412738004,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 5,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 7,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=4:-|MT/Stack/R/;OT/Cone/SH/;H1/Stack/L/;H2/Cone/SH/;M1/Spread/DH/;M2/Spread/R/;R1/Spread/DH/;R2/Cone/L/"
+        },
+        {
+          "Ticks": 413356960,
+          "Events": [
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 94.343,
+              "Z": 105.657005
+            },
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 105.657005,
+              "Z": 105.657005
+            }
+          ],
+          "Expected": "wave=4|pairs=True|towers=2:92.00,100.00/100.00,108.00|MT/Stack/SH/100.00,94.06;OT/Cone/R/102.30,105.70;H1/Stack/SH/88.82,96.82;H2/Cone/L/94.30,97.70;M1/Spread/L/89.53,102.47;M2/Spread/DH/105.94,100.00;R1/Spread/R/97.53,110.47;R2/Cone/DH/103.18,111.18"
+        },
+        {
+          "Ticks": 418947929,
+          "Events": [
+            {
+              "Kind": "icon",
+              "Role": 0,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 2,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=4|pairs=True|towers=2:92.00,100.00/100.00,108.00|MT/Spread/SH/100.00,94.06;OT/Cone/R/102.30,105.70;H1/Cone/SH/88.82,96.82;H2/Cone/L/94.30,97.70;M1/Spread/L/89.53,102.47;M2/Spread/DH/105.94,100.00;R1/Spread/R/97.53,110.47;R2/Cone/DH/103.18,111.18"
+        }
+      ]
+    },
+    {
+      "Id": "forsaken-04",
+      "Frames": [
+        {
+          "Ticks": 86336636,
+          "Events": [
+            {
+              "Kind": "icon",
+              "Role": 6,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 4,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 5,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 0,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 2,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 1,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 7,
+              "Icon": 715,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 3,
+              "Icon": 715,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=1|pairs=True|towers=0:-|MT/Cone/SH/;OT/Cone/L/;H1/Cone/SH/;H2/Stack/L/;M1/Spread/DH/;M2/Spread/R/;R1/Spread/DH/;R2/Stack/R/"
+        },
+        {
+          "Ticks": 101267823,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 3,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 5,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=1|pairs=True|towers=2:100.00,108.00/108.00,100.00|MT/Cone/SH/100.21,103.75;OT/Cone/L/102.12,110.12;H1/Cone/SH/103.61,111.61;H2/Stack/L/99.29,107.29;M1/Spread/DH/103.68,100.28;M2/Spread/R/110.47,102.47;R1/Spread/DH/103.68,100.28;R2/Stack/R/104.95,99.01"
+        },
+        {
+          "Ticks": 201949624,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 4,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 6,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=1|pairs=True|towers=4:-|MT/Cone/SH/;OT/Cone/L/;H1/Cone/SH/;H2/Stack/L/;M1/Spread/DH/;M2/Spread/R/;R1/Spread/DH/;R2/Stack/R/"
+        },
+        {
+          "Ticks": 203155833,
+          "Events": [
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 100.00001,
+              "Z": 108.00001
+            },
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 108.00001,
+              "Z": 100.00001
+            }
+          ],
+          "Expected": "wave=2|pairs=True|towers=2:94.34,105.66/105.66,105.66|MT/Cone/SH/95.80,95.80;OT/Cone/?/;H1/Cone/SH/89.84,105.66;H2/Stack/?/;M1/Spread/DH/104.20,95.80;M2/Spread/?/;R1/Spread/DH/110.16,105.66;R2/Stack/?/"
+        },
+        {
+          "Ticks": 209257890,
+          "Events": [
+            {
+              "Kind": "icon",
+              "Role": 5,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 1,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 7,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 3,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=2|pairs=True|towers=2:94.34,105.66/105.66,105.66|MT/Cone/SH/95.80,95.80;OT/Spread/R/105.66,109.16;H1/Cone/SH/89.84,105.66;H2/Spread/L/94.34,109.16;M1/Spread/DH/104.20,95.80;M2/Cone/L/94.34,102.40;R1/Spread/DH/110.16,105.66;R2/Cone/R/105.66,102.40"
+        },
+        {
+          "Ticks": 302140137,
+          "Events": [
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 94.343,
+              "Z": 105.657005
+            },
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 105.657005,
+              "Z": 105.657005
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=0:-|MT/Cone/SH/;OT/Spread/R/;H1/Cone/SH/;H2/Spread/R/;M1/Spread/DH/;M2/Cone/L/;R1/Spread/DH/;R2/Cone/L/"
+        },
+        {
+          "Ticks": 308354748,
+          "Events": [
+            {
+              "Kind": "icon",
+              "Role": 5,
+              "Icon": 715,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 1,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 3,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=0:-|MT/Cone/SH/;OT/Spread/R/;H1/Cone/SH/;H2/Cone/L/;M1/Spread/DH/;M2/Stack/R/;R1/Spread/DH/;R2/Cone/L/"
+        },
+        {
+          "Ticks": 311416808,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 5,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 7,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=2:92.00,100.00/100.00,108.00|MT/Cone/SH/96.25,100.21;OT/Spread/R/97.53,110.47;H1/Cone/SH/88.39,103.61;H2/Cone/L/89.88,102.12;M1/Spread/DH/99.72,103.68;M2/Stack/R/100.99,104.95;R1/Spread/DH/99.72,103.68;R2/Cone/L/89.88,102.12"
+        },
+        {
+          "Ticks": 411208207,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 6,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 8,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=4:-|MT/Cone/SH/;OT/Spread/R/;H1/Cone/SH/;H2/Cone/L/;M1/Spread/DH/;M2/Stack/R/;R1/Spread/DH/;R2/Cone/L/"
+        },
+        {
+          "Ticks": 413155102,
+          "Events": [
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 100.00001,
+              "Z": 108.00001
+            },
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 92.00001,
+              "Z": 100.00001
+            }
+          ],
+          "Expected": "wave=4|pairs=True|towers=2:94.34,94.34/94.34,105.66|MT/Cone/R/97.60,105.66;OT/Spread/SH/104.20,95.80;H1/Cone/L/97.60,94.34;H2/Cone/SH/94.34,89.84;M1/Spread/L/90.84,94.34;M2/Stack/DH/104.20,104.20;R1/Spread/R/90.84,105.66;R2/Cone/DH/94.34,110.16"
+        },
+        {
+          "Ticks": 419509682,
+          "Events": [
+            {
+              "Kind": "icon",
+              "Role": 1,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 7,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=4|pairs=True|towers=2:94.34,94.34/94.34,105.66|MT/Cone/R/97.60,105.66;OT/Cone/SH/104.20,95.80;H1/Cone/L/97.60,94.34;H2/Cone/SH/94.34,89.84;M1/Spread/L/90.84,94.34;M2/Stack/DH/104.20,104.20;R1/Spread/R/90.84,105.66;R2/Cone/DH/94.34,110.16"
+        },
+        {
+          "Ticks": 513520143,
+          "Events": [
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 94.343,
+              "Z": 94.343
+            },
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 94.343,
+              "Z": 105.657005
+            }
+          ],
+          "Expected": "wave=5|pairs=True|towers=0:-|MT/Cone/L/;OT/Cone/SH/;H1/Cone/L/;H2/Cone/SH/;M1/Spread/R/;M2/Stack/DH/;R1/Spread/R/;R2/Cone/DH/"
+        },
+        {
+          "Ticks": 519405207,
+          "Events": [
+            {
+              "Kind": "icon",
+              "Role": 0,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=5|pairs=True|towers=0:-|MT/Spread/?/;OT/Cone/SH/;H1/Cone/?/;H2/Cone/SH/;M1/Spread/?/;M2/Stack/DH/;R1/Spread/?/;R2/Cone/DH/"
+        },
+        {
+          "Ticks": 522765332,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 7,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 1,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=5|pairs=True|towers=2:100.00,92.00/92.00,100.00|MT/Spread/?/;OT/Cone/SH/99.79,96.25;H1/Cone/?/;H2/Cone/SH/96.39,88.39;M1/Spread/?/;M2/Stack/DH/96.32,99.72;R1/Spread/?/;R2/Cone/DH/96.32,99.72"
+        }
+      ]
+    },
+    {
+      "Id": "forsaken-05",
+      "Frames": [
+        {
+          "Ticks": 86364394,
+          "Events": [
+            {
+              "Kind": "icon",
+              "Role": 6,
+              "Icon": 715,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 4,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 5,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 0,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 2,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 1,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 7,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 3,
+              "Icon": 715,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=1|pairs=True|towers=0:-|MT/Spread/SH/;OT/Spread/R/;H1/Spread/SH/;H2/Stack/L/;M1/Cone/L/;M2/Cone/DH/;R1/Stack/R/;R2/Cone/DH/"
+        },
+        {
+          "Ticks": 100616937,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 8,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 2,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=1|pairs=True|towers=2:105.66,94.34/94.34,94.34|MT/Spread/SH/102.50,97.20;OT/Spread/R/94.34,90.84;H1/Spread/SH/105.66,89.24;H2/Stack/L/105.66,95.34;M1/Cone/L/105.66,91.34;M2/Cone/DH/97.60,97.20;R1/Stack/R/95.80,97.20;R2/Cone/DH/97.60,97.20"
+        },
+        {
+          "Ticks": 201466687,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 7,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 1,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=1|pairs=True|towers=4:-|MT/Spread/SH/;OT/Spread/R/;H1/Spread/SH/;H2/Stack/L/;M1/Cone/L/;M2/Cone/DH/;R1/Stack/R/;R2/Cone/DH/"
+        },
+        {
+          "Ticks": 202671890,
+          "Events": [
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 105.657005,
+              "Z": 94.343
+            },
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 94.343,
+              "Z": 94.343
+            }
+          ],
+          "Expected": "wave=2|pairs=True|towers=2:100.00,92.00/92.00,100.00|MT/Spread/SH/105.94,100.00;OT/Spread/?/;H1/Spread/SH/103.18,88.82;H2/Stack/?/;M1/Cone/?/;M2/Cone/DH/100.00,105.94;R1/Stack/?/;R2/Cone/DH/88.82,103.18"
+        },
+        {
+          "Ticks": 207858657,
+          "Events": [
+            {
+              "Kind": "icon",
+              "Role": 6,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 4,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 1,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 3,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=2|pairs=True|towers=2:100.00,92.00/92.00,100.00|MT/Spread/SH/105.94,100.00;OT/Spread/L/97.53,89.53;H1/Spread/SH/103.18,88.82;H2/Cone/L/102.30,94.30;M1/Spread/R/89.53,97.53;M2/Cone/DH/100.00,105.94;R1/Cone/R/94.30,102.30;R2/Cone/DH/88.82,103.18"
+        },
+        {
+          "Ticks": 302853808,
+          "Events": [
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 92.00001,
+              "Z": 100.00001
+            },
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 100.00001,
+              "Z": 92.00001
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=0:-|MT/Spread/SH/;OT/Spread/R/;H1/Spread/SH/;H2/Cone/L/;M1/Spread/R/;M2/Cone/DH/;R1/Cone/L/;R2/Cone/DH/"
+        },
+        {
+          "Ticks": 307724108,
+          "Events": [
+            {
+              "Kind": "icon",
+              "Role": 4,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 1,
+              "Icon": 715,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 3,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=0:-|MT/Spread/SH/;OT/Stack/R/;H1/Spread/SH/;H2/Spread/R/;M1/Cone/L/;M2/Cone/DH/;R1/Cone/L/;R2/Cone/DH/"
+        },
+        {
+          "Ticks": 310478039,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 6,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 8,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=2:94.34,94.34/94.34,105.66|MT/Spread/SH/97.20,97.50;OT/Stack/R/97.20,104.20;H1/Spread/SH/89.24,94.34;H2/Spread/R/90.84,105.66;M1/Cone/L/91.34,94.34;M2/Cone/DH/97.20,102.40;R1/Cone/L/91.34,94.34;R2/Cone/DH/97.20,102.40"
+        },
+        {
+          "Ticks": 410942068,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 5,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 7,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=4:-|MT/Spread/SH/;OT/Stack/R/;H1/Spread/SH/;H2/Spread/R/;M1/Cone/L/;M2/Cone/DH/;R1/Cone/L/;R2/Cone/DH/"
+        },
+        {
+          "Ticks": 412780504,
+          "Events": [
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 94.343,
+              "Z": 105.657005
+            },
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 94.343,
+              "Z": 94.343
+            }
+          ],
+          "Expected": "wave=4|pairs=True|towers=2:92.00,100.00/100.00,108.00|MT/Spread/R/97.53,110.47;OT/Stack/SH/100.00,94.06;H1/Spread/L/89.53,102.47;H2/Spread/SH/88.82,96.82;M1/Cone/DH/105.94,100.00;M2/Cone/L/94.30,97.70;R1/Cone/DH/103.18,111.18;R2/Cone/R/102.30,105.70"
+        },
+        {
+          "Ticks": 512603509,
+          "Events": [
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 92.00001,
+              "Z": 100.00001
+            },
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 100.00001,
+              "Z": 108.00001
+            }
+          ],
+          "Expected": "wave=5|pairs=True|towers=0:-|MT/Spread/R/;OT/Stack/SH/;H1/Spread/R/;H2/Spread/SH/;M1/Cone/DH/;M2/Cone/L/;R1/Cone/DH/;R2/Cone/L/"
+        },
+        {
+          "Ticks": 521584268,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 4,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 6,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=5|pairs=True|towers=2:94.34,105.66/105.66,105.66|MT/Spread/R/105.66,109.16;OT/Stack/SH/97.50,102.80;H1/Spread/R/105.66,109.16;H2/Spread/SH/94.34,110.76;M1/Cone/DH/102.40,102.80;M2/Cone/L/94.34,108.66;R1/Cone/DH/102.40,102.80;R2/Cone/L/94.34,108.66"
+        }
+      ]
+    },
+    {
+      "Id": "forsaken-06",
+      "Frames": [
+        {
+          "Ticks": 85714961,
+          "Events": [
+            {
+              "Kind": "icon",
+              "Role": 6,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 4,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 5,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 0,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 2,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 1,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 7,
+              "Icon": 715,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 3,
+              "Icon": 715,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=1|pairs=True|towers=0:-|MT/Spread/SH/;OT/Spread/R/;H1/Spread/SH/;H2/Stack/L/;M1/Cone/DH/;M2/Cone/L/;R1/Cone/DH/;R2/Stack/R/"
+        },
+        {
+          "Ticks": 100016997,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 5,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 7,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=1|pairs=True|towers=2:92.00,100.00/100.00,108.00|MT/Spread/SH/96.25,100.21;OT/Spread/R/97.53,110.47;H1/Spread/SH/88.39,103.61;H2/Stack/L/92.71,99.29;M1/Cone/DH/99.72,103.68;M2/Cone/L/89.88,102.12;R1/Cone/DH/99.72,103.68;R2/Stack/R/100.99,104.95"
+        },
+        {
+          "Ticks": 200391169,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 4,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 6,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=1|pairs=True|towers=4:-|MT/Spread/SH/;OT/Spread/R/;H1/Spread/SH/;H2/Stack/L/;M1/Cone/DH/;M2/Cone/L/;R1/Cone/DH/;R2/Stack/R/"
+        },
+        {
+          "Ticks": 203595728,
+          "Events": [
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 100.00001,
+              "Z": 108.00001
+            },
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 92.00001,
+              "Z": 100.00001
+            }
+          ],
+          "Expected": "wave=2|pairs=True|towers=2:94.34,105.66/105.66,105.66|MT/Spread/SH/95.80,95.80;OT/Spread/?/;H1/Spread/SH/89.84,105.66;H2/Stack/?/;M1/Cone/DH/104.20,95.80;M2/Cone/?/;R1/Cone/DH/110.16,105.66;R2/Stack/?/"
+        },
+        {
+          "Ticks": 207946105,
+          "Events": [
+            {
+              "Kind": "icon",
+              "Role": 5,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 1,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 7,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 3,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=2|pairs=True|towers=2:94.34,105.66/105.66,105.66|MT/Spread/SH/95.80,95.80;OT/Spread/R/105.66,109.16;H1/Spread/SH/89.84,105.66;H2/Spread/L/94.34,109.16;M1/Cone/DH/104.20,95.80;M2/Cone/L/94.34,102.40;R1/Cone/DH/110.16,105.66;R2/Cone/R/105.66,102.40"
+        },
+        {
+          "Ticks": 302957267,
+          "Events": [
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 105.657005,
+              "Z": 105.657005
+            },
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 94.343,
+              "Z": 105.657005
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=0:-|MT/Spread/SH/;OT/Spread/R/;H1/Spread/SH/;H2/Spread/R/;M1/Cone/DH/;M2/Cone/L/;R1/Cone/DH/;R2/Cone/L/"
+        },
+        {
+          "Ticks": 308366987,
+          "Events": [
+            {
+              "Kind": "icon",
+              "Role": 5,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 1,
+              "Icon": 715,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 7,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 3,
+              "Icon": 715,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=0:-|MT/Spread/SH/;OT/Stack/R/;H1/Spread/SH/;H2/Stack/L/;M1/Cone/DH/;M2/Cone/L/;R1/Cone/DH/;R2/Spread/R/"
+        },
+        {
+          "Ticks": 310734247,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 3,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 5,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=2:100.00,108.00/108.00,100.00|MT/Spread/SH/100.21,103.75;OT/Stack/R/104.95,99.01;H1/Spread/SH/103.61,111.61;H2/Stack/L/99.29,107.29;M1/Cone/DH/103.68,100.28;M2/Cone/L/102.12,110.12;R1/Cone/DH/103.68,100.28;R2/Spread/R/110.47,102.47"
+        },
+        {
+          "Ticks": 411304495,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 2,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 4,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=4:-|MT/Spread/SH/;OT/Stack/R/;H1/Spread/SH/;H2/Stack/L/;M1/Cone/DH/;M2/Cone/L/;R1/Cone/DH/;R2/Spread/R/"
+        },
+        {
+          "Ticks": 412472622,
+          "Events": [
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 108.00001,
+              "Z": 100.00001
+            },
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 100.00001,
+              "Z": 108.00001
+            }
+          ],
+          "Expected": "wave=4|pairs=True|towers=2:105.66,105.66/105.66,94.34|MT/Spread/R/109.16,94.34;OT/Stack/SH/95.80,104.20;H1/Spread/L/109.16,105.66;H2/Stack/SH/105.66,110.16;M1/Cone/L/102.40,105.66;M2/Cone/DH/95.80,95.80;R1/Cone/R/102.40,94.34;R2/Spread/DH/105.66,89.84"
+        },
+        {
+          "Ticks": 418615789,
+          "Events": [
+            {
+              "Kind": "icon",
+              "Role": 5,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 7,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 3,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=4|pairs=True|towers=2:105.66,105.66/105.66,94.34|MT/Spread/R/109.16,94.34;OT/Stack/SH/95.80,104.20;H1/Spread/L/109.16,105.66;H2/Spread/SH/105.66,110.16;M1/Cone/L/102.40,105.66;M2/Cone/DH/95.80,95.80;R1/Cone/R/102.40,94.34;R2/Cone/DH/105.66,89.84"
+        }
+      ]
+    },
+    {
+      "Id": "forsaken-07",
+      "Frames": [
+        {
+          "Ticks": 82812022,
+          "Events": [
+            {
+              "Kind": "icon",
+              "Role": 6,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 4,
+              "Icon": 715,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 5,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 0,
+              "Icon": 715,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 2,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 1,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 7,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 3,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=1|pairs=True|towers=0:-|MT/Stack/L/;OT/Spread/SH/;H1/Spread/R/;H2/Spread/SH/;M1/Stack/R/;M2/Cone/DH/;R1/Cone/L/;R2/Cone/DH/"
+        },
+        {
+          "Ticks": 97947613,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 2,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 4,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=1|pairs=True|towers=2:105.66,105.66/105.66,94.34|MT/Stack/L/104.66,105.66;OT/Spread/SH/102.80,102.50;H1/Spread/R/109.16,94.34;H2/Spread/SH/110.76,105.66;M1/Stack/R/102.80,95.80;M2/Cone/DH/102.80,97.60;R1/Cone/L/108.66,105.66;R2/Cone/DH/102.80,97.60"
+        },
+        {
+          "Ticks": 197590283,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 3,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 5,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=1|pairs=True|towers=4:-|MT/Stack/L/;OT/Spread/SH/;H1/Spread/R/;H2/Spread/SH/;M1/Stack/R/;M2/Cone/DH/;R1/Cone/L/;R2/Cone/DH/"
+        },
+        {
+          "Ticks": 198788213,
+          "Events": [
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 105.657005,
+              "Z": 94.343
+            },
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 105.657005,
+              "Z": 105.657005
+            }
+          ],
+          "Expected": "wave=2|pairs=True|towers=2:100.00,108.00/108.00,100.00|MT/Stack/?/;OT/Spread/SH/94.06,100.00;H1/Spread/?/;H2/Spread/SH/96.82,111.18;M1/Stack/?/;M2/Cone/DH/100.00,94.06;R1/Cone/?/;R2/Cone/DH/111.18,96.82"
+        },
+        {
+          "Ticks": 205668540,
+          "Events": [
+            {
+              "Kind": "icon",
+              "Role": 6,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 4,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 0,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 2,
+              "Icon": 717,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=2|pairs=True|towers=2:100.00,108.00/108.00,100.00|MT/Cone/R/105.70,97.70;OT/Spread/SH/94.06,100.00;H1/Cone/L/97.70,105.70;H2/Spread/SH/96.82,111.18;M1/Spread/L/102.47,110.47;M2/Cone/DH/100.00,94.06;R1/Spread/R/110.47,102.47;R2/Cone/DH/111.18,96.82"
+        },
+        {
+          "Ticks": 300697043,
+          "Events": [
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 100.00001,
+              "Z": 108.00001
+            },
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 108.00001,
+              "Z": 100.00001
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=0:-|MT/Cone/L/;OT/Spread/SH/;H1/Cone/L/;H2/Spread/SH/;M1/Spread/R/;M2/Cone/DH/;R1/Spread/R/;R2/Cone/DH/"
+        },
+        {
+          "Ticks": 304934840,
+          "Events": [
+            {
+              "Kind": "icon",
+              "Role": 6,
+              "Icon": 716,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 4,
+              "Icon": 715,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "icon",
+              "Role": 2,
+              "Icon": 715,
+              "Map": 0,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=0:-|MT/Cone/L/;OT/Spread/SH/;H1/Stack/L/;H2/Spread/SH/;M1/Stack/R/;M2/Cone/DH/;R1/Spread/R/;R2/Cone/DH/"
+        },
+        {
+          "Ticks": 308986245,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 4,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 6,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=2:94.34,105.66/105.66,105.66|MT/Cone/L/94.34,108.66;OT/Spread/SH/97.50,102.80;H1/Stack/L/94.34,104.66;H2/Spread/SH/94.34,110.76;M1/Stack/R/104.20,102.80;M2/Cone/DH/102.40,102.80;R1/Spread/R/105.66,109.16;R2/Cone/DH/102.40,102.80"
+        },
+        {
+          "Ticks": 408188627,
+          "Events": [
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 5,
+              "X": 0,
+              "Z": 0
+            },
+            {
+              "Kind": "tower",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 7,
+              "X": 0,
+              "Z": 0
+            }
+          ],
+          "Expected": "wave=3|pairs=True|towers=4:-|MT/Cone/L/;OT/Spread/SH/;H1/Stack/L/;H2/Spread/SH/;M1/Stack/R/;M2/Cone/DH/;R1/Spread/R/;R2/Cone/DH/"
+        },
+        {
+          "Ticks": 409958272,
+          "Events": [
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 94.343,
+              "Z": 105.657005
+            },
+            {
+              "Kind": "resolve",
+              "Role": -1,
+              "Icon": 0,
+              "Map": 0,
+              "X": 105.657005,
+              "Z": 105.657005
+            }
+          ],
+          "Expected": "wave=4|pairs=True|towers=2:92.00,100.00/100.00,108.00|MT/Cone/SH/100.00,94.06;OT/Spread/R/97.53,110.47;H1/Stack/SH/88.82,96.82;H2/Spread/L/89.53,102.47;M1/Stack/DH/105.94,100.00;M2/Cone/L/94.30,97.70;R1/Spread/DH/103.18,111.18;R2/Cone/R/102.30,105.70"
+        }
+      ]
+    }
+  ]
+}

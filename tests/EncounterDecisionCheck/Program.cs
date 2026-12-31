@@ -13,10 +13,22 @@ internal static class Program
             var path = Path.Combine(dependencies, name.Name + ".dll");
             return File.Exists(path) ? AssemblyLoadContext.Default.LoadFromAssemblyPath(path) : null;
         };
-        try { return Run(); }
+        try { return Run(args); }
         catch (Exception e) { Console.Error.WriteLine(e); return 1; }
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static int Run() => EncounterChecks.Run();
+    private static int Run(string[] args)
+    {
+        if (args.Length == 6 && args[0] == "--capture-forsaken")
+            return HistoricalForsaken.Capture(args[1], args[2], args[3], args[4], args[5]);
+        if (args.Length == 2 && args[0] == "--check-historical-forsaken")
+        {
+            BossMod.Service.Config.Initialize();
+            HistoricalForsaken.CheckFile(args[1]);
+            return 0;
+        }
+        if (args.Length != 0) throw new ArgumentException("Unknown EncounterDecisionCheck arguments");
+        return EncounterChecks.Run();
+    }
 }
