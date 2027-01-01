@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>preview</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../BossMod/Encounters/StateMachine.cs" Link="StateMachine.cs"/>
+    <Compile Include="../../BossMod/Encounters/StateMachineTree.cs" Link="StateMachineTree.cs"/>
+    <Compile Include="../../BossMod/Encounters/StateMachineBuilder.cs" Link="StateMachineBuilder.cs"/>
+    <Compile Include="../../BossMod/Automation/Planner/PlanExecution.cs" Link="PlanExecution.cs"/>
+    <Compile Include="../../BossMod/Automation/Planner/PlanExecution.Occurrences.cs" Link="PlanExecution.Occurrences.cs"/>
+    <Compile Include="../../BossMod/Automation/Planner/PlanFactory.cs" Link="PlanFactory.cs"/>
+    <Compile Include="../../BossMod/Integrations/TimelineObservationV1.cs" Link="TimelineObservationV1.cs"/>
+    <Compile Include="../../BossMod/Integrations/PlanOccurrenceObservationV1.cs" Link="PlanOccurrenceObservationV1.cs"/>
+  </ItemGroup>
+</Project>

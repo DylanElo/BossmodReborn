@@ -35,6 +35,7 @@ public sealed class PlanManager : IRotationModuleHost, IDisposable
     private readonly Func<bool>? _rotationSolverActive;
     private bool _lastBossModPresses;
     private bool _lastNativeRangedUtility;
+    private PlanOccurrenceObservationV1.OwnerPolicySample? _occurrencePolicySample;
 
     public static readonly PlannerConfig Config = Service.Config.Get<PlannerConfig>();
     public readonly PlanDatabase Plans;
@@ -144,6 +145,14 @@ public sealed class PlanManager : IRotationModuleHost, IDisposable
         // rebuild modules if needed
         ActiveModules ??= !PlanSuspended && Planner?.Plan != null ? RebuildActiveModules(Planner.Plan.Modules) : [];
 
+        // Capture the routing policy already evaluated above; the read-only observer never calls RSR.
+        _occurrencePolicySample = Planner is { Plan: { } observedPlan } observedExecution && Player is { } observedPlayer
+            ? new(observedExecution.ObservationIdentity, WorldState.Frame.Index, WorldState.Frame.QPC, WorldState.CurrentTime.Ticks,
+                observedExecution.Module.StateMachine.ObservationIdentity, observedExecution.Module.StateMachine.ActivationSequence,
+                observedExecution.Module.StateMachine.TransitionSequence, PlayerSlot, observedPlayer.InstanceID, observedPlayer.SpawnIndex,
+                (uint)observedPlayer.Class, observedPlan.Executor, PlanSuspended, dutyRecorder, _lastBossModPresses, _lastNativeRangedUtility)
+            : null;
+
         // trying to change target or use actions is a waste of cpu cycles during duty recorder playback
         if (dutyRecorder)
         {
@@ -168,6 +177,10 @@ public sealed class PlanManager : IRotationModuleHost, IDisposable
             m.Module.Execute(values, target, estimatedAnimLockDelay, isMoving);
         }
     }
+
+    internal PlanOccurrenceObservationV1.Snapshot ObservePlanOccurrences(Guid providerSession, float lookAheadSeconds)
+        => PlanOccurrenceObservationV1.Capture(providerSession, WorldState, Bossmods.ActiveModule, Planner, PlanSuspended,
+            PlayerSlot, Player, _occurrencePolicySample, lookAheadSeconds);
 
     public Actor? ResolveTargetOverride(StrategyTarget strategy, int param) => _targets.ResolveTargetOverride(strategy, param);
 

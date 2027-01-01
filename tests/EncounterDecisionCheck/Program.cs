@@ -35,6 +35,13 @@ internal static class Program
             EncounterChecks.CheckTimelineObservation();
             return 0;
         }
+        if (args.Length == 1 && args[0] == "--check-plan-occurrence-observation")
+        {
+            BossMod.Service.Config.Initialize();
+            BossMod.Service.LogHandlerDebug = _ => { };
+            EncounterChecks.CheckPlanOccurrenceObservation();
+            return 0;
+        }
         if (args.Length != 0) throw new ArgumentException("Unknown EncounterDecisionCheck arguments");
         return EncounterChecks.Run();
     }
