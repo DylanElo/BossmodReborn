@@ -2,8 +2,11 @@ namespace BossMod.Autorotation;
 
 // to execute a concrete plan for a concrete encounter, we build a "timeline" - for each state we assign a time/duration (which depend both on state machine definition and plan's phase timings)
 // for each action defined by a plan, we define start/end times on that timeline (plus a range of branches in which it might be executed)
-public sealed class PlanExecution
+public sealed partial class PlanExecution
 {
+    // Identifies this compiled plan execution, not its name or persistent plan GUID.
+    public Guid ObservationIdentity { get; } = Guid.NewGuid();
+
     public record struct StateFlag(bool Active, float TransitionIn);
 
     public record class StateData
@@ -19,6 +22,7 @@ public sealed class PlanExecution
 
     public record class EntryData(float WindowStart, float WindowEnd, int BranchID, int NumBranches, StrategyValue Value, StrategyCondition ConditionType, int ConditionParam)
     {
+        internal AuthoredEntrySource Source { get; init; }
         public bool IntersectBranchRange(int branchID, int numBranches) => BranchID < branchID + numBranches && branchID < BranchID + NumBranches;
         public bool IsActive(float t, StateData s) => t >= WindowStart && t <= WindowEnd && IntersectBranchRange(s.BranchID, s.NumBranches);
     }
@@ -334,15 +338,19 @@ public sealed class PlanExecution
     private List<EntryData> BuildEntries(List<Plan.Entry> entries)
     {
         List<EntryData> res = [];
-        foreach (var entry in entries)
+        for (var ordinal = 0; ordinal < entries.Count; ++ordinal)
         {
+            var entry = entries[ordinal];
             if (!entry.Disabled)
             {
                 var s = States.GetValueOrDefault(entry.StateID);
                 if (s != null)
                 {
                     var windowStart = s.EnterTime + Math.Min(s.Duration, entry.TimeSinceActivation);
-                    res.Add(new(windowStart, windowStart + entry.WindowLength, s.BranchID, s.NumBranches, entry.Value, entry.ConditionType, entry.ConditionParam));
+                    res.Add(new(windowStart, windowStart + entry.WindowLength, s.BranchID, s.NumBranches, entry.Value, entry.ConditionType, entry.ConditionParam)
+                    {
+                        Source = new(ordinal, entry.StateID, entry.TimeSinceActivation, entry.WindowLength)
+                    });
                 }
                 else
                 {

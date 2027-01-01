@@ -25,6 +25,8 @@ sealed partial class IPCProvider
             }
             return ToJson(actions);
         });
+        Register("Plan.GetOccurrenceObservationV1", (float lookAheadSeconds) =>
+            ToJson(planner.ObservePlanOccurrences(_timelineObservationSession, lookAheadSeconds)));
         Register("Plan.IsExecutedByBossMod", () => planner.BossModPressesPlannedActions);
 
         var actionsChanged = Event("Plan.ActionsChanged");
