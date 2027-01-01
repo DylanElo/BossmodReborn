@@ -52,6 +52,9 @@ public sealed record class Plan(string Name, Type Encounter)
     public Class Class;
     public int Level;
     public PlanExecutor Executor;
+    // Unknown legacy content may still be displayed, but must not be silently
+    // discarded while automatically combining or persisting startup migrations.
+    internal bool IncompleteMigrationInput;
     public List<float> PhaseDurations = [];
     public List<Module> Modules = [];
     public List<Entry> Targeting = []; // note that Value.Option & Value.Priority are (currently?) ignored
@@ -118,9 +121,12 @@ public class JsonPlanConverter : JsonConverter<Plan>
             Class = GeneratedEnumMetadata.Parse<Class>(jdoc.RootElement.GetProperty(nameof(Plan.Class)).GetString() ?? ""),
             Level = jdoc.RootElement.GetProperty(nameof(Plan.Level)).GetInt32()
         };
-        if (jdoc.RootElement.TryGetProperty(nameof(Plan.Executor), out var jexecutor) && Enum.TryParse<PlanExecutor>(jexecutor.GetString(), out var executor))
+        if (jdoc.RootElement.TryGetProperty(nameof(Plan.Executor), out var jexecutor))
         {
-            res.Executor = executor;
+            if (Enum.TryParse<PlanExecutor>(jexecutor.GetString(), out var executor) && Enum.IsDefined(executor))
+                res.Executor = executor;
+            else
+                res.IncompleteMigrationInput = true;
         }
         foreach (var jd in jdoc.RootElement.GetProperty(nameof(Plan.PhaseDurations)).EnumerateArray())
         {
@@ -131,6 +137,7 @@ public class JsonPlanConverter : JsonConverter<Plan>
             var mt = RotationModuleRegistry.FindType(jm.Name);
             if (mt == null || !RotationModuleRegistry.Modules.TryGetValue(mt, out var md))
             {
+                res.IncompleteMigrationInput = true;
                 Service.Log($"Error while deserializing plan {name} for L{res.Level} {res.Class} encounter {encName}: failed to find module {jm.Name}");
                 continue;
             }
@@ -146,6 +153,7 @@ public class JsonPlanConverter : JsonConverter<Plan>
                         var dTrack = md.Definition.Configs.FindIndex(s => s.InternalName == jd.Name);
                         if (dTrack < 0)
                         {
+                            res.IncompleteMigrationInput = true;
                             Service.Log($"Error while deserializing plan {name} for L{res.Level} {res.Class} encounter {encName}: failed to find track {jd.Name} in module {jm.Name}");
                             continue;
                         }
@@ -160,6 +168,7 @@ public class JsonPlanConverter : JsonConverter<Plan>
                                 };
                                 if (s.Option < 0)
                                 {
+                                    res.IncompleteMigrationInput = true;
                                     Service.Log($"Error while deserializing plan {name} for L{res.Level} {res.Class} encounter {encName}: failed to find option {optionName} in track {jd.Name} in module {jm.Name}");
                                     continue;
                                 }
@@ -179,6 +188,7 @@ public class JsonPlanConverter : JsonConverter<Plan>
                 var iTrack = md.Definition.Configs.FindIndex(s => s.InternalName == jt.Name);
                 if (iTrack < 0)
                 {
+                    res.IncompleteMigrationInput = true;
                     Service.Log($"Error while deserializing plan {name} for L{res.Level} {res.Class} encounter {encName}: failed to find track {jt.Name} in module {jm.Name}");
                     continue;
                 }
@@ -197,6 +207,7 @@ public class JsonPlanConverter : JsonConverter<Plan>
                             };
                             if (t.Option < 0)
                             {
+                                res.IncompleteMigrationInput = true;
                                 Service.Log($"Error while deserializing plan {name} for L{res.Level} {res.Class} encounter {encName}: failed to find option {optionName} in track {jt.Name} in module {jm.Name}");
                                 continue;
                             }
@@ -217,6 +228,7 @@ public class JsonPlanConverter : JsonConverter<Plan>
                             s = new Plan.Entry(ci);
                             break;
                         default:
+                            res.IncompleteMigrationInput = true;
                             Service.Log($"Error while deserializing: unrecognized config type {cfg.GetType()}");
                             continue;
                     }
@@ -232,6 +244,7 @@ public class JsonPlanConverter : JsonConverter<Plan>
             ReadEntryFields(ref s, in jt);
             res.Targeting.Add(s);
         }
+        PlanMigration.Upgrade(res, encName);
         return res;
     }
 

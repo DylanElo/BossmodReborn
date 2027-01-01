@@ -30,26 +30,38 @@ public sealed class PlanDatabase
 
         // first load all actually available plans
         Dictionary<string, Plan> foundPlans = [];
+        var migrationReadSafe = true;
         var serOptions = Serialization.BuildSerializationOptions();
         foreach (var f in _planStore.EnumerateFiles("*.json"))
         {
             try
             {
-                var data = PlanConverter.Schema.Load(f);
-                using var json = data.document;
-                var plan = data.payload.Deserialize<Plan>(serOptions);
+                // Loading a legacy plan must not overwrite it before the complete
+                // store and manifest have been validated.
+                using var json = Serialization.ReadJson(f.FullName);
+                var payload = PlanConverter.Schema.ConvertPayload(json.RootElement, f, out _);
+                var plan = payload.Deserialize<Plan>(serOptions);
                 if (plan != null)
                 {
                     plan.Guid = f.Name[..^5];
                     foundPlans[plan.Guid] = plan;
+                    migrationReadSafe &= !plan.IncompleteMigrationInput;
+                }
+                else
+                {
+                    migrationReadSafe = false;
                 }
             }
             catch (Exception ex)
             {
+                migrationReadSafe = false;
                 Service.Log($"Failed to parse plan '{f.FullName}': {ex}");
             }
         }
 
+        List<(Type module, Class cls)> combined = [];
+        List<(PlanList List, Plan Candidate)> pendingMigrations = [];
+        Dictionary<(Type module, Class cls), string> manifestOrigins = [];
         // now load the manifest, and add referenced plans to the database
         if (_manifestPath.Exists)
         {
@@ -57,27 +69,37 @@ public sealed class PlanDatabase
             {
                 using var json = Serialization.ReadJson(_manifestPath.FullName);
                 var version = json.RootElement.GetProperty("version").GetInt32();
+                if (version != 0)
+                    throw new InvalidDataException($"Unsupported plan manifest version {version}");
                 var payload = json.RootElement.GetProperty("payload");
                 foreach (var enc in payload.EnumerateObject())
                 {
                     var encInfo = BossModuleRegistry.FindByTypeName(enc.Name);
                     if (encInfo == null)
                     {
+                        migrationReadSafe = false;
                         Service.Log($"Error while deserializing plan database: failed to find encounter {enc.Name}");
                         continue;
                     }
 
-                    var encData = Plans[encInfo.ModuleType] = [];
+                    var encData = Plans.GetOrAdd(encInfo.ModuleType);
                     foreach (var cls in enc.Value.EnumerateObject())
                     {
                         var job = GeneratedEnumMetadata.Parse<Class>(cls.Name);
-                        var planList = encData[job] = new();
+                        var planList = new PlanList();
                         planList.SelectedIndex = cls.Value.GetProperty(nameof(PlanList.SelectedIndex)).GetInt32();
-                        foreach (var planRef in cls.Value.GetProperty(nameof(PlanList.Plans)).EnumerateArray())
+                        var refs = cls.Value.GetProperty(nameof(PlanList.Plans));
+                        if (planList.SelectedIndex < -1 || planList.SelectedIndex >= refs.GetArrayLength())
+                        {
+                            migrationReadSafe = false;
+                            planList.SelectedIndex = -1;
+                        }
+                        foreach (var planRef in refs.EnumerateArray())
                         {
                             var planGuid = planRef.GetString() ?? "";
                             if (!foundPlans.Remove(planGuid, out var plan))
                             {
+                                migrationReadSafe = false;
                                 Service.Log($"Error while deserializing plan database: failed to find plan '{planGuid}' for {job} {enc.Name}");
                                 if (planList.SelectedIndex == planList.Plans.Count)
                                 {
@@ -90,6 +112,7 @@ public sealed class PlanDatabase
                             }
                             else if (plan.Encounter != encInfo.ModuleType || plan.Class != job)
                             {
+                                migrationReadSafe = false;
                                 Service.Log($"Error while deserializing plan database: plan '{planGuid}' expected for {job} {enc.Name}, but is actually for {plan.Class} {plan.Encounter.FullName}");
                                 foundPlans[planGuid] = plan; // add back, so that it's added to proper bucket later
                                 if (planList.SelectedIndex == planList.Plans.Count)
@@ -106,11 +129,25 @@ public sealed class PlanDatabase
                                 planList.Plans.Add(plan);
                             }
                         }
+
+                        var key = (encInfo.ModuleType, job);
+                        if (encData.TryGetValue(job, out var existing))
+                        {
+                            CombinePlanLists(existing, planList, manifestOrigins[key], enc.Name, pendingMigrations);
+                            combined.Add(key);
+                            manifestOrigins[key] = encInfo.ModuleType.FullName!;
+                        }
+                        else
+                        {
+                            encData[job] = planList;
+                            manifestOrigins[key] = enc.Name;
+                        }
                     }
                 }
             }
             catch (Exception ex)
             {
+                migrationReadSafe = false;
                 Service.Log($"Failed to parse plan database '{_manifestPath}': {ex}");
             }
         }
@@ -120,6 +157,95 @@ public sealed class PlanDatabase
         {
             Service.Log($"Found plan unreferenced by database: '{plan.Guid}' for {plan.Class} {plan.Encounter.FullName}");
             GetPlans(plan.Encounter, plan.Class).Plans.Add(plan);
+        }
+
+        if (combined.Count > 0)
+        {
+            // Commit once, only after all manifest buckets and the referenced files
+            // have loaded. Never publish a partially migrated manifest.
+            if (migrationReadSafe && TryCommitMigrations(pendingMigrations))
+            {
+                foreach (var (module, cls) in combined)
+                    ListModifed.Fire(module, cls);
+            }
+            else
+            {
+                foreach (var (list, candidate) in pendingMigrations)
+                {
+                    list.Plans.Remove(candidate);
+                    list.SelectedIndex = -1;
+                }
+                Service.Log("[Plan migration] Startup migration not committed; original plans retained");
+            }
+        }
+    }
+
+    private bool TryCommitMigrations(List<(PlanList List, Plan Candidate)> pending)
+    {
+        List<string> published = [];
+        try
+        {
+            foreach (var (_, candidate) in pending)
+            {
+                var path = Path.Combine(_planStore.FullName, candidate.Guid + ".json");
+                WritePlanAtomically(path, candidate, replace: false);
+                published.Add(path);
+            }
+            WriteManifestAtomically();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Service.Log($"[Plan migration] Failed to commit: {ex}");
+            // Only delete newly created files; the original referenced files were
+            // never touched. Failed publication must not create a selected phantom.
+            foreach (var path in published)
+            {
+                try { File.Delete(path); }
+                catch (Exception rollback) { Service.Log($"[Plan migration] Failed to remove newly created file '{path}': {rollback}"); }
+            }
+            return false;
+        }
+    }
+
+    private void CombinePlanLists(PlanList list, PlanList added, string firstOrigin, string secondOrigin, List<(PlanList List, Plan Candidate)> pending)
+    {
+        var previous = pending.FindIndex(p => ReferenceEquals(p.List, list));
+        if (previous >= 0)
+        {
+            list.Plans.Remove(pending[previous].Candidate);
+            pending.RemoveAt(previous);
+            list.Plans.AddRange(added.Plans);
+            list.SelectedIndex = -1;
+            Service.Log("[Plan migration] More than two legacy origins; retained originals without a selection");
+            return;
+        }
+        var first = list.Plans.BoundSafeAt(list.SelectedIndex);
+        var second = added.Plans.BoundSafeAt(added.SelectedIndex);
+        list.Plans.AddRange(added.Plans);
+        if (first != null && second != null)
+        {
+            // A renamed encounter alias is not a second half of DSR. Never concatenate two
+            // same-phase plans or silently turn conflicting explicit owners into Automatic.
+            var firstIsKnights = firstOrigin == PlanMigration.FormerDSRKnights;
+            var knights = firstIsKnights ? first : second;
+            var thordan = firstIsKnights ? second : first;
+            if (!PlanMigration.AreComplementaryDSR(firstOrigin, secondOrigin) || !PlanMigration.CanCombine(knights, thordan))
+            {
+                list.SelectedIndex = -1;
+                Service.Log($"[Plan migration] Two selected plans for {first.Encounter.FullName}/{first.Class}; incompatible origins, levels, modules, defaults, phase durations or owners, retained both without a selection");
+                return;
+            }
+
+            var plan = PlanMigration.Combine(knights, thordan);
+            list.Plans.Add(plan);
+            list.SelectedIndex = list.Plans.Count - 1;
+            pending.Add((list, plan));
+        }
+        else
+        {
+            var selected = first ?? second;
+            list.SelectedIndex = selected != null ? list.Plans.IndexOf(selected) : -1;
         }
     }
 
@@ -131,7 +257,20 @@ public sealed class PlanDatabase
         ListModifed.Fire(encounter, cls);
         try
         {
-            using var fstream = new FileStream(_manifestPath.FullName, FileMode.Create, FileAccess.Write, FileShare.Read);
+            WriteManifestAtomically();
+            Service.Log($"Manifest saved successfully to '{_manifestPath.FullName}'");
+        }
+        catch (Exception ex)
+        {
+            Service.Log($"Failed to write manifest to '{_manifestPath.FullName}': {ex}");
+        }
+    }
+
+    private void WriteManifestAtomically()
+    {
+        WriteAtomically(_manifestPath.FullName, replace: true, temp =>
+        {
+            using var fstream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None);
             using var jwriter = Serialization.WriteJson(fstream);
             jwriter.WriteStartObject();
             jwriter.WriteNumber("version", 0);
@@ -175,11 +314,38 @@ public sealed class PlanDatabase
             }
             jwriter.WriteEndObject();
             jwriter.WriteEndObject();
-            Service.Log($"Manifest saved successfully to '{_manifestPath.FullName}'");
-        }
-        catch (Exception ex)
+            jwriter.Flush();
+            fstream.Flush(true);
+        });
+    }
+
+    private static void WritePlanAtomically(string path, Plan plan, bool replace)
+    {
+        WriteAtomically(path, replace, temp =>
         {
-            Service.Log($"Failed to write manifest to '{_manifestPath.FullName}': {ex}");
+            PlanConverter.Schema.Save(new(temp), jwriter => JsonSerializer.Serialize(jwriter, plan, Serialization.BuildSerializationOptions()));
+            using var stream = new FileStream(temp, FileMode.Open, FileAccess.Write, FileShare.None);
+            stream.Flush(true);
+        });
+    }
+
+    // A same-directory temporary file is fully written before it replaces the
+    // destination. No failed serialization or denied write truncates the old file.
+    private static void WriteAtomically(string path, bool replace, Action<string> write)
+    {
+        var temp = path + ".tmp-" + Guid.NewGuid();
+        try
+        {
+            write(temp);
+            if (replace && File.Exists(path))
+                File.Replace(temp, path, null);
+            else
+                File.Move(temp, path);
+        }
+        finally
+        {
+            if (File.Exists(temp))
+                File.Delete(temp);
         }
     }
 
@@ -233,7 +399,7 @@ public sealed class PlanDatabase
         var filename = $"{_planStore.FullName}/{plan.Guid}.json";
         try
         {
-            PlanConverter.Schema.Save(new(filename), jwriter => JsonSerializer.Serialize(jwriter, plan, Serialization.BuildSerializationOptions()));
+            WritePlanAtomically(filename, plan, replace: true);
             Service.Log($"Plan saved successfully to '{filename}'");
         }
         catch (Exception ex)

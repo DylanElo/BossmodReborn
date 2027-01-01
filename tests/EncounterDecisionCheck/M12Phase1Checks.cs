@@ -36,7 +36,7 @@ internal static partial class EncounterChecks
         using var f = SavageFixture("M12SLindwurm");
         f.EnterState(0, 0);
         Check(f.Module.Info!.PlanLevel == 100, "M12 level 100 planning enabled");
-        Check(IsActive(f, "WTFDIGPositions"), "M12 position hints are active from the pull");
+        Check(IsActive(f, "P1WTFDIGPositions"), "M12 position hints are active from the pull");
         f.StartCast(f.Boss, (uint)P1.AID.TheFixer, 5);
         f.Advance(0);
         Check(f.Module.StateMachine.ActiveState?.ID == 1 && IsActive(f, "TheFixer") && (f.State(1).EndHint & StateMachine.StateHint.Raidwide) != 0,
@@ -187,7 +187,7 @@ internal static partial class EncounterChecks
                 Check(bait.Shape.Check(other.hit, player.Position, bait.Rotation) == (other.hit == hit), $"M12 {side} cone {(other.hit == hit ? "covers" : "misses")} the {other.side}");
             GiveStatus(f, player, (uint)P1.SID.DirectedGrotesquerie, 12, 1);
             CheckSeconds(f, cones.CurrentBaits.Single().Activation, 12, $"M12 {side} cone deadline follows the debuff");
-            f.EventCast(f.Boss, (uint)P1.AID.HemorrhagicProjection);
+            f.EventCast(f.Boss, (uint)P1.AID.HemorrhagicProjectionP1);
             Check(cones.CurrentBaits.Count == 0, $"M12 {side} cone clears on its hit");
         }
     }
@@ -478,7 +478,7 @@ internal static partial class EncounterChecks
         using var f = SavageFixture("M12SLindwurm");
         Move(f, f.Boss, new(100, 80));
         var slayer = (GenericStackSpread)f.Activate(P1N + "MortalSlayer");
-        var positions = f.Activate(P1N + "WTFDIGPositions");
+        var positions = f.Activate(P1N + "P1WTFDIGPositions");
         // purple orbs in the west, so under the role strategy supports go west and DPS east
         (bool tank, bool west)[] orbs = [(true, true), (false, false), (true, true), (false, false), (false, true), (false, false), (false, true), (false, false)];
         for (var i = 0; i < orbs.Length; ++i)
@@ -544,7 +544,7 @@ internal static partial class EncounterChecks
         f.Activate(P1N + "PhagocyteSpotlight");
         f.Activate(P1N + "Act1Assignments");
         var reach = StartReach(f, side);
-        var positions = f.Activate(P1N + "WTFDIGPositions");
+        var positions = f.Activate(P1N + "P1WTFDIGPositions");
         positions.Update();
         BaitPuddles(f, positions, 4, "M12 act 1");
 
@@ -570,7 +570,7 @@ internal static partial class EncounterChecks
         var curtain = (GenericStackSpread)f.Activate(P1N + "CurtainCallSpread");
         foreach (var slot in Everyone)
             GiveStatus(f, Player(f, slot), slot < 4 ? (uint)P1.SID.BurstingGrotesquerie : (uint)P1.SID.RottingFlesh, 20);
-        var positions = f.Activate(P1N + "WTFDIGPositions");
+        var positions = f.Activate(P1N + "P1WTFDIGPositions");
         positions.Update();
         var puddles = BaitPuddles(f, positions, 5, "M12 curtain call");
         if (cardinals)
@@ -588,7 +588,7 @@ internal static partial class EncounterChecks
         var burst = (GenericAOEs)f.Activate(P1N + "Burst");
         var buster = (GenericBaitAway)f.Activate(P1N + "VisceralBurst");
         f.Activate(P1N + "FourthWallFusion");
-        var positions = f.Activate(P1N + "WTFDIGPositions");
+        var positions = f.Activate(P1N + "P1WTFDIGPositions");
         // Blobs down the middle, so each group has to be sent out to its own side. These are not replay positions:
         // with blobs that leave the middle free, the hints put tanks and party almost on top of each other.
         foreach (var (id, position) in new (ulong, WPos)[] { (0x600, new(100, 92)), (0x601, new(100, 108)) })
@@ -613,7 +613,7 @@ internal static partial class EncounterChecks
             house.OnMapEffect(0, cardinals ? 0x00020001u : 0x02000100u);
             house.OnMapEffect(0, 0x00080004);
             var venom = (GenericStackSpread)f.Activate(P1N + "VenomousScourge");
-            var positions = f.Activate(P1N + "WTFDIGPositions");
+            var positions = f.Activate(P1N + "P1WTFDIGPositions");
             var name = cardinals ? "cardinal" : "corner";
             Place(f, WtfdigPartySpots(f, positions, $"M12 {name} venom"));
             venom.Update();
@@ -633,7 +633,7 @@ internal static partial class EncounterChecks
             var split = (GenericBaitAway)f.Activate(P1N + "SplitScourge");
             foreach (var (id, position) in new (ulong, WPos)[] { (0x600, new(90, 90)), (0x601, new(110, 90)) })
                 Timeline(f, Helper(f, id, position, (uint)P1.OID.SnakeHead), 0x11D3);
-            var positions = f.Activate(P1N + "WTFDIGPositions");
+            var positions = f.Activate(P1N + "P1WTFDIGPositions");
             var name = cardinals ? "cardinal" : "corner";
             var spots = WtfdigPartySpots(f, positions, $"M12 {name} snake busters");
             Place(f, spots);
@@ -649,7 +649,7 @@ internal static partial class EncounterChecks
     {
         using var f = SavageFixture("M12SLindwurm");
         var chains = f.Activate(P1N + "CurtainCallChains");
-        var positions = f.Activate(P1N + "WTFDIGPositions");
+        var positions = f.Activate(P1N + "P1WTFDIGPositions");
         var middle = WtfdigPartySpots(f, positions, "M12 before chains");
         Check(middle.All(s => s.AlmostEqual(new(100, 100), 0.1f)), "M12 party gathers in the middle before chains");
         foreach (var slot in new[] { 0, 1, 2, 3 })

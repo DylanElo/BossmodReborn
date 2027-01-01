@@ -1,6 +1,6 @@
 using System.Reflection;
 using BossMod;
-using S2 = BossMod.Dawntrail.Savage.M12S2Lindwurm;
+using S2 = BossMod.Dawntrail.Savage.M12SLindwurm;
 
 // M12S phase 2 Replication 2 with the JP Ushiko strategy (B marker / east is north).
 // Expected values are the JP preset of the Splatoon script M12S_P2_Clones_2 and the Kitten guide's Ushiko diagrams,
@@ -11,12 +11,14 @@ internal static partial class EncounterChecks
     {
         RunGroup("M12S2 Replication 2 Ushiko", () =>
         {
-            var config = Service.Config.Get<S2.M12S2LindwurmConfig>();
-            var (strategy, wtfdig) = (config.Rep2Strategy, config.UseWTFDIG);
-            WithConfig(() => config.Rep2Strategy = S2.Replication2Strategy.Ushiko, () => (config.Rep2Strategy, config.UseWTFDIG) = (strategy, wtfdig), () =>
+            var config = Service.Config.Get<S2.M12SLindwurmConfig>();
+            var (strategy, wtfdig, wtfdigRep2) = (config.Rep2Strategy, config.UseP2WTFDIG, config.WTFDIGReplication2Strategy);
+            WithConfig(() => (config.Rep2Strategy, config.UseP2WTFDIG, config.WTFDIGReplication2Strategy) =
+                (S2.Replication2Strategy.Ushiko, false, S2.M12SLindwurmConfig.WTFDIGReplication2.Default),
+                () => (config.Rep2Strategy, config.UseP2WTFDIG, config.WTFDIGReplication2Strategy) = (strategy, wtfdig, wtfdigRep2), () =>
             {
                 using var f = LindwurmFixture();
-                var hints = f.Activate(M12S2 + "WTFDIGPositions");
+                var hints = f.Activate(M12S2 + "P2WTFDIGPositions");
                 var staging = f.Activate(M12S2 + "Replication2Staging");
                 Actor[] understudies = [.. Everyone.Select(i => Helper(f, 0x500u + (ulong)i, Clock(i, 10), (uint)S2.OID.Understudy))];
                 foreach (var understudy in understudies)
@@ -60,7 +62,8 @@ internal static partial class EncounterChecks
                 Spots("Stack", (108.5f, 97.5f), (106, 95.5f), (106, 104.5f), (106, 104.5f), (108.5f, 102.5f), (106, 104.5f), (106, 95.5f), (106, 95.5f));
                 Spots("Netherwrath", (117.5f, 94.5f), (115.8f, 97.5f), (108, 99.5f), (115.8f, 102.5f), (117.5f, 105.5f), (108, 99.5f), (108, 99.5f), (108, 99.5f));
 
-                config.UseWTFDIG = true;
+                config.UseP2WTFDIG = true;
+                Check(config.Replication2 == S2.Replication2Strategy.Ushiko, "Ushiko stays effective when enabling P2 WTFDIG");
                 Check(Everyone.All(slot => WtfdigSpots(f, hints, slot).Length == 0), "Ushiko: the WTFDIG option adds no spots from another strategy");
             });
         });

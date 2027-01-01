@@ -1,6 +1,6 @@
 using BossMod;
 using BossMod.Components;
-using S2 = BossMod.Dawntrail.Savage.M12S2Lindwurm;
+using S2 = BossMod.Dawntrail.Savage.M12SLindwurm;
 
 // M12S phase 2 Replication 2: clone tethers, what each tether holder gets, and the reenactment.
 // Roles are the module's default (DN) preset; this is not a claim about which strategy a group uses.

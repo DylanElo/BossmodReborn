@@ -88,6 +88,9 @@ internal static partial class EncounterChecks
         RunGroup("M10 decisions", () => CheckM10());
         RunGroup("Observed timing decisions", () => CheckRemainingTiming());
         RunGroup("Plan migration", () => CheckPlanMigration());
+        RunGroup("M12 shared config migration", CheckM12SharedConfigMigration);
+        RunGroup("Renamed P2 plan selection", CheckRenamedPlanSelection);
+        RunGroup("Startup plan migration safety", CheckStartupPlanMigrationSafety);
         RunGroup("FRU decisions", () => CheckFRU());
         RunGroup("Plan windows across phases", () => CheckPlanPhases());
         RunGroup("Versioned timeline observation", CheckTimelineObservation);
