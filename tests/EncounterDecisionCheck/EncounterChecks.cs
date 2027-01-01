@@ -90,6 +90,7 @@ internal static partial class EncounterChecks
         RunGroup("Plan migration", () => CheckPlanMigration());
         RunGroup("FRU decisions", () => CheckFRU());
         RunGroup("Plan windows across phases", () => CheckPlanPhases());
+        RunGroup("Versioned timeline observation", CheckTimelineObservation);
         RunGroup("Savage JP role spots", () => CheckSavageRoleSpots());
         var assembly = typeof(BossModule).Assembly.Location;
         Console.WriteLine($"PASS {_passed} assertions against production encounter code; assembly {assembly}");

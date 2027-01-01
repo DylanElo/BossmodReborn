@@ -9,8 +9,12 @@ sealed partial class IPCProvider
 
     private readonly record struct UpcomingState(uint StateID, string Name, string[] EndHints, float Duration, float EndsIn);
 
+    private readonly Guid _timelineObservationSession = Guid.NewGuid();
+
     private void RegisterTimeline(PlanManager planner)
     {
+        Register("Timeline.GetObservationV1", (ulong actorInstanceID, float lookAheadSeconds) =>
+            ToJson(TimelineObservationV1.Capture(_timelineObservationSession, _bossmod.WorldState, _bossmod.ActiveModule, actorInstanceID, lookAheadSeconds)));
         RegisterTransition("Timeline.NextRaidwideIn", StateMachine.StateHint.Raidwide);
         RegisterTransition("Timeline.NextTankbusterIn", StateMachine.StateHint.Tankbuster);
         RegisterTransition("Timeline.NextKnockbackIn", StateMachine.StateHint.Knockback);

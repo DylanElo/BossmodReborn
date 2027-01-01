@@ -1,0 +1,25 @@
+# Timeline observation V1 (additive read-only IPC)
+
+Endpoint: `BossModReborn.Timeline.GetObservationV1(ulong actorInstanceID, float lookAheadSeconds) -> string` (JSON). Existing Timeline and Plan endpoints and all authored transition conditions remain unchanged. V1 is a separate versioned endpoint; check SchemaVersion before consuming. No rotation consumer is introduced here.
+
+## Observed facts and identity
+- Snapshot clock: ObservationTick, FrameQpc, QpcFrequency, WorldFrameTimestampTicks, ProviderSession. These are BMR's world-state frame values, not the caller wall clock. Interpret integer ticks/IDs without floating-point rounding. ProviderSession identifies an IPC provider lifetime; a new session invalidates prior observations.
+- Request actor instance 0 to observe the player's current recorded target; a nonzero request is exact. PlayerTargetInstanceID and RequestedActorInstanceID identify these independently. RequestedActor is null if the exact instance is absent from the object table, not a fallback to the primary boss. Module.PrimaryActorInstanceID/OID describe module identity; ObservedPrimaryActor is a separate present-object observation and becomes null when the cached primary is removed/replaced.
+- Actor evidence is raw targetability, death, destruction, ally, HP, OID/instance/spawn identity. Targetable alone is not an admission certificate: range, relevant target, invulnerability, actor changes and game/action admission are separate.
+- ObservedCast is only the actor's current cast record. Reported elapsed/total/remaining, action type/ID, target ID, interruptible and EventHappened describe that record. They do not assert a hit, a hard kill/targetability deadline, or identify an enrage from the cast's name.
+- Availability distinguishes NoActiveModule, InactiveStateMachine and ActiveState. A missing module/actor/forecast is real negative evidence to revoke stale caches. StateMachineIdentity is per instance; ActivationSequence increments on Start, TransitionSequence on observed state transitions (including same-frame/reentry). StateFrameAligned compares state machine update timestamp with world observation timestamp. For lifecycle, key on provider + state-machine identity, activation sequence, phase and transition sequence; do not reuse an old estimate when any of those change. Do not use a numeric state ID alone.
+
+## Authored forecasts
+NominalForecast is always null without an active state. Entries carry authored state duration, end-hint flags, branch successor count/IDs, timing quality ("AuthoredEstimate" or "Unknown") and nullable estimated starts/ends. The current entry has no future start ETA. All times are relative to the BMR world frame, conditional on observed active state and the same linear chain. PhaseConditionMayInterrupt means a phase predicate can cut that chain early. No forecasting across a phase boundary, unresolved branch, state graph cycle, invalid duration, stale state update, or overdue current state. An overdue current state's signed CurrentNominalRemainingSeconds remains diagnostic; EstimatedEndsIn is null, and no downstream ETAs are exposed. Lookahead is bounded to [0,120] seconds (nonfinite => 0); current entry retained, later entries included only when nominal start <= horizon. At most 64 entries and 16 successor IDs per entry; SuccessorCount discloses truncation. StopReason describes the traversal cut, not the reason a fight is over. In particular EndOfStateChain never means final encounter defeat.
+
+Generic builder metadata marks states created by Targetable as PrimaryActor, and ActorTargetable as DynamicActor, with expected targetability and minimum check delay. No actor selector callback executes for an observation. A dynamic selector's eventual binding is unknown, so V1 supplies **no actor-instance-specific future targetability deadline**. Even a primary declaration is conditional nominal metadata, not a guaranteed transition/event. Global downtime or vulnerability hints are authored annotations, not proofs for every actor. Cast countdowns, HP changes and targetability forecasts must remain independent facts.
+
+## Validation
+
+```powershell
+dotnet build -c Release BossMod/BossModReborn.csproj
+dotnet run --project tests/EncounterDecisionCheck -c Release -- --check-timeline-observation
+dotnet run --project tests/EncounterDecisionCheck -c Release
+```
+
+The focused check uses the actual builder, actor world operations, state transitions, and production observation producer with synthetic phase structure. It checks stale/current/overdue estimates, absence and reset/replacement identity, same-frame transition, raw cast facts, targetability declaration scope and unchanged predicate execution, bounded branch/cycle/invalid-horizon behavior, detached actor evidence and actual JSON nulls. It also runs inside the existing EncounterDecisionCheck gate. Native IPC registration compiles but is not a live transport test. No existing encounter is assigned new targetability hints or a hard deadline by this change.

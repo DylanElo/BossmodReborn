@@ -472,14 +472,19 @@ public class StateMachineBuilder(BossModule module)
     {
         var state = SimpleState(id, delay, name);
         state.Raw.Comment = targetable ? "Targetable" : "Untargetable";
+        // Do not evaluate actorAcc for observation; arbitrary accessors may bind a future actor.
+        state.Raw.TargetabilityHint = new(StateMachine.TargetabilitySubject.DynamicActor, targetable, checkDelay);
         state.Raw.Update = timeSinceTransition => timeSinceTransition >= checkDelay && actorAcc()?.IsTargetable == targetable ? 0 : -1;
         return state;
     }
 
     // create a state triggered by a primary actor becoming (un)targetable; automatically sets downtime begin/end flag
     public State Targetable(uint id, bool targetable, float delay, string name = "", float checkDelay = default)
-        => ActorTargetable(id, () => Module.PrimaryActor, targetable, delay, name, checkDelay)
-            .SetHint(targetable ? StateMachine.StateHint.DowntimeEnd : StateMachine.StateHint.DowntimeStart);
+    {
+        var state = ActorTargetable(id, () => Module.PrimaryActor, targetable, delay, name, checkDelay);
+        state.Raw.TargetabilityHint = new(StateMachine.TargetabilitySubject.PrimaryActor, targetable, checkDelay);
+        return state.SetHint(targetable ? StateMachine.StateHint.DowntimeEnd : StateMachine.StateHint.DowntimeStart);
+    }
 
     protected bool AllDeadOrDestroyed(uint[] enemies)
     {
