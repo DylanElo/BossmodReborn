@@ -1,0 +1,88 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$BuildDirectory,
+    [Parameter(Mandatory)][string]$DalamudArchive,
+    [Parameter(Mandatory)][string]$EvidenceDirectory,
+    [Parameter(Mandatory)][ValidateSet('no-game-data','actual-game-data')][string]$DataProfile,
+    [string]$Sqpack
+)
+$ErrorActionPreference='Stop'
+$PSNativeCommandUseErrorActionPreference=$false
+. "$PSScriptRoot/ReleaseEvidence.ps1"
+$root=(Resolve-Path "$PSScriptRoot/../..").Path
+$dir=(Resolve-Path -LiteralPath $BuildDirectory).Path
+$dll=Join-Path $dir 'BossModReborn.dll'
+$dalamudDir=Join-Path $env:APPDATA 'XIVLauncher/addon/Hooks/dev'
+$required=@('EncounterDecisionCheck','test-copy-hash','data-profile')
+$mandatory=@('BossModReborn.dll','BossModReborn.json','BossModReborn.pdb','RebornMaterial.dll')
+# Preserve existing release payload allowlist; fail if a required file is absent.
+$names=@(Get-ChildItem -LiteralPath $dir -File |
+    Where-Object { $_.Name -like 'BossModReborn.*' -or $_.Name -in 'RebornMaterial.dll','PInvoke.User32.dll' } |
+    Select-Object -ExpandProperty Name)
+foreach($name in $mandatory){
+    if($name -cnotin $names){throw "Required BossMod release artifact missing: $name"}
+}
+if ((Test-Path -LiteralPath $EvidenceDirectory) -and @(Get-ChildItem -LiteralPath $EvidenceDirectory -Force).Count) {
+    throw 'Evidence directory must be empty'
+}
+$evidence=(New-Item -ItemType Directory -Force -Path $EvidenceDirectory).FullName
+$gateReceipt=Join-Path $evidence 'gate-receipt.json'
+$results=[System.Collections.Generic.List[object]]::new()
+$oldSqpack=$env:BMR_SQPACK
+$oldDependencies=$env:BMR_DEPENDENCIES
+try{
+    if($DataProfile -eq 'actual-game-data'){
+        if(!$Sqpack -or !(Test-Path -LiteralPath (Join-Path $Sqpack 'ffxiv/000000.win32.index') -PathType Leaf)){
+            throw 'Actual game-data profile requires explicit sqpack directory containing ffxiv/000000.win32.index'
+        }
+        $env:BMR_SQPACK=(Resolve-Path -LiteralPath $Sqpack).Path
+    }else{
+        if($Sqpack){throw 'Do not supply Sqpack in no-game-data profile'}
+        $env:BMR_SQPACK=Join-Path $evidence '__deliberately_missing_sqpack__'
+        if(Test-Path -LiteralPath $env:BMR_SQPACK){throw 'No-game-data sentinel unexpectedly exists'}
+    }
+    $env:BMR_DEPENDENCIES=(Resolve-Path -LiteralPath $dalamudDir).Path
+    Push-Location $root
+    try{
+        $snapshot=New-ReleaseSnapshot $root $dir $names 'BossModReborn.dll' $DalamudArchive $DataProfile
+        Write-ReleaseJson (Join-Path $evidence 'build-snapshot.json') $snapshot
+        $log=Join-Path $evidence 'EncounterDecisionCheck.log'
+        & dotnet run --project tests/EncounterDecisionCheck -c Release "-p:BmrDll=$dll" "-p:DalamudDir=$dalamudDir" 2>&1 |
+            Tee-Object -FilePath $log
+        $code=$LASTEXITCODE
+        $results.Add([ordered]@{name='EncounterDecisionCheck';exitCode=$code;log=(Get-ReleaseFileRecord $log)})
+        if($code -ne 0){throw "EncounterDecisionCheck failed (exit $code)"}
+        $lines=@(Get-Content -LiteralPath $log)
+        $reported=@($lines | Where-Object {$_ -match '^SHA256 [0-9A-Fa-f]{64}$'})
+        $assertionLines=@($lines|Where-Object {$_ -match '^PASS [1-9][0-9]* assertions against production encounter code; assembly '})
+        $copy=Join-Path $root 'tests/EncounterDecisionCheck/bin/Release/net10.0-windows10.0.26100.0/BossModReborn.dll'
+        $testCopy=Get-ReleaseFileRecord $copy
+        if($assertionLines.Count -ne 1 -or $reported.Count -ne 1 -or ($reported[0] -split ' ')[1].ToUpperInvariant() -cne $snapshot.testedDllSha256 -or
+            $testCopy.sha256 -cne $snapshot.testedDllSha256 -or @($lines | Where-Object {$_ -ceq 'FAILED GROUPS 0'}).Count -ne 1){
+            throw 'The test loaded a different DLL, stale test copy, or did not complete all groups'
+        }
+        $results.Add([ordered]@{name='test-copy-hash';exitCode=0;testedSha256=$testCopy.sha256;assertions=[int](($assertionLines[0] -split ' ')[1])})
+        $noData=[bool](@($lines | Where-Object { $_ -like 'NOTE running without game data*' }).Count)
+        if(($DataProfile -eq 'no-game-data') -ne $noData){throw "Encounter data profile mismatched: expected $DataProfile"}
+        $results.Add([ordered]@{name='data-profile';exitCode=0;profile=$DataProfile})
+        $gate=New-ReleaseGateResult $snapshot $required ($results.ToArray())
+        Write-ReleaseJson $gateReceipt $gate
+        Assert-ReleaseFileSnapshot $dir @($snapshot.files)
+        # Package exactly the files already tested; outside the build directory, never include the ZIP itself.
+        $package=Join-Path $evidence 'latest.zip'
+        $paths=@($snapshot.files | ForEach-Object {Join-Path $dir $_.name})
+        Compress-Archive -LiteralPath $paths -DestinationPath $package
+        $manifest=Complete-ReleaseEvidence $root $dir $package $snapshot $gate $required $gateReceipt
+        if($DataProfile -eq 'actual-game-data'){
+            $manifest['gameDataIndex']=(Get-ReleaseFileRecord (Join-Path $env:BMR_SQPACK 'ffxiv/000000.win32.index'))
+        }
+        Write-ReleaseJson (Join-Path $evidence 'release-manifest.json') $manifest
+        Write-Host "Validated $DataProfile package SHA256 $($manifest.package.sha256)"
+    }finally{Pop-Location}
+}catch{
+    Write-ReleaseJson (Join-Path $evidence 'failure.json') ([ordered]@{error=$_.Exception.Message;gates=$results.ToArray()})
+    throw
+}finally{
+    $env:BMR_SQPACK=$oldSqpack
+    $env:BMR_DEPENDENCIES=$oldDependencies
+}
