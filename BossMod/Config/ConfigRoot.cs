@@ -27,6 +27,7 @@ public sealed class ConfigRoot
     private readonly Lock _lock = new();
     private readonly Dictionary<ConfigNode, ConfigNodeState> _byNode = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<string, ConfigNodeState> _byKey = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ConfigNodeState> _byFormerKey = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ConfigNodeState> _byTypeName = new(StringComparer.Ordinal);
     private readonly List<ConfigNodeState> _states = [];
     private readonly SortedDictionary<string, string> _unknownNodes = new(StringComparer.Ordinal);
@@ -67,6 +68,13 @@ public sealed class ConfigRoot
         GeneratedRegistries.RegisterConfigNodes((type, node) => defaults[type] = node);
         GeneratedRegistries.RegisterConfigNodes((type, node) => RegisterNode(type, node, defaults[type]));
         _states.Sort(static (a, b) => string.CompareOrdinal(a.Key, b.Key));
+        foreach (var former in _byFormerKey.Keys)
+        {
+            if (_byKey.ContainsKey(former))
+            {
+                throw new InvalidOperationException($"Config node '{_byFormerKey[former].Key}' lists '{former}' as a former key, but it is still in use");
+            }
+        }
     }
 
     private void RegisterNode(Type type, ConfigNode node, ConfigNode defaults)
@@ -80,6 +88,11 @@ public sealed class ConfigRoot
         if (state.Version - 1 != ConfigMigrations.Count(state.Key))
         {
             throw new InvalidOperationException($"Config node '{state.Key}' is version {state.Version} but has {ConfigMigrations.Count(state.Key)} migration steps");
+        }
+
+        foreach (var former in state.Meta.Former)
+        {
+            _byFormerKey.Add(former, state);
         }
 
         _states.Add(state);
@@ -255,6 +268,17 @@ public sealed class ConfigRoot
                 case "Nodes" when prop.Value.ValueKind == JsonValueKind.Object:
                     foreach (var jnode in prop.Value.EnumerateObject())
                     {
+                        if (_byFormerKey.TryGetValue(jnode.Name, out var state) && !LoadNode(state, jnode.Value, formerKey: true))
+                        {
+                            (failed ??= []).Add(jnode.Name);
+                        }
+                    }
+                    foreach (var jnode in prop.Value.EnumerateObject())
+                    {
+                        if (_byFormerKey.ContainsKey(jnode.Name))
+                        {
+                            continue;
+                        }
                         if (!_byKey.TryGetValue(jnode.Name, out var state))
                         {
                             _unknownNodes[jnode.Name] = ConfigValues.Compact(jnode.Value);
@@ -278,7 +302,7 @@ public sealed class ConfigRoot
         }
     }
 
-    private bool LoadNode(ConfigNodeState state, JsonElement jnode)
+    private bool LoadNode(ConfigNodeState state, JsonElement jnode, bool formerKey = false)
     {
         try
         {
@@ -299,7 +323,7 @@ public sealed class ConfigRoot
                 var node = System.Text.Json.Nodes.JsonNode.Parse(jnode.GetRawText())!;
                 for (var ver = Math.Max(1, version); ver < state.Version; ++ver)
                 {
-                    node = ConfigMigrations.Run(state.Key, ver, node);
+                    node = ConfigMigrations.Run(state.Key, ver, node, version, formerKey);
                 }
                 migrated = JsonDocument.Parse(node.ToJsonString());
                 jnode = migrated.RootElement;
@@ -709,10 +733,10 @@ public sealed class ConfigRoot
         }
 
         var nodeKey = path[..dot];
-        var name = path[(dot + 1)..];
+        var name = FormerM12P2Field(nodeKey, path[(dot + 1)..]);
         foreach (var state in _states)
         {
-            if (!state.Key.Equals(nodeKey, StringComparison.OrdinalIgnoreCase))
+            if (!state.HasKey(nodeKey))
             {
                 continue;
             }
@@ -1062,6 +1086,13 @@ public sealed class ConfigRoot
         return result;
     }
 
+    private static bool FormerM12P2(string node) => node.Equals("encounter.m12s2lindwurm", StringComparison.OrdinalIgnoreCase)
+        || node.Equals("M12S2LindwurmConfig", StringComparison.OrdinalIgnoreCase)
+        || node.Equals("BossMod.Dawntrail.Savage.M12S2Lindwurm.M12S2LindwurmConfig", StringComparison.OrdinalIgnoreCase);
+
+    private static string FormerM12P2Field(string node, string field)
+        => FormerM12P2(node) && field.Equals("UseWTFDIG", StringComparison.OrdinalIgnoreCase) ? "UseP2WTFDIG" : field;
+
     private bool ResolveLegacy(ReadOnlySpan<string> args, List<string> result, out ConfigSetting setting)
     {
         setting = default;
@@ -1076,7 +1107,8 @@ public sealed class ConfigRoot
         foreach (var state in _states)
         {
             var name = state.Node.GetType().Name;
-            if (name.Equals(args[0], StringComparison.OrdinalIgnoreCase) || state.Key.Equals(args[0], StringComparison.OrdinalIgnoreCase))
+            if (name.Equals(args[0], StringComparison.OrdinalIgnoreCase) || state.HasKey(args[0])
+                || FormerM12P2(args[0]) && state.Key.Equals("encounter.m12slindwurm", StringComparison.OrdinalIgnoreCase))
             {
                 selected = state;
                 break;
@@ -1110,17 +1142,18 @@ public sealed class ConfigRoot
             return false;
         }
 
+        var requestedField = FormerM12P2Field(args[0], args[1]);
         var exact = -1;
         List<int> partial = [];
         for (var i = 0; i < selected.Fields.Length; ++i)
         {
             var name = selected.Fields[i].Name;
-            if (name.Equals(args[1], StringComparison.OrdinalIgnoreCase))
+            if (name.Equals(requestedField, StringComparison.OrdinalIgnoreCase))
             {
                 exact = i;
                 break;
             }
-            if (name.Contains(args[1], StringComparison.OrdinalIgnoreCase))
+            if (name.Contains(requestedField, StringComparison.OrdinalIgnoreCase))
             {
                 partial.Add(i);
             }

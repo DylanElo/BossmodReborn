@@ -1,13 +1,13 @@
 using BossMod;
 using BossMod.Components;
-using S2 = BossMod.Dawntrail.Savage.M12S2Lindwurm;
+using S2 = BossMod.Dawntrail.Savage.M12SLindwurm;
 
 // M12S phase 2: state wiring, Replication 1, the tankbusters and the Idyllic Dream hazards.
 // Expected shapes, targets and timings are what the module does today, not verified against the fight.
 // Timings counted from a cast include the 0.3s the module adds for when a cast really resolves.
 internal static partial class EncounterChecks
 {
-    private const string M12S2 = "BossMod.Dawntrail.Savage.M12S2Lindwurm.";
+    private const string M12S2 = "BossMod.Dawntrail.Savage.M12SLindwurm.";
 
     private static Fixture LindwurmFixture() => SavageFixture("M12S2TheLindwurm");
 

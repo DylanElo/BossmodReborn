@@ -1,6 +1,6 @@
 using BossMod;
 using BossMod.Components;
-using S2 = BossMod.Dawntrail.Savage.M12S2Lindwurm;
+using S2 = BossMod.Dawntrail.Savage.M12SLindwurm;
 
 // M12S phase 2 Idyllic Dream: who holds what, when each clone mechanic is due, and where it is replayed.
 internal static partial class EncounterChecks

@@ -50,6 +50,8 @@ public sealed class PlanDatabase
             }
         }
 
+        List<(Type module, Class cls)> combined = [];
+        Dictionary<(Type module, Class cls), string> manifestOrigins = [];
         // now load the manifest, and add referenced plans to the database
         if (_manifestPath.Exists)
         {
@@ -67,11 +69,11 @@ public sealed class PlanDatabase
                         continue;
                     }
 
-                    var encData = Plans[encInfo.ModuleType] = [];
+                    var encData = Plans.GetOrAdd(encInfo.ModuleType);
                     foreach (var cls in enc.Value.EnumerateObject())
                     {
                         var job = GeneratedEnumMetadata.Parse<Class>(cls.Name);
-                        var planList = encData[job] = new();
+                        var planList = new PlanList();
                         planList.SelectedIndex = cls.Value.GetProperty(nameof(PlanList.SelectedIndex)).GetInt32();
                         foreach (var planRef in cls.Value.GetProperty(nameof(PlanList.Plans)).EnumerateArray())
                         {
@@ -106,6 +108,19 @@ public sealed class PlanDatabase
                                 planList.Plans.Add(plan);
                             }
                         }
+
+                        var key = (encInfo.ModuleType, job);
+                        if (encData.TryGetValue(job, out var existing))
+                        {
+                            CombinePlanLists(existing, planList, manifestOrigins[key], enc.Name);
+                            combined.Add(key);
+                            manifestOrigins[key] = encInfo.ModuleType.FullName!;
+                        }
+                        else
+                        {
+                            encData[job] = planList;
+                            manifestOrigins[key] = enc.Name;
+                        }
                     }
                 }
             }
@@ -120,6 +135,39 @@ public sealed class PlanDatabase
         {
             Service.Log($"Found plan unreferenced by database: '{plan.Guid}' for {plan.Class} {plan.Encounter.FullName}");
             GetPlans(plan.Encounter, plan.Class).Plans.Add(plan);
+        }
+
+        foreach (var (module, cls) in combined)
+        {
+            ModifyManifest(module, cls);
+        }
+    }
+
+    private void CombinePlanLists(PlanList list, PlanList added, string firstOrigin, string secondOrigin)
+    {
+        var first = list.Plans.BoundSafeAt(list.SelectedIndex);
+        var second = added.Plans.BoundSafeAt(added.SelectedIndex);
+        list.Plans.AddRange(added.Plans);
+        if (first != null && second != null)
+        {
+            // A renamed encounter alias is not a second half of DSR. Never concatenate two
+            // same-phase plans or silently turn conflicting explicit owners into Automatic.
+            if (!PlanMigration.AreComplementaryDSR(firstOrigin, secondOrigin) || first.Executor != second.Executor)
+            {
+                list.SelectedIndex = -1;
+                Service.Log($"[Plan migration] Two selected plans for {first.Encounter.FullName}/{first.Class}; retained both without selecting a combined plan");
+                return;
+            }
+            var firstIsKnights = firstOrigin == PlanMigration.FormerDSRKnights;
+            var plan = PlanMigration.Combine(firstIsKnights ? first : second, firstIsKnights ? second : first);
+            SavePlan(plan);
+            list.Plans.Add(plan);
+            list.SelectedIndex = list.Plans.Count - 1;
+        }
+        else
+        {
+            var selected = first ?? second;
+            list.SelectedIndex = selected != null ? list.Plans.IndexOf(selected) : -1;
         }
     }
 

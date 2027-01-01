@@ -1,6 +1,6 @@
 using BossMod;
 using BossMod.Components;
-using S2 = BossMod.Dawntrail.Savage.M12S2Lindwurm;
+using S2 = BossMod.Dawntrail.Savage.M12SLindwurm;
 
 // M12S phase 2 Blood Mana: which shapes each black hole takes in which wave, and what they then fire.
 internal static partial class EncounterChecks

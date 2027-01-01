@@ -4,7 +4,7 @@ using M9 = BossMod.Dawntrail.Savage.M09SVampFatale;
 using M10 = BossMod.Dawntrail.Savage.M10STheXtremes;
 using M11 = BossMod.Dawntrail.Savage.M11STheTyrant;
 using M12 = BossMod.Dawntrail.Savage.M12SLindwurm;
-using S2 = BossMod.Dawntrail.Savage.M12S2Lindwurm;
+using S2 = BossMod.Dawntrail.Savage.M12SLindwurm;
 
 internal static partial class EncounterChecks
 {
@@ -46,7 +46,7 @@ internal static partial class EncounterChecks
             Check(!new M10.M10STheXtremesConfig().UseWTFDIG, "M10S position hints default off");
             Check(!new M11.M11STheTyrantConfig().UseWTFDIG, "M11S position hints default off");
             Check(!new M12.M12SLindwurmConfig().UseWTFDIG, "M12S position hints default off");
-            Check(!new S2.M12S2LindwurmConfig().UseWTFDIG, "M12S phase 2 position hints default off");
+            Check(!new S2.M12SLindwurmConfig().UseP2WTFDIG, "M12S phase 2 position hints default off");
         });
 
         RunGroup("Savage navigation (M9S Ultrasonic cells)", () =>
@@ -97,10 +97,10 @@ internal static partial class EncounterChecks
         RunGroup("Savage navigation (M12S phase 2 clone tethers)", () =>
         {
             using var f = LindwurmFixture();
-            var hints = f.Activate("BossMod.Dawntrail.Savage.M12S2Lindwurm.WTFDIGPositions");
+            var hints = f.Activate("BossMod.Dawntrail.Savage.M12SLindwurm.P2WTFDIGPositions");
             var (_, _, clones) = SpawnReplication2(f, Rep2Holders);
-            var config = Service.Config.Get<S2.M12S2LindwurmConfig>();
-            var spots = OptInSpots(f, hints, on => config.UseWTFDIG = on);
+            var config = Service.Config.Get<S2.M12SLindwurmConfig>();
+            var spots = OptInSpots(f, hints, on => config.UseP2WTFDIG = on);
             // Each player is sent to their own clone, 1.5y inside it: cone NE, stack E, defamation SE and SW, stack W, cone NW.
             (int slot, int clone)[] expected = [(1, 0), (2, 1), (3, 2), (5, 3), (6, 4), (7, 5)];
             foreach (var (slot, clone) in expected)

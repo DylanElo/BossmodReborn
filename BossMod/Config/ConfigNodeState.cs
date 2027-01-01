@@ -24,6 +24,8 @@ internal sealed class ConfigNodeState
     public string Key => Meta.Key;
     public int Version => Meta.Version;
 
+    public bool HasKey(string key) => Key.Equals(key, StringComparison.OrdinalIgnoreCase) || Array.Exists(Meta.Former, former => former.Equals(key, StringComparison.OrdinalIgnoreCase));
+
     public ConfigNodeState(ConfigNode node, ConfigNode defaults)
     {
         Node = node;
@@ -280,16 +282,17 @@ internal static class ConfigValues
 
 internal static class ConfigMigrations
 {
-    public delegate JsonNode Step(JsonNode node);
+    public delegate JsonNode Step(JsonNode node, int originalVersion, bool formerKey);
 
     private static readonly Dictionary<string, Step[]> _steps = new()
     {
-        ["ai"] = [AI.AIPresetMigration.Run]
+        ["ai"] = [(node, _, _) => AI.AIPresetMigration.Run(node)],
+        ["encounter.m12slindwurm"] = [Dawntrail.Savage.M12SLindwurm.M12SLindwurmConfigMigration.Run, Dawntrail.Savage.M12SLindwurm.M12SLindwurmConfigMigration.RunUnifiedV2]
     };
 
-    public static JsonNode Run(string key, int fromVersion, JsonNode node)
+    public static JsonNode Run(string key, int fromVersion, JsonNode node, int originalVersion, bool formerKey)
         => _steps.TryGetValue(key, out var steps) && fromVersion - 1 < steps.Length
-            ? steps[fromVersion - 1](node)
+            ? steps[fromVersion - 1](node, originalVersion, formerKey)
             : throw new InvalidOperationException($"No migration for '{key}' from version {fromVersion}");
 
     public static int Count(string key) => _steps.TryGetValue(key, out var steps) ? steps.Length : 0;
