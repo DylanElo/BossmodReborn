@@ -12,6 +12,8 @@ permissions:
 jobs:
   EncounterDecisionCheck:
     runs-on: windows-latest
+    env:
+      DALAMUD_ARCHIVE_SHA256: "${{ vars.DALAMUD_ARCHIVE_SHA256 }}"
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v7
@@ -21,15 +23,39 @@ jobs:
       - name: Set up .NET
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '10.0.404'
 
-      - name: Download Dalamud Latest
+      - name: Verify release evidence helpers
+        shell: pwsh
         run: |
-          Invoke-WebRequest -Uri https://goatcorp.github.io/dalamud-distrib/latest.zip -OutFile latest.zip
-          Expand-Archive -Force latest.zip -DestinationPath "$env:AppData\XIVLauncher\addon\Hooks\dev"
+          ./tools/verification/Test-ReleaseEvidence.ps1
+          ./tools/verification/Test-ReleaseEntrypoint.ps1 -Plugin BMR
+
+      - name: Download and verify Dalamud archive
+        shell: pwsh
+        run: |
+          . ./tools/verification/ReleaseEvidence.ps1
+          $archive = Join-Path $env:RUNNER_TEMP "dalamud-latest.zip"
+          Invoke-WebRequest -Uri https://goatcorp.github.io/dalamud-distrib/latest.zip -OutFile $archive
+          $observed = Assert-DalamudArchive $archive
+          Write-Host "Dalamud archive SHA256 $($observed.archive.sha256) ($($observed.pinSource))"
+          Expand-Archive -Force $archive -DestinationPath "$env:AppData/XIVLauncher/addon/Hooks/dev"
+          "DALAMUD_ARCHIVE=$archive" | Out-File -Append -FilePath $env:GITHUB_ENV
+
+      - name: Restore locked NuGet Packages
+        run: dotnet restore --locked-mode BossMod/BossModReborn.csproj
 
       - name: Build Plugin
-        run: dotnet build -c Release BossMod/BossModReborn.csproj
+        run: dotnet build --no-restore -c Release BossMod/BossModReborn.csproj
 
-      - name: Run Encounter Decision Checks
-        run: dotnet run --project tests/EncounterDecisionCheck -c Release -p:BmrDll=${{ github.workspace }}/BossMod/bin/Release/BossModReborn.dll
+      - name: Test exact native DLL (explicit no-game-data profile)
+        shell: pwsh
+        run: ./tools/verification/Invoke-EncounterReleaseChecks.ps1 -BuildDirectory BossMod/bin/Release -DalamudArchive $env:DALAMUD_ARCHIVE -EvidenceDirectory (Join-Path $env:RUNNER_TEMP 'bmr-release-evidence') -DataProfile no-game-data
+
+      - name: Upload tested artifact and evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bmr-no-game-data-evidence
+          path: "${{ runner.temp }}/bmr-release-evidence/"
+          if-no-files-found: error
