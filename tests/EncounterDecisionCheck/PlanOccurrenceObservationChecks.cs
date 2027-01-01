@@ -1,11 +1,10 @@
 using System.Text.Json;
 using BossMod;
 using BossMod.Autorotation;
+using OccurrenceCast = BossMod.Dawntrail.Savage.M11STheTyrant.AID;
 
 internal static partial class EncounterChecks
 {
-    private enum OccurrenceCast : uint { TwoWayFireballStart = 47037, FourWayFireballStart = 46170 }
-
     // Full compiled-plugin counterpart to the lightweight linked-source check. The
     // encounter is an isolated public-state slice, not a live mechanic or target resolver.
     internal static void CheckPlanOccurrenceObservation()
