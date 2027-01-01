@@ -633,17 +633,18 @@ sealed class ForsakenShapes(BossModule module) : BossComponent(module)
                 || left[1] == right[0] || left[1] == right[1])
                 return;
             BitMask leftSoakers = default, rightSoakers = default;
-            foreach (var id in left)
+            for (var i = 0; i < left.Length; ++i)
             {
-                var slot = Raid.FindSlot(id);
-                if (slot < 0 || !takers[slot])
+                var slot = Raid.FindSlot(left[i]);
+                // Bind = cone, Ignore (stop) = spread. Swapped marker kinds are invalid even if the pair has one of each.
+                if (slot < 0 || !takers[slot] || shapes[slot] != (i == 0 ? Shape.Cone : Shape.Spread))
                     return;
                 leftSoakers.Set(slot);
             }
-            foreach (var id in right)
+            for (var i = 0; i < right.Length; ++i)
             {
-                var slot = Raid.FindSlot(id);
-                if (slot < 0 || !takers[slot])
+                var slot = Raid.FindSlot(right[i]);
+                if (slot < 0 || !takers[slot] || shapes[slot] != (i == 0 ? Shape.Cone : Shape.Spread))
                     return;
                 rightSoakers.Set(slot);
             }
@@ -859,7 +860,7 @@ sealed class ForsakenShapes(BossModule module) : BossComponent(module)
     public override void AddGlobalHints(Actor actor, GlobalHints hints)
     {
         if (dmuConfig.YarnPirenStrategy && currentTowerSet == 8 && (swSoakers.None() || seSoakers.None()))
-            hints.Add("Piren tower 8: need Bind 1/2 and Ignore 1/2 on the four tower players, one cone and one spread per side");
+            hints.Add("Piren tower 8: Bind 1/2 on cones, Ignore 1/2 on spreads (1 left, 2 right); awaiting four valid marks");
     }
 
     public void DrawPirenSafeSpot(int slot, WPos leftTower, WPos rightTower, Action<WPos, float, uint, float> add, uint color)
