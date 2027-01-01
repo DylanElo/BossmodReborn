@@ -8,6 +8,11 @@ internal static partial class EncounterChecks
     static partial void CheckM10()
     {
         RunGroup("M10 downtime", CheckM10Downtime);
+        RunGroup("M10 global downtime metadata", () =>
+        {
+            using var f = new Fixture("M10STheXtremes");
+            CheckM10GlobalDowntimeMetadata(f.Module);
+        });
         RunGroup("M10 Deep Aerial tower (Game8, no WTFDIG)", CheckM10Tower);
         RunGroup("M10 Watersnaking cone spots (Game8)", CheckM10SnakingCones);
     }

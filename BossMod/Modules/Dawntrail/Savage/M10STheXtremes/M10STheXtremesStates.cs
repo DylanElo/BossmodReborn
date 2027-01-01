@@ -118,7 +118,10 @@ sealed class M10STheXtremesStates : StateMachineBuilder
 
     private void XtremeSpectacular(uint id, float delay)
     {
+        // Blue is already damageable when Red returns. Keep Red's actor transition,
+        // but it does not end a global downtime window.
         Targetable(id, true, delay, "Red targetable")
+            .ClearHint(StateMachine.StateHint.DowntimeEnd)
             .ActivateOnExit<XtremeSpectacular>()
             .ActivateOnExit<XtremeSpectacularLast>();
 
