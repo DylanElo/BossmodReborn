@@ -28,6 +28,13 @@ internal static class Program
             HistoricalForsaken.CheckFile(args[1]);
             return 0;
         }
+        if (args.Length == 1 && args[0] == "--check-timeline-observation")
+        {
+            BossMod.Service.Config.Initialize();
+            BossMod.Service.LogHandlerDebug = _ => { };
+            EncounterChecks.CheckTimelineObservation();
+            return 0;
+        }
         if (args.Length != 0) throw new ArgumentException("Unknown EncounterDecisionCheck arguments");
         return EncounterChecks.Run();
     }

@@ -29,6 +29,10 @@ public sealed class StateMachine(List<StateMachine.Phase> phases)
         StartWithDowntime = 1 << 0, // the phase starts with downtime
     }
 
+    // Metadata from builders only. It is not an execution callback or a guaranteed availability deadline.
+    public enum TargetabilitySubject { PrimaryActor, DynamicActor }
+    public readonly record struct TargetabilityTransition(TargetabilitySubject Subject, bool ExpectedTargetable, float CheckDelay);
+
     public class State
     {
         public uint ID;
@@ -39,6 +43,7 @@ public sealed class StateMachine(List<StateMachine.Phase> phases)
         public Action? Exit; // callbacks executed when state is deactivated; note that this can happen unexpectedly, e.g. due to external reset or phase change
         public Func<float, int>? Update; // callback executed every frame when state is active; should return target state index for transition or -1 to remain in current state; argument = time since activation
         public State[]? NextStates; // potential successor states
+        public TargetabilityTransition? TargetabilityHint;
         public StateHint EndHint = StateHint.None; // special flags for state end (used for visualization, autorotation, etc.)
     }
 
@@ -59,6 +64,13 @@ public sealed class StateMachine(List<StateMachine.Phase> phases)
     private DateTime _activation;
     private DateTime _phaseEnter;
     private DateTime _lastTransition;
+    // Read-only observation identity. Different machine instances and reactivations are distinct even
+    // if the module type, actor ID, state ID or tick is reused after a reset.
+    public Guid ObservationIdentity { get; } = Guid.NewGuid();
+    public ulong ActivationSequence { get; private set; }
+    public ulong TransitionSequence { get; private set; }
+    public DateTime LastUpdatedAt => _curTime;
+    public DateTime LastTransitionAt => _lastTransition;
     public float TimeSinceActivation => (float)(_curTime - _activation).TotalSeconds;
     public float TimeSincePhaseEnter => (float)(_curTime - _phaseEnter).TotalSeconds;
     public float TimeSinceTransition => (float)(_curTime - _lastTransition).TotalSeconds;
@@ -79,6 +91,7 @@ public sealed class StateMachine(List<StateMachine.Phase> phases)
 
     public void Start(DateTime now)
     {
+        ++ActivationSequence;
         _activation = _curTime = now;
         if (Phases.Count != 0)
         {
@@ -275,6 +288,7 @@ public sealed class StateMachine(List<StateMachine.Phase> phases)
     {
         ActiveState?.Exit?.Invoke();
         ActiveState = nextState;
+        ++TransitionSequence;
         _lastTransition = _curTime;
         ActiveState?.Enter?.Invoke();
     }
