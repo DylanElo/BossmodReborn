@@ -32,12 +32,36 @@ public static class PlanMigration
     public static bool AreComplementaryDSR(string first, string second)
         => first == FormerDSRKnights && second == FormerDSRThordan || first == FormerDSRThordan && second == FormerDSRKnights;
 
+    // A combined plan has a single level and a single set of module defaults across
+    // both halves. Refuse to give an implicit meaning to incompatible legacy plans.
+    public static bool CanCombine(Plan knights, Plan thordan)
+    {
+        if (knights.IncompleteMigrationInput || thordan.IncompleteMigrationInput
+            || knights.Encounter != thordan.Encounter || knights.Class != thordan.Class || knights.Executor != thordan.Executor
+            || knights.Level != thordan.Level || knights.PhaseDurations.Count < DSRKnightsPhases || thordan.PhaseDurations.Count <= DSRKnightsPhases
+            || knights.Modules.Count != thordan.Modules.Count)
+            return false;
+        foreach (var k in knights.Modules)
+        {
+            var i = thordan.Modules.FindIndex(m => m.Type == k.Type);
+            if (i < 0)
+                return false;
+            var t = thordan.Modules[i];
+            if (k.Tracks.Count != t.Tracks.Count || k.Defaults.Count != t.Defaults.Count)
+                return false;
+            for (var track = 0; track < k.Defaults.Count; ++track)
+                if (k.Defaults[track] != t.Defaults[track])
+                    return false;
+        }
+        return true;
+    }
+
     // Caller has identified the two distinct legacy origins; phase counts alone are not
     // reliable identifiers for shortened or incomplete plans.
     public static Plan Combine(Plan knights, Plan thordan)
     {
-        if (knights.Encounter != thordan.Encounter || knights.Class != thordan.Class || knights.Executor != thordan.Executor)
-            throw new InvalidOperationException("Cannot combine plans with different encounter, class, or executor");
+        if (!CanCombine(knights, thordan))
+            throw new InvalidOperationException("Cannot combine incompatible plans");
         var res = thordan.MakeClone();
         res.Guid = Guid.NewGuid().ToString();
         res.Name = $"{knights.Name} + {thordan.Name}";
@@ -49,23 +73,17 @@ public static class PlanMigration
             res.PhaseDurations[i] = knights.PhaseDurations[i];
         }
 
-        foreach (var source in knights.MakeClone().Modules)
+        var copiedKnights = knights.MakeClone();
+        foreach (var source in copiedKnights.Modules)
         {
             var index = res.Modules.FindIndex(m => m.Type == source.Type);
-            if (index < 0)
-            {
-                index = res.AddModule(source.Type, source.Definition, source.Builder);
-                res.Modules[index] = source;
-                continue;
-            }
-
             var tracks = res.Modules[index].Tracks;
             for (var i = 0; i < tracks.Count; ++i)
             {
                 tracks[i].InsertRange(0, source.Tracks[i]);
             }
         }
-        res.Targeting.InsertRange(0, knights.Targeting);
+        res.Targeting.InsertRange(0, copiedKnights.Targeting);
         return res;
     }
 
