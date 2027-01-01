@@ -407,8 +407,11 @@ abstract class StagingAssignment<TRole>(
 
         var player = PlayersBySlot[slot];
         // Partial spawn/shape packets must not route anyone using provisional role assignments.
-        if (player?.WantedRole == null || player.Actor.IsDestroyed || WurmClones.Count != (hasBossTether ? 7 : 8) || WurmClones.Any(w => w.Shape == null))
+        if (player?.WantedRole == null || player.Actor.IsDestroyed || WurmClones.Count != (hasBossTether ? 7 : 8))
             return;
+        foreach (var wurm in WurmClones)
+            if (wurm.Shape == null)
+                return;
 
         WurmClone? wanted = null;
         foreach (var wurm in WurmClones)
@@ -450,14 +453,19 @@ abstract class StagingAssignment<TRole>(
             bool TryIntercept(float offset)
             {
                 var intercept = wanted.Actor.Position + direction * offset;
-                if (wrongLines.Any(line => line.Distance(intercept) <= 0.8f))
-                    return false;
+                foreach (var line in wrongLines)
+                    if (line.Distance(intercept) <= 0.8f)
+                        return false;
                 hints.AddForbiddenZone(new SDInvertedCircle(intercept, 0.75f));
                 return true;
             }
         }
-        else if (wanted == null && wrongLines.All(line => line.Distance(player.Actor.Position) > 1.3f))
+        else if (wanted == null)
         {
+            foreach (var line in wrongLines)
+                if (!(line.Distance(player.Actor.Position) > 1.3f))
+                    return;
+
             // The no-tether role waits at its clone only when unrelated lines leave that destination clear.
             hints.AddForbiddenZone(new SDInvertedCircle(player.Actor.Position, 1.25f));
         }
