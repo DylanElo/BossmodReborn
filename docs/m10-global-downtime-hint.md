@@ -1,0 +1,7 @@
+# M10S: Red return is not the end of global downtime
+
+The primary actor's Targetable helper sets a global DowntimeEnd bit. Here Deep Blue is already targetable. Four authorized, locally examined M10S targetability/damage sequences showed Blue continuously targetable from roughly 34.8 seconds before Red returns until roughly 10.0 seconds afterward; its HP decreased repeatedly in both five-second windows around Red's return. The next simultaneous boss disappearance lasted roughly 15.5 seconds and its existing start/end hints remain valid. This establishes the duplicate hint, not an observed rotation error. Raw logs/player and actor identifiers are not part of this PR.
+
+Only the redundant global end bit is cleared. Red's own actor transition, ID, duration, callbacks and targetability metadata remain unchanged.
+
+The regression test preserves the full previous M10S structure hash after restoring only that bit in the hash expression, asserts the Red actor predicate and metadata, rejects unmatched global end flags, checks native legacy forecast ordering throughout the affected uptime and confirms the following actual authored downtime. Before recompiling the plugin, this test was run against the installed native graph: baseline failed at the redundant bit, then an in-memory graph mutation clearing only that bit passed 23 assertions. That is a native-graph negative control and isolated positive control, not a newly compiled candidate or live-client receipt. Full candidate native game-data/no-data gates remain required before release.
