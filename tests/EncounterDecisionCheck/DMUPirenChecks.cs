@@ -21,6 +21,7 @@ internal static partial class EncounterChecks
         CheckPirenCloneWait(false);
         CheckPirenCloneWait(true);
         CheckPirenSpotHeldDuringClones();
+        CheckPirenLockedCleavesClearance();
         foreach (var supportSpread in new[] { true, false })
             CheckPirenEvenSameMarkerPairs(supportSpread);
         CheckPirenSouthAdjustDivergingTrace();
@@ -130,6 +131,13 @@ internal static partial class EncounterChecks
                 f.World.Execute(new WaymarkState.OpSignChange(Sign.Ignore2, f.World.Party[melee]!.InstanceID));
                 shapes.Update();
                 Check(Read<BitMask>(shapes, "swSoakers").None() && Read<BitMask>(shapes, "seSoakers").None(), "DMU Piren tower 8: two spreads or two cones on one side show no spots");
+                // Both sides contain one cone and one spread, but every bind/stop kind is wrong.
+                f.World.Execute(new WaymarkState.OpSignChange(Sign.Bind1, f.World.Party[healer]!.InstanceID));
+                f.World.Execute(new WaymarkState.OpSignChange(Sign.Ignore1, f.World.Party[melee]!.InstanceID));
+                f.World.Execute(new WaymarkState.OpSignChange(Sign.Bind2, f.World.Party[ranged]!.InstanceID));
+                f.World.Execute(new WaymarkState.OpSignChange(Sign.Ignore2, f.World.Party[tank]!.InstanceID));
+                shapes.Update();
+                Check(Read<BitMask>(shapes, "swSoakers").None() && Read<BitMask>(shapes, "seSoakers").None(), "DMU Piren tower 8: crossed marker kinds show no spots even with mixed shapes");
                 f.World.Execute(new WaymarkState.OpSignChange(Sign.Ignore1, f.World.Party[healer]!.InstanceID));
                 f.World.Execute(new WaymarkState.OpSignChange(Sign.Bind1, f.World.Party[melee]!.InstanceID));
                 f.World.Execute(new WaymarkState.OpSignChange(Sign.Bind2, f.World.Party[tank]!.InstanceID));
@@ -318,6 +326,104 @@ internal static partial class EncounterChecks
             f.FinishCast(clone);
         }
         Check(shallow > 0, "DMU Piren shallow kick: at least one side can be stepped clear inside the tower");
+    }
+
+    // ACT 2027-01-02 23:21:15.598: effect source (99.17,97.73), heading 0.65,
+    // R1 (96.62,100.00) hit, nearby VPR (96.99,98.45) did not.
+    // Fixture offers the effect geometry as a locked-cast observation, not a claim
+    // that the same angle was available in the original live frame.
+    private static void CheckPirenLockedCleavesClearance()
+    {
+        using var f = new Fixture("DMU");
+        DMUParty(f);
+        var shapes = f.Activate("BossMod.Dawntrail.Ultimate.DMU.ForsakenShapes");
+        _ = f.Activate("BossMod.Dawntrail.Ultimate.DMU.PathOfLight");
+        f.World.Execute(new WorldState.OpMapEffect(1, 0x00020001)); // north tower (100,92)
+        f.World.Execute(new WorldState.OpMapEffect(7, 0x00020001)); // west tower (92,100)
+        void Set(string name, object value) => shapes.GetType().GetField(name)!.SetValue(shapes, value);
+        BitMask sw = default, se = default, helpers = default;
+        sw.Set(0); sw.Set(2);
+        se.Set(1); se.Set(3);
+        helpers.Set(6); helpers.Set(7);
+        Set("swSoakers", sw); Set("seSoakers", se); Set("dpsHelpers", helpers);
+        var solver = f.Activate("BossMod.Dawntrail.Ultimate.DMU.ForsakenSolverSet1");
+        _ = f.Activate("BossMod.Dawntrail.Ultimate.DMU.AllThingsEndingCasts");
+        Set("currentTowerSet", 3);
+        var player = f.World.Party[6]!;
+        var draw = solver.GetType().GetMethod("DrawSafeSpots", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var hold = solver.GetType().GetMethod("HoldWhileCleaved", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var colorField = solver.GetType().GetField("colourCircle")!;
+        const PartyRolesConfig.Assignment role = PartyRolesConfig.Assignment.R1;
+        (WPos spot, uint color) Drawn(bool guarded)
+        {
+            (WPos, uint) result = default;
+            var record = (Action<WPos, float, uint, float>)((p, _, c, _) => result = (p, c));
+            draw.Invoke(solver, [6, player, guarded ? hold.Invoke(solver, [6, player, record])! : record]);
+            return result;
+        }
+
+        var first = f.AddActor(0x400, (uint)OID.P2KefkaHelpers, ActorType.Enemy, Class.None, new(99.17f, 97.73f));
+        var second = f.AddActor(0x401, (uint)OID.P2KefkaHelpers, ActorType.Enemy, Class.None, new(100, 100));
+        void Cast(Actor actor, WPos origin, Angle direction)
+        {
+            f.World.Execute(new ActorState.OpMove(actor.InstanceID, new Vector4(origin.X, 0, origin.Z, direction.Rad)));
+            f.StartCast(actor, (uint)AID.AllThingsEnding, 5);
+        }
+
+        foreach (var wave in new[] { 3, 5, 7 })
+        {
+            Set("currentTowerSet", wave);
+            var (nominal, _) = Drawn(false);
+            Check(nominal.AlmostEqual(new(96.32f, 99.72f), 0.01f), $"Piren W{wave}: ACT fixture reproduces role spot");
+            var origin = new WPos(99.17f, 97.73f);
+            var angle = 0.65f.Radians();
+            var forward = angle.ToDirection();
+            Check((nominal - origin).Dot(forward) is < -0.13f and > -0.15f
+                && (new WPos(96.62f, 100) - origin).Dot(forward) > .25f
+                && (new WPos(96.99f, 98.45f) - origin).Dot(forward) < -.7f,
+                $"Piren W{wave}: ACT effect cone and boundary signs are independently reproduced");
+            Cast(first, origin, angle);
+            // The current short-step would put this helper inside the tower safety buffer.
+            var attempt = nominal - forward * ((nominal - origin).Dot(forward) + .5f);
+            Check((attempt - new WPos(92, 100)).Length() < 4.3f, $"Piren W{wave}: safe-step conflicts with non-soaker tower margin");
+            var (held, color) = Drawn(true);
+            Check(held.AlmostEqual(nominal, 0.001f) && color != Colors.Safe,
+                $"Piren W{wave}: narrow outside spot is not green when the short step cannot stay outside the tower");
+            Check(f.Hints(solver, 6, role).ForbiddenZones.Count == 0,
+                $"Piren W{wave}: held spot does not mandate a destination");
+            var text = new BossComponent.TextHints();
+            solver.AddHints(6, player, text);
+            Check(text.Any(h => h.Item1.Contains("clearance", StringComparison.OrdinalIgnoreCase)),
+                $"Piren W{wave}: missing safe clearance is reported explicitly");
+            f.FinishCast(first);
+
+            Cast(first, new WPos(100, 100), 90f.Degrees());
+            var (clear, clearColor) = Drawn(true);
+            Check(clear.AlmostEqual(nominal, .001f) && clearColor == Colors.Safe,
+                $"Piren W{wave}: well-clear locked marker remains unchanged");
+            f.FinishCast(first);
+
+            // The ACT cast-start heading differed from the later effect heading. A clear
+            // observed cast must not be rejected by leaking a known-future effect into the solver.
+            Cast(first, origin, -2.79f.Radians());
+            var (startSpot, startColor) = Drawn(true);
+            Check(startSpot.AlmostEqual(nominal, .001f) && startColor == Colors.Safe,
+                $"Piren W{wave}: effect-angle outcome does not retroactively invalidate a clear cast-start observation");
+            f.FinishCast(first);
+
+            // The existing single-pass projection meets the last cone margin but
+            // compromises the earlier one. Both centers remain outside.
+            var a1 = -90f.Degrees();
+            var a2 = 30f.Degrees();
+            Cast(first, nominal + a1.ToDirection() * .1f, a1);
+            Cast(second, nominal, a2);
+            (_, color) = Drawn(true);
+            Check(color != Colors.Safe && f.Hints(solver, 6, role).ForbiddenZones.Count == 0,
+                $"Piren W{wave}: multiple cones cannot leave a near-edge green/forced point");
+            f.FinishCast(first);
+            f.FinishCast(second);
+            Check(Drawn(true).color == Colors.Safe, $"Piren W{wave}: marker resumes after locked casts clear");
+        }
     }
 
     private static void CheckPirenEvenSameMarkerPairs(bool supportSpread)

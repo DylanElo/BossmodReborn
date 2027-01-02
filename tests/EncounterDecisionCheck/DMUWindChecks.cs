@@ -11,6 +11,7 @@ internal static partial class EncounterChecks
                 foreach (var fireFirst in new[] { false, true })
                     CheckYarnCrystals(rotation, mirror, fireFirst);
         CheckYarnWindStack();
+        CheckYarnWindReturnReference();
     }
 
     private static void CheckYarnCrystals(float rotation, bool mirror, bool fireFirst)
@@ -107,4 +108,86 @@ internal static partial class EncounterChecks
         Check(cyclone.Stacks.Count == 0 && f.Hints(cyclone, 0).ForbiddenZones.Count == 0, "DMU Yarn wind: all8 actual Cyclone effects release stack movement");
         config.YarnPirenStrategy = false;
     }
+    // The visual-only guide is exercised through real world cast/status callbacks and the
+    // exact production assembly; the separate source check inspects circle color/coords.
+    private static void CheckYarnWindReturnReference()
+    {
+        foreach (var radius in new[] { 8.52f, 9.99f, 10f, 10.01f, 12f })
+        foreach (var rotation in new[] { 0f, 90f, 180f, 270f })
+        {
+            using var f = new Fixture("DMU");
+            DMUParty(f);
+            var config = Service.Config.Get<DMUConfig>();
+            config.YarnPirenStrategy = true;
+            try
+            {
+                var center = f.Module.Center;
+                var dir = new WDir(-1, -1).Normalized().Rotate(rotation.Degrees());
+                f.Activate("BossMod.Dawntrail.Ultimate.DMU.Crystals");
+                f.AddActor(0x230, (uint)OID.WindP3, ActorType.EventObj, Class.None, center + dir * 14.142136f);
+                var water = f.AddActor(0x231, (uint)OID.WaterP3, ActorType.EventObj, Class.None, center + dir.OrthoL() * 14.142136f);
+                var fire = f.AddActor(0x232, (uint)OID.FireP3, ActorType.EventObj, Class.None, center - dir.OrthoL() * 14.142136f);
+                f.World.Execute(new ActorState.OpDestroy(water.InstanceID));
+                f.World.Execute(new ActorState.OpDestroy(fire.InstanceID));
+                var source = f.AddActor(0x233, (uint)OID.Exdeath, ActorType.Enemy, Class.None, center + dir * radius);
+                var chaos = f.AddActor(0x234, (uint)OID.Chaos, ActorType.Enemy, Class.None, center + dir * (radius + 1f));
+                var expected = source.Position - dir * 5f;
+                for (var i = 0; i < 8; ++i)
+                {
+                    var actor = f.World.Party[i]!;
+                    var pos = i == 6 ? center - dir * 19f : expected;
+                    f.World.Execute(new ActorState.OpMove(actor.InstanceID, new Vector4(pos.X, 0, pos.Z, 0)));
+                    f.Status(actor, 0, new((uint)((i & 1) == 0 ? SID.Headwind : SID.Tailwind), 0, f.Now.AddSeconds(30), 0));
+                }
+
+                // Alternate live callback delivery and preexisting cast hydration.
+                BossComponent guide;
+                if (rotation % 180f == 0)
+                {
+                    guide = f.Activate("BossMod.Dawntrail.Ultimate.DMU.YarnWindReturnGuide");
+                    Check(!Reference(guide, out _), "DMU Yarn return has no prelock spot");
+                    f.StartCast(chaos, (uint)AID.UmbraSmash, 5f);
+                    var text = new BossComponent.TextHints();
+                    guide.AddHints(6, f.World.Party[6]!, text);
+                    Check(!Reference(guide, out _) && text.Any(x => x.Item1.Contains("NOW")), "DMU Yarn return lock is urgent before Vacuum cast");
+                    f.StartCast(source, (uint)AID.VacuumWave, 8f);
+                }
+                else
+                {
+                    f.StartCast(chaos, (uint)AID.UmbraSmash, 5f);
+                    f.StartCast(source, (uint)AID.VacuumWave, 8f);
+                    guide = f.Activate("BossMod.Dawntrail.Ultimate.DMU.YarnWindReturnGuide");
+                }
+
+                Check(Reference(guide, out var observed) && (observed - expected).Length() < 0.01f,
+                    $"DMU Yarn return observed support centroid radius{radius} rotation{rotation} (no 10y cutoff)");
+                for (var i = 0; i < 8; ++i)
+                {
+                    var text = new BossComponent.TextHints();
+                    guide.AddHints(i, f.World.Party[i]!, text);
+                    Check(text.Any(x => x.Item1.Contains((i & 1) == 0 ? "AWAY" : "TOWARD"))
+                        && text.Any(x => x.Item1.Contains("reference only")), $"DMU Yarn return role{i}: facing and provenance");
+                    var hints = f.Hints(guide, i, (PartyRolesConfig.Assignment)i);
+                    Check(hints.ForbiddenZones.Count == 0 && hints.ForbiddenDirections.Count == 0,
+                        $"DMU Yarn return role{i}: strictly visual; no AI constraint");
+                }
+                f.EventCast(chaos, (uint)AID.UmbraSmash);
+                Check(Reference(guide, out _), "DMU Yarn return survives Umbra event until knockback");
+                f.EventCast(source, (uint)AID.VacuumWave);
+                var finished = new BossComponent.TextHints();
+                guide.AddHints(6, f.World.Party[6]!, finished);
+                Check(!Reference(guide, out _) && finished.Count == 0, "DMU Yarn return ends on observed Vacuum event");
+            }
+            finally { config.YarnPirenStrategy = false; }
+        }
+
+        static bool Reference(BossComponent component, out WPos point)
+        {
+            object[] arguments = [default(WPos)];
+            var ok = (bool)component.GetType().GetMethod("TryStackReference")!.Invoke(component, arguments)!;
+            point = (WPos)arguments[0];
+            return ok;
+        }
+    }
+
 }

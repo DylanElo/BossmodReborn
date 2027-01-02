@@ -23,7 +23,13 @@ sealed class PathOfLight(BossModule module) : Components.GenericTowers(module, (
         if (index >= 0x01 && index <= 0x08 && state == 0x00020001u)
         {
             var angle = (180f - (index - 1) * 45f).Degrees();
-            Towers.Add(new(Arena.Center + angle.ToDirection() * 8f, 4f, 2, 2, default, WorldState.FutureTime(10.1d)));
+            var position = Arena.Center + angle.ToDirection() * 8f;
+            var activation = WorldState.FutureTime(10.1d);
+            // Ignore only an identical still-active map observation in the same world frame.
+            // Real next-wave towers can arrive before the previous pair resolves.
+            if (Towers.Any(t => t.Position == position && t.Activation == activation))
+                return;
+            Towers.Add(new(position, 4f, 2, 2, default, activation));
             UpdateCurrentTowers();
         }
     }
@@ -130,6 +136,7 @@ sealed class ForsakenShapes(BossModule module) : BossComponent(module)
     private static readonly DMUConfig dmuConfig = Service.Config.Get<DMUConfig>();
     public int currentTowerSet = 1; // We start on odd tower set
     private int pathOfLightCasts;
+    private readonly HashSet<(ulong Caster, uint Sequence)> pathOfLightReceipts = [];
 
     public enum Shape { None, Spread, Cone, Stack }
     public Shape[] shapes = new Shape[8];
@@ -169,6 +176,11 @@ sealed class ForsakenShapes(BossModule module) : BossComponent(module)
         {
             return;
         }
+
+        // Only an identified action-effect duplicate is idempotent. Old replays and
+        // synthetic fixtures may omit the sequence; never infer identity from the caster alone.
+        if (spell.GlobalSequence != 0 && !pathOfLightReceipts.Add((caster.InstanceID, spell.GlobalSequence)))
+            return;
 
         if (++pathOfLightCasts == 1)
         {
@@ -633,17 +645,18 @@ sealed class ForsakenShapes(BossModule module) : BossComponent(module)
                 || left[1] == right[0] || left[1] == right[1])
                 return;
             BitMask leftSoakers = default, rightSoakers = default;
-            foreach (var id in left)
+            for (var i = 0; i < left.Length; ++i)
             {
-                var slot = Raid.FindSlot(id);
-                if (slot < 0 || !takers[slot])
+                var slot = Raid.FindSlot(left[i]);
+                // Bind = cone, Ignore (stop) = spread. Swapped marker kinds are invalid even if the pair has one of each.
+                if (slot < 0 || !takers[slot] || shapes[slot] != (i == 0 ? Shape.Cone : Shape.Spread))
                     return;
                 leftSoakers.Set(slot);
             }
-            foreach (var id in right)
+            for (var i = 0; i < right.Length; ++i)
             {
-                var slot = Raid.FindSlot(id);
-                if (slot < 0 || !takers[slot])
+                var slot = Raid.FindSlot(right[i]);
+                if (slot < 0 || !takers[slot] || shapes[slot] != (i == 0 ? Shape.Cone : Shape.Spread))
                     return;
                 rightSoakers.Set(slot);
             }
@@ -859,7 +872,7 @@ sealed class ForsakenShapes(BossModule module) : BossComponent(module)
     public override void AddGlobalHints(Actor actor, GlobalHints hints)
     {
         if (dmuConfig.YarnPirenStrategy && currentTowerSet == 8 && (swSoakers.None() || seSoakers.None()))
-            hints.Add("Piren tower 8: need Bind 1/2 and Ignore 1/2 on the four tower players, one cone and one spread per side");
+            hints.Add("Piren tower 8: Bind 1/2 on cones, Ignore 1/2 on spreads (1 left, 2 right); awaiting four valid marks");
     }
 
     public void DrawPirenSafeSpot(int slot, WPos leftTower, WPos rightTower, Action<WPos, float, uint, float> add, uint color)
@@ -1210,13 +1223,40 @@ sealed class ForsakenSolverSet1(BossModule module) : BossComponent(module)
                 if (depth > -clearance)
                     moved -= forward * (depth + clearance);
             }
-            if (CanStepTo(position, moved, aoes))
+            // Keep the existing bounded correction; do not invent a new destination when it fails.
+            // In Piren, even an outside center can have almost no room to move, and a later cone's
+            // correction can reduce clearance from an earlier one.
+            if (CanStepTo(position, moved, aoes)
+                && (!dmuConfig.YarnPirenStrategy || HasCleavedSpotClearance(moved, aoes, clearance)))
                 position = moved;
-            else if (covered)
+            else if (covered || (dmuConfig.YarnPirenStrategy && !HasCleavedSpotClearance(position, aoes, clearance)))
                 color = Colors.AOE;
         }
         add(position, radius, color, thickness);
     };
+
+    private static bool HasCleavedSpotClearance(WPos position, ReadOnlySpan<Components.GenericAOEs.AOEInstance> aoes, float clearance)
+    {
+        // All Things Ending casts are 180-degree sectors across the entire arena.
+        // Preserve the original 0.5y clearance target, allowing only float rounding error.
+        foreach (ref readonly var aoe in aoes)
+        {
+            var depth = (position - aoe.Origin).Dot(aoe.Rotation.ToDirection());
+            if (!float.IsFinite(depth) || depth > -clearance + 0.001f)
+                return false;
+        }
+        return true;
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (!dmuConfig.YarnPirenStrategy || colourCircle != Colors.Safe)
+            return;
+        bool held = false;
+        DrawSafeSpots(slot, actor, HoldWhileCleaved(slot, actor, (_, _, color, _) => held |= color != Colors.Safe));
+        if (held)
+            hints.Add("Assigned spot has insufficient clone cleave clearance; verify your footing and keep your tower responsibility.");
+    }
 
     private bool CanStepTo(WPos from, WPos to, ReadOnlySpan<Components.GenericAOEs.AOEInstance> aoes)
     {

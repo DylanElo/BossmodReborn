@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../BossMod/Modules/Dawntrail/Ultimate/DMU/YarnWindReturnGuide.cs" Link="YarnWindReturnGuide.cs"/>
+    <Compile Include="../../BossMod/Modules/Dawntrail/Ultimate/DMU/DMUEnums.cs" Link="DMUEnums.cs"/>
+    <Compile Include="../../BossMod/Util/WPosDir.cs" Link="WPosDir.cs"/>
+    <Compile Include="../../BossMod/Util/Angle.cs" Link="Angle.cs"/>
+  </ItemGroup>
+</Project>

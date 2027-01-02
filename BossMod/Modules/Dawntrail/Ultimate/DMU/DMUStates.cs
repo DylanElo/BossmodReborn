@@ -540,6 +540,7 @@ sealed class DMUStates : StateMachineBuilder
                 () => Module.FindComponent<WaterCrystal>()?.NumCasts > 0 ||
                       Module.FindComponent<FireCrystal>()?.NumCasts > 0, "2nd Crystal")
             .ActivateOnExit<UmbraSmash>()
+            .ActivateOnExit<YarnWindReturnGuide>()
             .ActivateOnEnter<UltimaBlaster>();
         DeactivateCrystalElement(state4);
         State ActivateCrystalElement(State state) => state.ExecOnEnter<Crystals>(comp =>
@@ -578,7 +579,8 @@ sealed class DMUStates : StateMachineBuilder
             .ActivateOnEnter<Cyclone>()
             .DeactivateOnExit<UmbraSmash>();
 
-        ComponentCondition<HeadTailWind>(id + 0x160u, 3.1f, static comp => comp.NumCasts > 0, "Knockback");
+        ComponentCondition<HeadTailWind>(id + 0x160u, 3.1f, static comp => comp.NumCasts > 0, "Knockback")
+            .DeactivateOnExit<YarnWindReturnGuide>();
         ComponentCondition<Cyclone>(id + 0x170u, 3.9f, static comp => comp.NumCasts == 8, "Wind stacks")
             .DeactivateOnExit<HeadTailWind>()
             .DeactivateOnExit<Cyclone>()
