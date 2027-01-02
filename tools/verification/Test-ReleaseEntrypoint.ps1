@@ -22,6 +22,35 @@ function dotnet {
     $a=@($args); $global:__ReleaseIntegritySmoke.toolCalls.Add("dotnet $($a -join ' ')")
     $global:LASTEXITCODE=0
     if($a[0] -eq '--version'){return '10.0.404'}
+    if($a[0] -eq 'run' -and $global:__ReleaseIntegritySmoke.plugin -eq 'BMR' -and 'tests/ForsakenOrderSourceCheck' -in $a){
+        $mode=$global:__ReleaseIntegritySmoke.failureMode
+        if($mode -eq 'order-failed'){$global:LASTEXITCODE=7;return}
+        if($mode -eq 'order-skipped'){Write-Output 'SKIP: order source fixture';return}
+        $fake=$global:__ReleaseIntegritySmoke.repo
+        $counts=@(7,7,11,14,12,11,10)
+        for($i=0;$i -lt $counts.Count;$i++){foreach($j in 1..$counts[$i]){
+            Write-Output ('ORDER_PASS history-forsaken-{0:00}-{1}' -f ($i+1),$j)
+        }}
+        Write-Output 'ORDER_PASS historical_inventory'
+        $cases=@('partial-icons','initial-complete-out-of-order','duplicate-same-map-frame','map-arrival-order-side','next-towers-overlap-previous','one-resolution-holds-wave','duplicate-nonzero-receipt-holds','unique-second-resolve-rollover','reused-caster-fresh-sequence','fresh-next-wave-completes','late-known-duplicate-not-next-wave','distinct-effects-without-map-legacy','fresh-module-reuses-receipts')
+        foreach($preset in 'priority','south'){foreach($case in $cases){
+            if($preset -eq 'south' -and $case -eq $cases[-1]){
+                if($mode -eq 'order-short'){continue}
+                if($mode -eq 'order-duplicate'){Write-Output "ORDER_PASS priority-$case";continue}
+            }
+            Write-Output "ORDER_PASS $preset-$case"
+        }}
+        $paths=@('BossMod/Modules/Dawntrail/Ultimate/DMU/Phase2.cs','BossMod/Modules/Dawntrail/Ultimate/DMU/DMUEnums.cs','BossMod/Util/BitMask.cs','BossMod/Util/WPosDir.cs','BossMod/Util/Angle.cs','tests/EncounterDecisionCheck/HistoricalForsaken.cs','tests/EncounterDecisionCheck/historical-forsaken-v1.json')
+        $hashes=@($paths|ForEach-Object {(Get-ReleaseFileRecord (Join-Path $fake $_)).sha256.ToLowerInvariant()})
+        $corpus=$hashes[-1]
+        if($mode -eq 'order-stale'){$hashes[0]='0'*64}
+        if($mode -eq 'order-corpus-mismatch'){$corpus='0'*64}
+        Write-Output "ORDER_RUNTIME_BINDING $($hashes -join ' ')"
+        Write-Output "ORDER_CORPUS_SHA256 $corpus"
+        if($mode -eq 'order-diagnostic-bleed'){Write-Output 'EXPECTED-RED unresolved test'}
+        Write-Output 'ORDER_SOURCE_CONTROLS 99/99 passed; 0 failed; source-fixture only'
+        return
+    }
     if($a[0] -eq 'run' -and $global:__ReleaseIntegritySmoke.plugin -eq 'BMR' -and 'tests/VersionedJsonSchemaCheck' -in $a){
         if($global:__ReleaseIntegritySmoke.failureMode -eq 'schema-failed'){$global:LASTEXITCODE=7;return}
         if($global:__ReleaseIntegritySmoke.failureMode -eq 'schema-skipped'){Write-Output 'SKIP: two Windows mandatory file-sharing publication checks';Write-Output '119/119 assertions passed';return}
@@ -59,6 +88,22 @@ function dotnet {
 function python {
     $a=@($args); $global:__ReleaseIntegritySmoke.toolCalls.Add("python $($a -join ' ')")
     $global:LASTEXITCODE=0
+    if($global:__ReleaseIntegritySmoke.plugin -eq 'BMR' -and $a[0] -eq 'tests/ForsakenOrderSourceCheck/generate.py'){
+        $mode=$global:__ReleaseIntegritySmoke.failureMode
+        if($mode -eq 'order-generator-skipped'){return}
+        $fake=$global:__ReleaseIntegritySmoke.repo
+        $paths=@('BossMod/Modules/Dawntrail/Ultimate/DMU/Phase2.cs','BossMod/Modules/Dawntrail/Ultimate/DMU/DMUEnums.cs','BossMod/Util/BitMask.cs','BossMod/Util/WPosDir.cs','BossMod/Util/Angle.cs','tests/EncounterDecisionCheck/HistoricalForsaken.cs','tests/EncounterDecisionCheck/historical-forsaken-v1.json','tests/ForsakenOrderSourceCheck/Generated/SourceBindings.cs')
+        $generated=Join-Path $fake $paths[-1]
+        $null=New-Item -ItemType Directory -Force -Path (Split-Path -Parent $generated)
+        [IO.File]::WriteAllText($generated,'synthetic order generated binding')
+        foreach($path in $paths){
+            $digest=(Get-ReleaseFileRecord (Join-Path $fake $path)).sha256.ToLowerInvariant()
+            if($mode -eq 'order-wrong-hash' -and $path -ceq $paths[0]){$digest='0'*64}
+            Write-Output "ORDER_SOURCE_SHA256 $digest $path"
+        }
+        Write-Output 'ORDER_SOURCE_GENERATION 7 source/fixture files; 1 generated binding'
+        return
+    }
     $ri=[Array]::IndexOf($a,'--report');$si=[Array]::IndexOf($a,'--source-commit')
     if($ri -ge 0 -and $si -ge 0){
         $sha=$a[$si+1]
@@ -97,6 +142,16 @@ function Run-Entrypoint {
        'profile-mismatch'='Encounter data profile mismatched'
        'schema-failed'='VersionedJsonSchemaCheck failed'
        'schema-skipped'='VersionedJsonSchemaCheck missing complete Windows file-sharing evidence'
+       'order-failed'='ForsakenOrderSourceCheck failed'
+       'order-skipped'='ForsakenOrderSourceCheck missing complete exact 99-case evidence'
+       'order-short'='ForsakenOrderSourceCheck missing complete exact 99-case evidence'
+       'order-duplicate'='ForsakenOrderSourceCheck missing complete exact 99-case evidence'
+       'order-stale'='ForsakenOrderSourceCheck missing complete exact 99-case evidence'
+       'order-corpus-mismatch'='ForsakenOrderSourceCheck missing complete exact 99-case evidence'
+       'order-diagnostic-bleed'='ForsakenOrderSourceCheck missing complete exact 99-case evidence'
+       'order-generator-skipped'='ForsakenOrderSourceCheck missing complete binding evidence'
+       'order-wrong-hash'='ForsakenOrderSourceCheck source binding digest mismatch'
+
     }
     if(!$ShouldPass){Assert-Smoke "$Plugin $Case exact rejection reason" ($observedError.Contains($expectedErrors[$Case]))}
     $manifest=Join-Path $ev 'release-manifest.json'
@@ -121,7 +176,10 @@ function Run-Entrypoint {
         if($Plugin -eq 'RSR'){
             Assert-Smoke 'RSR complete gate inventory' ($m.gates.Count -eq 38 -and @($script:toolCalls|Where-Object {$_ -like '*--source-commit*'}).Count -eq 3)
         }else{
-            Assert-Smoke "BMR explicit $Profile and exact copy gate" ($m.profile -ceq $Profile -and $m.gates.Count -eq 4 -and @($m.gates|Where-Object {$_.name -ceq 'VersionedJsonSchemaCheck'}).Count -eq 1)
+            Assert-Smoke "BMR explicit $Profile and exact copy gate" ($m.profile -ceq $Profile -and $m.gates.Count -eq 5 -and @($m.gates|Where-Object {$_.name -ceq 'VersionedJsonSchemaCheck'}).Count -eq 1)
+            $o=@($m.gates|Where-Object {$_.name -ceq 'ForsakenOrderSourceCheck'})
+            Assert-Smoke 'BMR exact Forsaken order source fixture receipt' ($o.Count -eq 1 -and $o[0].profile -ceq 'offline-source-fixture' -and $o[0].assertions -eq 99 -and $o[0].historicalFrames -eq 72 -and $o[0].corpusSha256 -match '^[A-F0-9]{64}$')
+
         }
     }
 }
@@ -143,6 +201,13 @@ try{
         $names=@('ECommons.dll','RebornMaterial.dll','RotationSolver.deps.json','RotationSolver.dll','RotationSolver.json')
     } else {
         Copy-Item -LiteralPath "$PSScriptRoot/Invoke-EncounterReleaseChecks.ps1" -Destination $tools
+        Copy-Item -LiteralPath "$PSScriptRoot/Invoke-ForsakenOrderSourceGate.ps1" -Destination $tools
+        foreach($sourcePath in @('BossMod/Modules/Dawntrail/Ultimate/DMU/Phase2.cs','BossMod/Modules/Dawntrail/Ultimate/DMU/DMUEnums.cs','BossMod/Util/BitMask.cs','BossMod/Util/WPosDir.cs','BossMod/Util/Angle.cs','tests/EncounterDecisionCheck/HistoricalForsaken.cs','tests/EncounterDecisionCheck/historical-forsaken-v1.json')){
+            $source=Join-Path $repo $sourcePath
+            $null=New-Item -ItemType Directory -Force -Path (Split-Path -Parent $source)
+            [IO.File]::WriteAllText($source,"synthetic $sourcePath")
+        }
+
         $bin=(New-Item -ItemType Directory -Force -Path "$repo/BossMod/bin/Release").FullName
         $names=@('BossModReborn.dll','BossModReborn.json','BossModReborn.pdb','RebornMaterial.dll')
     }
@@ -168,6 +233,16 @@ try{
         Run-Entrypoint 'stale-copy' $false
         Run-Entrypoint 'schema-failed' $false
         Run-Entrypoint 'schema-skipped' $false
+        Run-Entrypoint 'order-generator-skipped' $false
+        Run-Entrypoint 'order-wrong-hash' $false
+        Run-Entrypoint 'order-failed' $false
+        Run-Entrypoint 'order-skipped' $false
+        Run-Entrypoint 'order-short' $false
+        Run-Entrypoint 'order-duplicate' $false
+        Run-Entrypoint 'order-stale' $false
+        Run-Entrypoint 'order-corpus-mismatch' $false
+        Run-Entrypoint 'order-diagnostic-bleed' $false
+
         Run-Entrypoint 'missing-data' $false 'actual-game-data'
         $sq=(New-Item -ItemType Directory -Force -Path "$testRoot/fake-sqpack").FullName
         $null=New-Item -ItemType Directory -Force -Path "$sq/ffxiv"
