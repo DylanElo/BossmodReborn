@@ -22,6 +22,26 @@ function dotnet {
     $a=@($args); $global:__ReleaseIntegritySmoke.toolCalls.Add("dotnet $($a -join ' ')")
     $global:LASTEXITCODE=0
     if($a[0] -eq '--version'){return '10.0.404'}
+    if($a[0] -eq 'run' -and $global:__ReleaseIntegritySmoke.plugin -eq 'BMR' -and 'tests/EncounterProfileSourceCheck' -in $a){
+        $mode=$global:__ReleaseIntegritySmoke.failureMode
+        if($mode -eq 'profile-source-failed'){$global:LASTEXITCODE=7;return}
+        if($mode -eq 'profile-source-skipped'){Write-Output 'SKIP: profile source checks';return}
+        $fake=$global:__ReleaseIntegritySmoke.repo
+        $labels=@('native_declared_defaults','actual_tele_checks_complete','actual_tele_group_restores_default','actual_party_setup_no_leak','role_map_identity_retained','actual_tele_checks_independent_of_prior_profile','actual_tele_group_restores_prior_profile','nested_normal_restores_profile','nested_normal_restores_roles','failure_is_still_counted','nested_exception_restores_profile','nested_exception_restores_roles_and_map_identity','outer_group_restores_default_profile','outer_group_restores_preexisting_roles','shared_node_identity_preserved')
+        $i=0
+        foreach($label in $labels){
+            $i++
+            if($mode -eq 'profile-source-short' -and $i -eq 15){continue}
+            if($mode -eq 'profile-source-duplicate' -and $i -eq 15){Write-Output "PROFILE_PASS $($labels[0])"}
+            else{Write-Output "PROFILE_PASS $label"}
+        }
+        $paths=@('BossMod/Modules/Dawntrail/Ultimate/DMU/DMUConfig.cs','BossMod/Config/PartyRolesConfig.cs','tests/EncounterDecisionCheck/EncounterChecks.cs','tests/EncounterDecisionCheck/DMUNavigationChecks.cs','tests/EncounterDecisionCheck/EncounterProfileScope.cs')
+        $hashes=@($paths|ForEach-Object {(Get-ReleaseFileRecord (Join-Path $fake $_)).sha256.ToLowerInvariant()})
+        if($mode -eq 'profile-source-stale'){$hashes[0]='0'*64}
+        Write-Output "PROFILE_RUNTIME_BINDING $($hashes -join ' ')"
+        Write-Output 'PROFILE_SOURCE_CONTROLS 15/15 passed; 0 failed; source-fixture only'
+        return
+    }
     if($a[0] -eq 'run' -and $global:__ReleaseIntegritySmoke.plugin -eq 'BMR' -and 'tests/VersionedJsonSchemaCheck' -in $a){
         if($global:__ReleaseIntegritySmoke.failureMode -eq 'schema-failed'){$global:LASTEXITCODE=7;return}
         if($global:__ReleaseIntegritySmoke.failureMode -eq 'schema-skipped'){Write-Output 'SKIP: two Windows mandatory file-sharing publication checks';Write-Output '119/119 assertions passed';return}
@@ -59,6 +79,22 @@ function dotnet {
 function python {
     $a=@($args); $global:__ReleaseIntegritySmoke.toolCalls.Add("python $($a -join ' ')")
     $global:LASTEXITCODE=0
+    if($global:__ReleaseIntegritySmoke.plugin -eq 'BMR' -and $a[0] -eq 'tests/EncounterProfileSourceCheck/generate.py'){
+        $mode=$global:__ReleaseIntegritySmoke.failureMode
+        if($mode -eq 'profile-generator-skipped'){return}
+        $fake=$global:__ReleaseIntegritySmoke.repo
+        $paths=@('BossMod/Modules/Dawntrail/Ultimate/DMU/DMUConfig.cs','BossMod/Config/PartyRolesConfig.cs','tests/EncounterDecisionCheck/EncounterChecks.cs','tests/EncounterDecisionCheck/DMUNavigationChecks.cs','tests/EncounterDecisionCheck/EncounterProfileScope.cs','tests/EncounterProfileSourceCheck/Generated/SourceBindings.cs')
+        $generated=Join-Path $fake $paths[-1]
+        $null=New-Item -ItemType Directory -Force -Path (Split-Path -Parent $generated)
+        [IO.File]::WriteAllText($generated,'synthetic profile generated binding')
+        foreach($path in $paths){
+            $digest=(Get-ReleaseFileRecord (Join-Path $fake $path)).sha256.ToLowerInvariant()
+            if($mode -eq 'profile-wrong-hash' -and $path -ceq $paths[0]){$digest='0'*64}
+            Write-Output "PROFILE_SOURCE_SHA256 $digest $path"
+        }
+        Write-Output 'PROFILE_SOURCE_GENERATION 5 source files; 1 generated binding'
+        return
+    }
     $ri=[Array]::IndexOf($a,'--report');$si=[Array]::IndexOf($a,'--source-commit')
     if($ri -ge 0 -and $si -ge 0){
         $sha=$a[$si+1]
@@ -97,6 +133,14 @@ function Run-Entrypoint {
        'profile-mismatch'='Encounter data profile mismatched'
        'schema-failed'='VersionedJsonSchemaCheck failed'
        'schema-skipped'='VersionedJsonSchemaCheck missing complete Windows file-sharing evidence'
+       'profile-source-failed'='EncounterProfileSourceCheck failed'
+       'profile-source-skipped'='EncounterProfileSourceCheck missing complete exact 15-case evidence'
+       'profile-source-short'='EncounterProfileSourceCheck missing complete exact 15-case evidence'
+       'profile-source-duplicate'='EncounterProfileSourceCheck missing complete exact 15-case evidence'
+       'profile-source-stale'='EncounterProfileSourceCheck missing complete exact 15-case evidence'
+       'profile-generator-skipped'='EncounterProfileSourceCheck missing complete binding evidence'
+       'profile-wrong-hash'='EncounterProfileSourceCheck source binding digest mismatch'
+
     }
     if(!$ShouldPass){Assert-Smoke "$Plugin $Case exact rejection reason" ($observedError.Contains($expectedErrors[$Case]))}
     $manifest=Join-Path $ev 'release-manifest.json'
@@ -121,7 +165,10 @@ function Run-Entrypoint {
         if($Plugin -eq 'RSR'){
             Assert-Smoke 'RSR complete gate inventory' ($m.gates.Count -eq 38 -and @($script:toolCalls|Where-Object {$_ -like '*--source-commit*'}).Count -eq 3)
         }else{
-            Assert-Smoke "BMR explicit $Profile and exact copy gate" ($m.profile -ceq $Profile -and $m.gates.Count -eq 4 -and @($m.gates|Where-Object {$_.name -ceq 'VersionedJsonSchemaCheck'}).Count -eq 1)
+            Assert-Smoke "BMR explicit $Profile and exact copy gate" ($m.profile -ceq $Profile -and $m.gates.Count -eq 5 -and @($m.gates|Where-Object {$_.name -ceq 'VersionedJsonSchemaCheck'}).Count -eq 1)
+            $p=@($m.gates|Where-Object {$_.name -ceq 'EncounterProfileSourceCheck'})
+            Assert-Smoke 'BMR exact profile source fixture receipt' ($p.Count -eq 1 -and $p[0].profile -ceq 'offline-source-fixture' -and $p[0].assertions -eq 15 -and $p[0].generatedBindingSha256 -match '^[A-F0-9]{64}$')
+
         }
     }
 }
@@ -143,6 +190,13 @@ try{
         $names=@('ECommons.dll','RebornMaterial.dll','RotationSolver.deps.json','RotationSolver.dll','RotationSolver.json')
     } else {
         Copy-Item -LiteralPath "$PSScriptRoot/Invoke-EncounterReleaseChecks.ps1" -Destination $tools
+        Copy-Item -LiteralPath "$PSScriptRoot/Invoke-EncounterProfileSourceGate.ps1" -Destination $tools
+        foreach($sourcePath in @('BossMod/Modules/Dawntrail/Ultimate/DMU/DMUConfig.cs','BossMod/Config/PartyRolesConfig.cs','tests/EncounterDecisionCheck/EncounterChecks.cs','tests/EncounterDecisionCheck/DMUNavigationChecks.cs','tests/EncounterDecisionCheck/EncounterProfileScope.cs')){
+            $source=Join-Path $repo $sourcePath
+            $null=New-Item -ItemType Directory -Force -Path (Split-Path -Parent $source)
+            [IO.File]::WriteAllText($source,"synthetic $sourcePath")
+        }
+
         $bin=(New-Item -ItemType Directory -Force -Path "$repo/BossMod/bin/Release").FullName
         $names=@('BossModReborn.dll','BossModReborn.json','BossModReborn.pdb','RebornMaterial.dll')
     }
@@ -168,6 +222,14 @@ try{
         Run-Entrypoint 'stale-copy' $false
         Run-Entrypoint 'schema-failed' $false
         Run-Entrypoint 'schema-skipped' $false
+        Run-Entrypoint 'profile-generator-skipped' $false
+        Run-Entrypoint 'profile-wrong-hash' $false
+        Run-Entrypoint 'profile-source-failed' $false
+        Run-Entrypoint 'profile-source-skipped' $false
+        Run-Entrypoint 'profile-source-short' $false
+        Run-Entrypoint 'profile-source-duplicate' $false
+        Run-Entrypoint 'profile-source-stale' $false
+
         Run-Entrypoint 'missing-data' $false 'actual-game-data'
         $sq=(New-Item -ItemType Directory -Force -Path "$testRoot/fake-sqpack").FullName
         $null=New-Item -ItemType Directory -Force -Path "$sq/ffxiv"

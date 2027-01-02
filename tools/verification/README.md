@@ -12,3 +12,10 @@ Use exact SDK 10.0.404 (tracked global.json, known installed and available). Res
     ./tools/verification/Invoke-EncounterReleaseChecks.ps1 -BuildDirectory BossMod/bin/Release -DalamudArchive <same archive used for SDK> -EvidenceDirectory <different new empty dir> -DataProfile actual-game-data -Sqpack <explicit valid sqpack directory>
 
 No-game-data always uses a deliberately absent sentinel directory and verifies the real test log declares fallback. Actual-game-data requires the explicit ffxiv/000000.win32.index to exist and rejects a no-data log; the real test uses Lumina loader and reports the test copy SHA. This indicates the test profile used, not proof every assertion reads game sheets. CI registry test and tag Publish intentionally run no-game-data, clearly labeled; actual-data and copied real plan migration remain separate local paired release gates, not satisfied from CI alone. User-specific data stays local. Record source commit/tree, toolchain and locks, archive SHA/pin status, built file SHA, exact test-copy/log/group result, selected profile and package SHA. Last publication check compares current tag/source/profile and staged ZIP/gate receipts. This prevents accidental byte or profile drift, not malicious CI signing or loaded-runtime attestation. If upstream migration fixes alter base, rebase then rerun all gates; do not change historical fixtures to green.
+
+EncounterProfileSourceCheck is a required additional named gate for E04's
+narrow DMU test-profile and party role isolation. It checks exact 15 named
+source-fixture receipts, compiled/actual source identities and generated
+binding digest. Python is set up on both hosted workflows. It does not
+stand in for native EncounterDecisionCheck, actual game-data provenance
+or full runtime profile tests.
