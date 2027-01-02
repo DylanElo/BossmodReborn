@@ -9,6 +9,7 @@ internal static partial class EncounterChecks
 {
     static partial void CheckDMUPiren()
     {
+        EncounterProfileScope.UseIndividualDmuStrategy();
         Service.Config.Get<DMUConfig>().YarnPirenStrategy = true;
         Check(typeof(BossModule).Assembly.GetType("BossMod.Dawntrail.Ultimate.DMU.ForsakenShapes")!.GetMethod("DrawPirenSafeSpot", BindingFlags.Public | BindingFlags.Instance) != null,
             "DMU Piren tested DLL includes current production geometry");

@@ -1,0 +1,71 @@
+OCCURRENCE_CASE schema, session, timestamps and clock
+OCCURRENCE_CASE current actor identity and module actor evidence separated
+OCCURRENCE_CASE policy sampled, nonauthoritative
+OCCURRENCE_CASE valid scope and source ordinal (disabled former row does not compact ordinal)
+OCCURRENCE_CASE distinct overlapping same action id, source anchor preserved
+OCCURRENCE_CASE authored target explicitly unknown resolution even when actor exists
+OCCURRENCE_CASE nominal vs later-phase legacy heuristic separate
+OCCURRENCE_CASE burst marker is clearly not an action
+OCCURRENCE_CASE same frame repeat byte-identical wire
+OCCURRENCE_CASE legacy owned provider shape and timing retained
+OCCURRENCE_CASE old nine-field wire shape unchanged
+OCCURRENCE_CASE actual latest-window-wins selection, overlap and condition not active
+OCCURRENCE_CASE observer selected row is native planner selected value
+OCCURRENCE_CASE forecast and active share same occurrence
+OCCURRENCE_CASE nominal clock clamped but currently selected active row remains
+OCCURRENCE_CASE actual cast-start overrun preserves occurrence and exposes measured 22s, not renewed actual deadline
+OCCURRENCE_CASE V1 timeline forecast remains unknown while native plan selection active
+OCCURRENCE_CASE real late observed transition isn't a new occurrence
+OCCURRENCE_CASE legitimate virtual expiration after actual transition
+OCCURRENCE_CASE lookahead bounded, hidden/future row not mistaken for absent plan
+OCCURRENCE_CASE suspension explicit, not empty valid plan; preserves generation
+OCCURRENCE_CASE resume same plan and pull is not a new occurrence
+OCCURRENCE_CASE no plan / no module are disjoint typed availability
+OCCURRENCE_CASE stale plan module mismatch fails closed
+OCCURRENCE_CASE unaligned frame drops current selection, old routing sample not fresh
+OCCURRENCE_CASE missing observed player is not authentic actor context
+OCCURRENCE_CASE plan/player mismatch is explicit
+OCCURRENCE_CASE same actor id but different spawn does not reuse policy
+OCCURRENCE_CASE configured owner changed after actual sample invalidates prior policy
+OCCURRENCE_CASE resume from a suspended policy sample cannot claim current active policy
+OCCURRENCE_CASE recorded duty playback policy remains explicitly not execution authority
+OCCURRENCE_CASE missing source clock cannot claim current plan timing or policy
+OCCURRENCE_CASE actual new activation changes scope despite same authored key
+OCCURRENCE_CASE replacement execution same plan data gets distinct generation, previous policy not reusable
+OCCURRENCE_CASE provider reload distinguishes scope even same execution
+OCCURRENCE_CASE unrecognized real state returns typed plan timing unavailable instead of throwing
+OCCURRENCE_CASE valid countdown uses distinct prepull stage, no active state claim
+OCCURRENCE_CASE no active state and no countdown distinct
+OCCURRENCE_CASE unknown timing explicit, no NaN/Infinity fields
+OCCURRENCE_CASE truncation explicit; no silent complete-coverage claim
+OCCURRENCE_CASE exact role ABI
+OCCURRENCE_CASE explicit Unassigned with real member missing assignment
+OCCURRENCE_CASE explicit Unassigned with zero content ID
+OCCURRENCE_CASE explicit Unassigned with negative slot
+OCCURRENCE_CASE explicit Unassigned with missing slot
+OCCURRENCE_CASE explicit Unassigned does not match assigned role
+OCCURRENCE_CASE valid R2 selects
+OCCURRENCE_CASE valid nonmatching MT excludes
+OCCURRENCE_CASE negative role excludes
+OCCURRENCE_CASE role above Unassigned excludes
+OCCURRENCE_CASE unsupported condition excludes
+OCCURRENCE_CASE unconditioned remains valid
+OCCURRENCE_CASE explicitly unassigned real member selects
+OCCURRENCE_CASE wire round trip 01-forecast.json
+OCCURRENCE_CASE wire round trip 02-active.json
+OCCURRENCE_CASE wire round trip 03-overdue.json
+OCCURRENCE_CASE wire round trip 04-late-transition.json
+OCCURRENCE_CASE wire round trip 05-suspended.json
+OCCURRENCE_CASE wire round trip 06-no-plan.json
+OCCURRENCE_CASE wire round trip 07-stale.json
+OCCURRENCE_CASE wire round trip 08-prepull.json
+OCCURRENCE_CASE versioned fixture file coverage
+OCCURRENCE_CASE frozen exact wire 01-forecast.json
+OCCURRENCE_CASE frozen exact wire 00-legacy.json
+OCCURRENCE_CASE frozen exact wire 02-active.json
+OCCURRENCE_CASE frozen exact wire 03-overdue.json
+OCCURRENCE_CASE frozen exact wire 04-late-transition.json
+OCCURRENCE_CASE frozen exact wire 05-suspended.json
+OCCURRENCE_CASE frozen exact wire 06-no-plan.json
+OCCURRENCE_CASE frozen exact wire 07-stale.json
+OCCURRENCE_CASE frozen exact wire 08-prepull.json

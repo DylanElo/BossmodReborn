@@ -34,3 +34,17 @@ Its original 99-case/72-frame inventory remains exact; actual late
 fixture copy digest, compiled source identity and all 80 distinct named
 results are separately verified in the same named gate. No additional
 native runtime, live invalid-marker, or full sequential replay claim.
+
+EncounterProfileSourceCheck is a required additional named gate for E04's
+narrow DMU test-profile and party role isolation. It checks exact 15 named
+source-fixture receipts, compiled/actual source identities and generated
+binding digest. Python is set up on both hosted workflows. It does not
+stand in for native EncounterDecisionCheck, actual game-data provenance
+or full runtime profile tests.
+
+The PlanOccurrenceObservationCheck source/wire fixture is an independent
+additional required gate (71 exact named controls including frozen wire
+comparison). It keeps the old 58-case inventory and adds 13 role-boundary
+controls. This test-only union requires both profile and occurrence source
+gates in addition to the six deployed release gates; they are not native
+runtime or RSR authority evidence.
