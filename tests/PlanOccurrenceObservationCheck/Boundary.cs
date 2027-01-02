@@ -5,7 +5,10 @@ global using System.Runtime.InteropServices;
 namespace BossMod
 {
     public static class Service { public static TestConfig Config { get; }=new(); public static void Log(string s){} }
-    public sealed class TestConfig { public T Get<T>() where T:new()=>new(); }
+    public sealed class TestConfig {
+        private readonly PartyRolesConfig _roles = new();
+        public T Get<T>() where T:new()=>typeof(T)==typeof(PartyRolesConfig) ? (T)(object)_roles : new();
+    }
     public static class UIText { public static void DrawHint(string s,object config) {} }
     public class BossComponent { public bool KeepOnPhaseChange; }
     public sealed class Bounds { public float Radius; }
@@ -40,7 +43,12 @@ namespace BossMod
         public List<Actor> Enemies(uint id)=>[];
     }
     public static class GeneratedEnumMetadata { public static string Name(Type t,uint id)=>Enum.GetName(t,id)??id.ToString(); }
-    public sealed class PartyRolesConfig { public enum Assignment { None,Other }; public Assignment this[ulong id]=>Assignment.None; }
+    public sealed class PartyRolesConfig {
+        // Match the production enum's exact numeric order and the content-ID lookup semantics.
+        public enum Assignment { MT, OT, H1, H2, M1, M2, R1, R2, Unassigned }
+        public Dictionary<ulong,Assignment> Assignments=[];
+        public Assignment this[ulong id]=>id!=0 ? Assignments.GetValueOrDefault(id,Assignment.Unassigned) : Assignment.Unassigned;
+    }
     public enum Class { PLD,WAR,DRK,GNB,WHM,SCH,AST,SGE,MNK,DRG,NIN,SAM,RPR,VPR,BRD,MCH,DNC,BLM,SMN,RDM,PCT }
     public static class BossModuleRegistry { public sealed class Info { public Type ModuleType=typeof(BossModule); public int PlanLevel=100; } }
 }

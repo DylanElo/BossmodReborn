@@ -19,3 +19,10 @@ source-fixture receipts, compiled/actual source identities and generated
 binding digest. Python is set up on both hosted workflows. It does not
 stand in for native EncounterDecisionCheck, actual game-data provenance
 or full runtime profile tests.
+
+The PlanOccurrenceObservationCheck source/wire fixture is an independent
+additional required gate (71 exact named controls including frozen wire
+comparison). It keeps the old 58-case inventory and adds 13 role-boundary
+controls. This test-only union requires both profile and occurrence source
+gates in addition to the four original release gates; they are not native
+runtime or RSR authority evidence.
