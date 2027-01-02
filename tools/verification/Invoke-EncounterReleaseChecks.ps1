@@ -81,11 +81,13 @@ try{
             throw 'VersionedJsonSchemaCheck missing complete Windows file-sharing evidence'
         }
         $sourceLog=Join-Path $evidence 'PlanEditCallerWiring.log'
+        $null=New-Item -ItemType File -Path $sourceLog
         & python 'tests/PlanEditRecoveryCheck/verify_callers.py'  2>&1 | Tee-Object -FilePath $sourceLog
         $sourceCode=$LASTEXITCODE
         $results.Add([ordered]@{name='PlanEditCallerWiring';exitCode=$sourceCode;log=(Get-ReleaseFileRecord $sourceLog)})
         if($sourceCode -ne 0){throw "PlanEditCallerWiring failed (exit $sourceCode)"}
         $sourceLog=Join-Path $evidence 'PlanEditRecoveryCheck.log'
+        $null=New-Item -ItemType File -Path $sourceLog
         & dotnet run --project tests/PlanEditRecoveryCheck -c Release 2>&1 | Tee-Object -FilePath $sourceLog
         $sourceCode=$LASTEXITCODE
         $results.Add([ordered]@{name='PlanEditRecoveryCheck';exitCode=$sourceCode;log=(Get-ReleaseFileRecord $sourceLog)})
