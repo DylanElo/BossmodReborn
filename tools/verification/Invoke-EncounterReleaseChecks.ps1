@@ -13,7 +13,7 @@ $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $dir=(Resolve-Path -LiteralPath $BuildDirectory).Path
 $dll=Join-Path $dir 'BossModReborn.dll'
 $dalamudDir=Join-Path $env:APPDATA 'XIVLauncher/addon/Hooks/dev'
-$required=@('EncounterDecisionCheck','test-copy-hash','data-profile','VersionedJsonSchemaCheck')
+$required=@('EncounterDecisionCheck','test-copy-hash','data-profile','VersionedJsonSchemaCheck','PlanImportIntegrityWiring','PlanImportIntegrityCheck')
 $mandatory=@('BossModReborn.dll','BossModReborn.json','BossModReborn.pdb','RebornMaterial.dll')
 # Preserve existing release payload allowlist; fail if a required file is absent.
 $names=@(Get-ChildItem -LiteralPath $dir -File |
@@ -79,6 +79,25 @@ try{
            @($schemaLines|Where-Object {$_ -ceq 'Checked legacy file locked after backup publication'}).Count -ne 1 -or
            @($schemaLines|Where-Object {$_ -like 'SKIP:*'}).Count -ne 0){
             throw 'VersionedJsonSchemaCheck missing complete Windows file-sharing evidence'
+        }
+        # Source-linked clipboard boundary: require complete exact evidence,
+        # not merely an exit-zero transcript or an old abbreviated suite.
+        foreach($suite in @(
+            @{name='PlanImportIntegrityWiring';count=1;cmd='python';args=@('tests/PlanImportIntegrityCheck/extract.py','--check')},
+            @{name='PlanImportIntegrityCheck';count=96;cmd='dotnet';args=@('run','--project','tests/PlanImportIntegrityCheck','-c','Release')}
+        )){
+            $log=Join-Path $evidence ($suite.name+'.log')
+            $argsForSuite=$suite.args
+            & $suite.cmd @argsForSuite 2>&1 | Tee-Object -FilePath $log
+            $processCode=$LASTEXITCODE
+            $lines=@(Get-Content -LiteralPath $log)
+            $complete=$processCode -eq 0 -and
+                @($lines|Where-Object {$_ -match '^PASS '}).Count -eq $suite.count -and
+                @($lines|Where-Object {$_ -ceq "RESULT $($suite.count) passed / 0 failed"}).Count -eq 1 -and
+                @($lines|Where-Object {$_ -match '^(FAIL|SKIP)'}).Count -eq 0
+            $code=if($complete){0}elseif($processCode -ne 0){$processCode}else{1}
+            $results.Add([ordered]@{name=$suite.name;exitCode=$code;processExitCode=$processCode;expectedChecks=$suite.count;log=(Get-ReleaseFileRecord $log)})
+            if(!$complete){throw "Gate $($suite.name) missing complete exact source evidence"}
         }
         $gate=New-ReleaseGateResult $snapshot $required ($results.ToArray())
         Write-ReleaseJson $gateReceipt $gate

@@ -22,6 +22,14 @@ function dotnet {
     $a=@($args); $global:__ReleaseIntegritySmoke.toolCalls.Add("dotnet $($a -join ' ')")
     $global:LASTEXITCODE=0
     if($a[0] -eq '--version'){return '10.0.404'}
+    if($a[0] -eq 'run' -and 'tests/PlanImportIntegrityCheck' -in $a){
+        $count=96
+        if($global:__ReleaseIntegritySmoke.failureMode -eq 'import-short'){$count=90}
+        if($global:__ReleaseIntegritySmoke.failureMode -eq 'import-summary-only'){Write-Output 'RESULT 96 passed / 0 failed';return}
+        foreach($i in (1..$count)){Write-Output "PASS synthetic $i"}
+        Write-Output "RESULT $count passed / 0 failed"
+        return
+    }
     if($a[0] -eq 'run' -and $global:__ReleaseIntegritySmoke.plugin -eq 'BMR' -and 'tests/VersionedJsonSchemaCheck' -in $a){
         if($global:__ReleaseIntegritySmoke.failureMode -eq 'schema-failed'){$global:LASTEXITCODE=7;return}
         if($global:__ReleaseIntegritySmoke.failureMode -eq 'schema-skipped'){Write-Output 'SKIP: two Windows mandatory file-sharing publication checks';Write-Output '119/119 assertions passed';return}
@@ -59,6 +67,12 @@ function dotnet {
 function python {
     $a=@($args); $global:__ReleaseIntegritySmoke.toolCalls.Add("python $($a -join ' ')")
     $global:LASTEXITCODE=0
+    if('tests/PlanImportIntegrityCheck/extract.py' -in $a){
+        if($global:__ReleaseIntegritySmoke.failureMode -eq 'import-wiring-skipped'){Write-Output 'SKIP stale extraction';return}
+        Write-Output 'PASS exact production enum and strategy value slices'
+        Write-Output 'RESULT 1 passed / 0 failed'
+        return
+    }
     $ri=[Array]::IndexOf($a,'--report');$si=[Array]::IndexOf($a,'--source-commit')
     if($ri -ge 0 -and $si -ge 0){
         $sha=$a[$si+1]
@@ -97,6 +111,9 @@ function Run-Entrypoint {
        'profile-mismatch'='Encounter data profile mismatched'
        'schema-failed'='VersionedJsonSchemaCheck failed'
        'schema-skipped'='VersionedJsonSchemaCheck missing complete Windows file-sharing evidence'
+       'import-short'='Gate PlanImportIntegrityCheck missing complete exact source evidence'
+       'import-summary-only'='Gate PlanImportIntegrityCheck missing complete exact source evidence'
+       'import-wiring-skipped'='Gate PlanImportIntegrityWiring missing complete exact source evidence'
     }
     if(!$ShouldPass){Assert-Smoke "$Plugin $Case exact rejection reason" ($observedError.Contains($expectedErrors[$Case]))}
     $manifest=Join-Path $ev 'release-manifest.json'
@@ -121,7 +138,7 @@ function Run-Entrypoint {
         if($Plugin -eq 'RSR'){
             Assert-Smoke 'RSR complete gate inventory' ($m.gates.Count -eq 38 -and @($script:toolCalls|Where-Object {$_ -like '*--source-commit*'}).Count -eq 3)
         }else{
-            Assert-Smoke "BMR explicit $Profile and exact copy gate" ($m.profile -ceq $Profile -and $m.gates.Count -eq 4 -and @($m.gates|Where-Object {$_.name -ceq 'VersionedJsonSchemaCheck'}).Count -eq 1)
+            Assert-Smoke "BMR explicit $Profile and exact copy gate" ($m.profile -ceq $Profile -and $m.gates.Count -eq 6 -and @($m.gates|Where-Object {$_.name -ceq 'VersionedJsonSchemaCheck'}).Count -eq 1 -and @($m.gates|Where-Object {$_.name -ceq 'PlanImportIntegrityCheck' -and $_.expectedChecks -eq 96}).Count -eq 1 -and @($m.gates|Where-Object {$_.name -ceq 'PlanImportIntegrityWiring'}).Count -eq 1)
         }
     }
 }
@@ -168,6 +185,9 @@ try{
         Run-Entrypoint 'stale-copy' $false
         Run-Entrypoint 'schema-failed' $false
         Run-Entrypoint 'schema-skipped' $false
+        Run-Entrypoint 'import-short' $false
+        Run-Entrypoint 'import-summary-only' $false
+        Run-Entrypoint 'import-wiring-skipped' $false
         Run-Entrypoint 'missing-data' $false 'actual-game-data'
         $sq=(New-Item -ItemType Directory -Force -Path "$testRoot/fake-sqpack").FullName
         $null=New-Item -ItemType Directory -Force -Path "$sq/ffxiv"
