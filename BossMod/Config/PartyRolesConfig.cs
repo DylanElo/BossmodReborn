@@ -32,7 +32,7 @@ public class PartyRolesConfig : ConfigNode
         for (var i = 0; i < PartyState.MaxPartySize; ++i)
         {
             var r = this[party.Members[i].ContentId];
-            if (r == Assignment.Unassigned)
+            if ((uint)r >= (uint)Assignment.Unassigned)
             {
                 return [];
             }
@@ -54,7 +54,7 @@ public class PartyRolesConfig : ConfigNode
         for (var i = 0; i < PartyState.MaxPartySize; ++i)
         {
             var r = this[party.Members[i].ContentId];
-            if (r == Assignment.Unassigned)
+            if ((uint)r >= (uint)Assignment.Unassigned)
             {
                 return [];
             }
