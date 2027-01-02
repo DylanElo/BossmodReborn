@@ -1210,13 +1210,40 @@ sealed class ForsakenSolverSet1(BossModule module) : BossComponent(module)
                 if (depth > -clearance)
                     moved -= forward * (depth + clearance);
             }
-            if (CanStepTo(position, moved, aoes))
+            // Keep the existing bounded correction; do not invent a new destination when it fails.
+            // In Piren, even an outside center can have almost no room to move, and a later cone's
+            // correction can reduce clearance from an earlier one.
+            if (CanStepTo(position, moved, aoes)
+                && (!dmuConfig.YarnPirenStrategy || HasCleavedSpotClearance(moved, aoes, clearance)))
                 position = moved;
-            else if (covered)
+            else if (covered || (dmuConfig.YarnPirenStrategy && !HasCleavedSpotClearance(position, aoes, clearance)))
                 color = Colors.AOE;
         }
         add(position, radius, color, thickness);
     };
+
+    private static bool HasCleavedSpotClearance(WPos position, ReadOnlySpan<Components.GenericAOEs.AOEInstance> aoes, float clearance)
+    {
+        // All Things Ending casts are 180-degree sectors across the entire arena.
+        // Preserve the original 0.5y clearance target, allowing only float rounding error.
+        foreach (ref readonly var aoe in aoes)
+        {
+            var depth = (position - aoe.Origin).Dot(aoe.Rotation.ToDirection());
+            if (!float.IsFinite(depth) || depth > -clearance + 0.001f)
+                return false;
+        }
+        return true;
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (!dmuConfig.YarnPirenStrategy || colourCircle != Colors.Safe)
+            return;
+        bool held = false;
+        DrawSafeSpots(slot, actor, HoldWhileCleaved(slot, actor, (_, _, color, _) => held |= color != Colors.Safe));
+        if (held)
+            hints.Add("Assigned spot has insufficient clone cleave clearance; verify your footing and keep your tower responsibility.");
+    }
 
     private bool CanStepTo(WPos from, WPos to, ReadOnlySpan<Components.GenericAOEs.AOEInstance> aoes)
     {
