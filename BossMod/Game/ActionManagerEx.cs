@@ -500,6 +500,15 @@ public sealed unsafe class ActionManagerEx : IDisposable
 
     private void UpdateDetour(ActionManager* self)
     {
+        if (!_ws.ObservationValid)
+        {
+            AutoQueue = default;
+            MoveMightInterruptCast = false;
+            _movement.MovementBlocked = false;
+            _updateHook.Original(self);
+            return;
+        }
+
         var fwk = Framework.Instance();
         var dt = fwk->GameSpeedMultiplier * fwk->FrameDeltaTime;
         var imminentAction = _inst->ActionQueued ? QueuedAction : AutoQueue.Action;
@@ -508,6 +517,13 @@ public sealed unsafe class ActionManagerEx : IDisposable
 
         _cooldownTweak.StartAdjustment(_inst->AnimationLock, imminentRecast != null && imminentRecast->IsActive ? imminentRecast->Total - imminentRecast->Elapsed : 0, dt);
         _updateHook.Original(self);
+        if (!_ws.ObservationValid)
+        {
+            AutoQueue = default;
+            MoveMightInterruptCast = false;
+            _movement.MovementBlocked = false;
+            return;
+        }
 
         var playerObj = GameObjectManager.Instance()->Objects.IndexSorted[0].Value;
         if (playerObj != null)
@@ -600,6 +616,9 @@ public sealed unsafe class ActionManagerEx : IDisposable
     // note: targetId is usually your current primary target (or InvalidEntityId if you don't target anyone), unless you do something like /ac XXX <f> etc
     private bool UseActionDetour(ActionManager* self, CSActionType actionType, uint actionId, ulong targetId, uint extraParam, ActionManager.UseActionMode mode, uint comboRouteId, bool* outOptAreaTargeted)
     {
+        if (!_ws.ObservationValid)
+            return _useActionHook.Original(self, actionType, actionId, targetId, extraParam, mode, comboRouteId, outOptAreaTargeted);
+
         var action = new ActionID((ActionType)actionType, actionId);
         action = NormalizeActionForQueue(action);
         var spellId = GetSpellIdForAction(action);
@@ -651,6 +670,9 @@ public sealed unsafe class ActionManagerEx : IDisposable
             *outOptAreaTargeted = areaTargeted;
         }
 
+        if (!_ws.ObservationValid)
+            return res;
+
         if (areaTargeted && Config.GTMode == ActionTweaksConfig.GroundTargetingMode.AtCursor)
         {
             self->AreaTargetingExecuteAtCursor = true;
@@ -666,6 +688,9 @@ public sealed unsafe class ActionManagerEx : IDisposable
 
     private bool UseActionLocationDetour(ActionManager* self, CSActionType actionType, uint actionId, ulong targetId, Vector3* location, uint extraParam, byte a7)
     {
+        if (!_ws.ObservationValid)
+            return _useActionLocationHook.Original(self, actionType, actionId, targetId, location, extraParam, a7);
+
         var targetSystem = TargetSystem.Instance();
         var player = GameObjectManager.Instance()->Objects.IndexSorted[0].Value;
         var prevSeq = _inst->LastUsedActionSequence;
@@ -690,6 +715,9 @@ public sealed unsafe class ActionManagerEx : IDisposable
                 targetSystem->Target = hardTarget;
             }
         }
+
+        if (!_ws.ObservationValid)
+            return ret;
 
         var currSeq = _inst->LastUsedActionSequence;
         var currRot = player != null ? player->Rotation.Radians() : default;
@@ -721,6 +749,9 @@ public sealed unsafe class ActionManagerEx : IDisposable
 
     private bool UseBozjaFromHolsterDirectorDetour(PublicContentBozja* self, uint holsterIndex, uint slot)
     {
+        if (!_ws.ObservationValid)
+            return _useBozjaFromHolsterDirectorHook.Original(self, holsterIndex, slot);
+
         var state = PublicContentBozja.GetState();
         if (state == null)
         {
@@ -744,7 +775,8 @@ public sealed unsafe class ActionManagerEx : IDisposable
         var prevRot = GetPlayerRotation();
         if (ix >= 0 && _useBozjaFromHolsterDirectorHook.Original(PublicContentBozja.GetInstance(), (uint)ix, action.Type == ActionType.BozjaHolsterSlot1 ? 1u : 0))
         {
-            FinishInstantAction(action, prevRot);
+            if (_ws.ObservationValid)
+                FinishInstantAction(action, prevRot);
             return true;
         }
 
@@ -753,6 +785,12 @@ public sealed unsafe class ActionManagerEx : IDisposable
 
     private void UsePomanderDetour(InstanceContentDeepDungeon* self, uint slot)
     {
+        if (!_ws.ObservationValid)
+        {
+            _usePomanderHook.Original(self, slot);
+            return;
+        }
+
         var action = _ws.DeepDungeon.GetPomanderActionID((int)slot);
         if (PushUntargeted(action))
         {
@@ -775,12 +813,19 @@ public sealed unsafe class ActionManagerEx : IDisposable
         {
             var prevRot = GetPlayerRotation();
             _usePomanderHook.Original(dd, (uint)slot);
-            FinishInstantAction(action, prevRot);
+            if (_ws.ObservationValid)
+                FinishInstantAction(action, prevRot);
         }
     }
 
     private void UseStoneDetour(InstanceContentDeepDungeon* self, uint slot)
     {
+        if (!_ws.ObservationValid)
+        {
+            _useStoneHook.Original(self, slot);
+            return;
+        }
+
         var action = new ActionID(ActionType.Magicite, slot + 1);
         if (PushUntargeted(action))
         {
@@ -802,12 +847,19 @@ public sealed unsafe class ActionManagerEx : IDisposable
         {
             var prevRot = GetPlayerRotation();
             _useStoneHook.Original(dd, action.ID - 1);
-            FinishInstantAction(action, prevRot);
+            if (_ws.ObservationValid)
+                FinishInstantAction(action, prevRot);
         }
     }
 
     private void ProcessPacketActionEffectDetour(uint casterID, Character* casterObj, Vector3* targetPos, ActionEffectHandler.Header* header, ActionEffectHandler.TargetEffects* effects, GameObjectId* targets)
     {
+        if (!_ws.ObservationValid)
+        {
+            _processPacketActionEffectHook.Original(casterID, casterObj, targetPos, header, effects, targets);
+            return;
+        }
+
         // notify listeners about the event
         // note: there's a slight difference with dispatching event from here rather than from packet processing (ActionEffectN) functions
         // 1. action id is already unscrambled
@@ -832,6 +884,8 @@ public sealed unsafe class ActionManagerEx : IDisposable
         var packetAnimLock = header->AnimationLock;
         var prevAnimLock = _inst->AnimationLock;
         _processPacketActionEffectHook.Original(casterID, casterObj, targetPos, header, effects, targets);
+        if (!_ws.ObservationValid)
+            return;
         var currAnimLock = _inst->AnimationLock;
 
         if (casterID != UIState.Instance()->PlayerState.EntityId || !ExpectAnimationLockUpdate(header))
@@ -895,6 +949,9 @@ public sealed unsafe class ActionManagerEx : IDisposable
     // TODO: current implementation means that we'll check desired state twice (once before making a decision to start autos, then again in the hook)
     private bool SetAutoAttackStateDetour(AutoAttackState* self, bool value, bool sendPacket, bool isInstant)
     {
+        if (!_ws.ObservationValid)
+            return _setAutoAttackStateHook.Original(self, value, sendPacket, isInstant);
+
         if (value && !_autoAutosTweak.GetDesiredState(true, TargetSystem.Instance()->GetTargetObjectId()))
         {
             Service.Log($"[AMEx] Prevented starting autoattacks");

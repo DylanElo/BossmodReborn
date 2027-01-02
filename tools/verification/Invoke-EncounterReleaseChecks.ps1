@@ -13,7 +13,7 @@ $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $dir=(Resolve-Path -LiteralPath $BuildDirectory).Path
 $dll=Join-Path $dir 'BossModReborn.dll'
 $dalamudDir=Join-Path $env:APPDATA 'XIVLauncher/addon/Hooks/dev'
-$required=@('EncounterDecisionCheck','test-copy-hash','data-profile','VersionedJsonSchemaCheck')
+$required=@('EncounterDecisionCheck','test-copy-hash','data-profile','VersionedJsonSchemaCheck','WorldEventDispatchCheck','WorldEventSourceSlices','WorldEventWiring')
 $mandatory=@('BossModReborn.dll','BossModReborn.json','BossModReborn.pdb','RebornMaterial.dll')
 # Preserve existing release payload allowlist; fail if a required file is absent.
 $names=@(Get-ChildItem -LiteralPath $dir -File |
@@ -80,6 +80,21 @@ try{
            @($schemaLines|Where-Object {$_ -like 'SKIP:*'}).Count -ne 0){
             throw 'VersionedJsonSchemaCheck missing complete Windows file-sharing evidence'
         }
+        $sourceLog=Join-Path $evidence 'WorldEventSourceSlices.log'
+        & python 'tests/WorldEventDispatchCheck/extract.py' --check 2>&1 | Tee-Object -FilePath $sourceLog
+        $sourceCode=$LASTEXITCODE
+        $results.Add([ordered]@{name='WorldEventSourceSlices';exitCode=$sourceCode;log=(Get-ReleaseFileRecord $sourceLog)})
+        if($sourceCode -ne 0){throw "WorldEventSourceSlices failed (exit $sourceCode)"}
+        $sourceLog=Join-Path $evidence 'WorldEventWiring.log'
+        & python 'tests/WorldEventDispatchCheck/verify_wiring.py'  2>&1 | Tee-Object -FilePath $sourceLog
+        $sourceCode=$LASTEXITCODE
+        $results.Add([ordered]@{name='WorldEventWiring';exitCode=$sourceCode;log=(Get-ReleaseFileRecord $sourceLog)})
+        if($sourceCode -ne 0){throw "WorldEventWiring failed (exit $sourceCode)"}
+        $sourceLog=Join-Path $evidence 'WorldEventDispatchCheck.log'
+        & dotnet run --project tests/WorldEventDispatchCheck -c Release 2>&1 | Tee-Object -FilePath $sourceLog
+        $sourceCode=$LASTEXITCODE
+        $results.Add([ordered]@{name='WorldEventDispatchCheck';exitCode=$sourceCode;log=(Get-ReleaseFileRecord $sourceLog)})
+        if($sourceCode -ne 0 -or @(Get-Content -LiteralPath $sourceLog | Where-Object {$_ -ceq 'RESULT 68 passing assertions; production dispatcher/Event linked, WorldState/Sync/Frame/IPC slices exact; native hooks not executed'}).Count -ne 1){throw "WorldEventDispatchCheck failed or missing complete source-linked result (exit $sourceCode)"}
         $gate=New-ReleaseGateResult $snapshot $required ($results.ToArray())
         Write-ReleaseJson $gateReceipt $gate
         Assert-ReleaseFileSnapshot $dir @($snapshot.files)

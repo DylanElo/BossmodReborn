@@ -12,7 +12,11 @@ sealed class FrameUpdate(WorldState ws, AIHints hints, WorldStateGameSync wsSync
     public void Run()
     {
         var tsStart = Stopwatch.GetTimestamp();
-        SyncWorld();
+        if (!ws.ObservationValid || !SyncWorld())
+        {
+            ClearInvalidObservationOutputs();
+            return;
+        }
         UpdateEncounters();
         BuildEncounterHints();
         RunPlan();
@@ -24,12 +28,29 @@ sealed class FrameUpdate(WorldState ws, AIHints hints, WorldStateGameSync wsSync
         _prevUpdateTime = Stopwatch.GetElapsedTime(tsStart);
     }
 
-    private void SyncWorld()
+    private bool SyncWorld()
     {
         dtr.Update();
         Camera.Instance?.Update();
-        wsSync.Update(_prevUpdateTime);
+        if (!wsSync.Update(_prevUpdateTime))
+            return false;
         partyRoles.Update();
+        return true;
+    }
+
+    private void ClearInvalidObservationOutputs()
+    {
+        // Release prior synthetic down messages before stopping broadcast
+        // updates. No new presses may originate from an invalid frame.
+        broadcast.ReleaseHeldInputs();
+        amex.AutoQueue = default;
+        amex.MoveMightInterruptCast = false;
+        movementOverride.DesiredDirection = null;
+        movementOverride.DesiredSpinDirection = null;
+        movementOverride.MovementBlocked = false;
+        hints.Clear();
+        ai.Controller.Clear();
+        Camera.Instance?.ClearInvalidObservationPrimitives();
     }
 
     private void UpdateEncounters()

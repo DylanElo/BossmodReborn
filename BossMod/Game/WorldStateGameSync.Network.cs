@@ -34,7 +34,7 @@ sealed partial class WorldStateGameSync
         var ipc = new NetworkState.ServerIPC(id, opcode, epoch, sourceServerActor, sendTimestamp, [.. payload]);
         if (record)
         {
-            _globalOps.Add(new NetworkState.OpServerIPC(ipc));
+            _events.EnqueueGlobal(new NetworkState.OpServerIPC(ipc));
         }
 
         if (dump)
@@ -57,11 +57,11 @@ sealed partial class WorldStateGameSync
         }
     }
 
-    private void OnActionRequested(ClientActionRequest arg) => _globalOps.Add(new ClientState.OpActionRequest(arg));
+    private void OnActionRequested(ClientActionRequest arg) => _events.EnqueueGlobal(new ClientState.OpActionRequest(arg));
 
-    private void OnActionEffect(ulong casterID, ActorCastEvent info) => _actorOps.GetOrAdd(casterID).Add(new ActorState.OpCastEvent(casterID, info));
+    private void OnActionEffect(ulong casterID, ActorCastEvent info) => _events.EnqueueActor(casterID, new ActorState.OpCastEvent(casterID, info));
 
-    private void OnEffectResult(ulong targetID, uint seq, int targetIndex) => _actorOps.GetOrAdd(targetID).Add(new ActorState.OpEffectResult(targetID, seq, targetIndex));
+    private void OnEffectResult(ulong targetID, uint seq, int targetIndex) => _events.EnqueueActor(targetID, new ActorState.OpEffectResult(targetID, seq, targetIndex));
 
     private unsafe void ProcessPacketActorCastDetour(uint casterId, Network.ServerIPC.ActorCast* packet)
     {
@@ -99,33 +99,33 @@ sealed partial class WorldStateGameSync
         switch ((Network.ServerIPC.ActorControlCategory)category)
         {
             case Network.ServerIPC.ActorControlCategory.TargetIcon:
-                _actorOps.GetOrAdd(actorID).Add(new ActorState.OpIcon(actorID, p1, SanitizedObjectID(p2)));
+                _events.EnqueueActor(actorID, new ActorState.OpIcon(actorID, p1, SanitizedObjectID(p2)));
                 break;
             case Network.ServerIPC.ActorControlCategory.TargetVFX:
-                _actorOps.GetOrAdd(actorID).Add(new ActorState.OpVFX(actorID, p1, p2));
+                _events.EnqueueActor(actorID, new ActorState.OpVFX(actorID, p1, p2));
                 break;
             case Network.ServerIPC.ActorControlCategory.Tether:
-                _actorOps.GetOrAdd(actorID).Add(new ActorState.OpTether(actorID, new(p2, SanitizedObjectID(p3))));
+                _events.EnqueueActor(actorID, new ActorState.OpTether(actorID, new(p2, SanitizedObjectID(p3))));
                 break;
             case Network.ServerIPC.ActorControlCategory.TetherCancel:
                 // note: this seems to clear tether only if existing matches p2
-                _actorOps.GetOrAdd(actorID).Add(new ActorState.OpTether(actorID, default));
+                _events.EnqueueActor(actorID, new ActorState.OpTether(actorID, default));
                 break;
             case Network.ServerIPC.ActorControlCategory.EObjSetState:
                 // p2 is unused (seems to be director id?), p3==1 means housing (?) item instead of event obj, p4 is housing item id
-                _actorOps.GetOrAdd(actorID).Add(new ActorState.OpEventObjectStateChange(actorID, (ushort)p1));
+                _events.EnqueueActor(actorID, new ActorState.OpEventObjectStateChange(actorID, (ushort)p1));
                 break;
             case Network.ServerIPC.ActorControlCategory.EObjAnimation:
-                _actorOps.GetOrAdd(actorID).Add(new ActorState.OpEventObjectAnimation(actorID, (ushort)p1, (ushort)p2));
+                _events.EnqueueActor(actorID, new ActorState.OpEventObjectAnimation(actorID, (ushort)p1, (ushort)p2));
                 break;
             case Network.ServerIPC.ActorControlCategory.PlayActionTimeline:
-                _actorOps.GetOrAdd(actorID).Add(new ActorState.OpPlayActionTimelineEvent(actorID, (ushort)p1));
+                _events.EnqueueActor(actorID, new ActorState.OpPlayActionTimelineEvent(actorID, (ushort)p1));
                 break;
             case Network.ServerIPC.ActorControlCategory.ActionRejected:
-                _globalOps.Add(new ClientState.OpActionReject(new(new((ActionType)p2, p3), p6, p4 * 0.01f, p5 * 0.01f, p1)));
+                _events.EnqueueGlobal(new ClientState.OpActionReject(new(new((ActionType)p2, p3), p6, p4 * 0.01f, p5 * 0.01f, p1)));
                 break;
             case Network.ServerIPC.ActorControlCategory.DirectorUpdate:
-                _globalOps.Add(new WorldState.OpDirectorUpdate(p1, p2, p3, p4, p5, p6));
+                _events.EnqueueGlobal(new WorldState.OpDirectorUpdate(p1, p2, p3, p4, p5, p6));
                 break;
             case Network.ServerIPC.ActorControlCategory.FateReceiveItem:
                 _needInventoryUpdate = true;
@@ -136,33 +136,33 @@ sealed partial class WorldStateGameSync
     private unsafe void ProcessPacketNpcYellDetour(Network.ServerIPC.NpcYell* packet)
     {
         _processPacketNpcYellHook.Original(packet);
-        _actorOps.GetOrAdd(packet->SourceID).Add(new ActorState.OpEventNpcYell(packet->SourceID, packet->Message));
+        _events.EnqueueActor(packet->SourceID, new ActorState.OpEventNpcYell(packet->SourceID, packet->Message));
     }
 
     private unsafe void ProcessMapEffectDetour(void* self, uint index, ushort s1, ushort s2)
     {
         // note: this function is only executed for incoming packets that pass some checks (validation that currently active director is what is expected) - don't think it's a big deal?
         _processMapEffectHook.Original(self, index, s1, s2);
-        _globalOps.Add(new WorldState.OpMapEffect((byte)index, s1 | ((uint)s2 << 16)));
+        _events.EnqueueGlobal(new WorldState.OpMapEffect((byte)index, s1 | ((uint)s2 << 16)));
     }
 
     private unsafe void ProcessPacketRSVDataDetour(byte* packet)
     {
         _processPacketRSVDataHook.Original(packet);
-        _globalOps.Add(new WorldState.OpRSVData(MemoryHelper.ReadStringNullTerminated((nint)(packet + 4)), MemoryHelper.ReadString((nint)(packet + 0x34), *(int*)packet)));
+        _events.EnqueueGlobal(new WorldState.OpRSVData(MemoryHelper.ReadStringNullTerminated((nint)(packet + 4)), MemoryHelper.ReadString((nint)(packet + 0x34), *(int*)packet)));
     }
 
     private unsafe void* ProcessSystemLogMessageDetour(uint entityId, uint messageId, int* args, byte argCount)
     {
         var res = _processSystemLogMessageHook.Original(entityId, messageId, args, argCount);
-        _globalOps.Add(new WorldState.OpSystemLogMessage(messageId, new Span<int>(args, argCount).ToArray()));
+        _events.EnqueueGlobal(new WorldState.OpSystemLogMessage(messageId, new Span<int>(args, argCount).ToArray()));
         return res;
     }
 
     private unsafe void* ProcessPacketFateInfoDetour(ulong fateId, long startTimestamp, ulong durationSecs)
     {
         var res = _processPacketFateInfoHook.Original(fateId, startTimestamp, durationSecs);
-        _globalOps.Add(new ClientState.OpFateInfo((uint)fateId, DateTimeOffset.FromUnixTimeSeconds(startTimestamp).UtcDateTime));
+        _events.EnqueueGlobal(new ClientState.OpFateInfo((uint)fateId, DateTimeOffset.FromUnixTimeSeconds(startTimestamp).UtcDateTime));
         return res;
     }
 
@@ -198,14 +198,14 @@ sealed partial class WorldStateGameSync
             var low = *(ushort*)(data + 2 * i + offLow);
             var high = *(ushort*)(data + 2 * i + 2);
             var index = data[i + offIndex];
-            _globalOps.Add(new WorldState.OpMapEffect(index, low | ((uint)high << 16)));
+            _events.EnqueueGlobal(new WorldState.OpMapEffect(index, low | ((uint)high << 16)));
         }
     }
 
     private unsafe void ProcessLegacyMapEffectDetour(EventFramework* fwk, EventId eventId, byte seq, byte unk, byte* data, ulong length)
     {
         _processLegacyMapEffectHook!.Original(fwk, eventId, seq, unk, data, length);
-        _globalOps.Add(new WorldState.OpLegacyMapEffect(seq, unk, new Span<byte>(data, (int)length).ToArray()));
+        _events.EnqueueGlobal(new WorldState.OpLegacyMapEffect(seq, unk, new Span<byte>(data, (int)length).ToArray()));
     }
 
     private unsafe void InventoryAckDetour(InventoryManager* mgr, uint a1, void* a2)
@@ -237,7 +237,7 @@ sealed partial class WorldStateGameSync
 
         if (owner > 0)
         {
-            _actorOps.GetOrAdd(owner).Add(new ActorState.OpPlayActionTimelineSync(owner, actions));
+            _events.EnqueueActor(owner, new ActorState.OpPlayActionTimelineSync(owner, actions));
         }
     }
 
@@ -246,7 +246,7 @@ sealed partial class WorldStateGameSync
         var res = _getActionInRangeOrLoSHook!.Original(actionId, sourceObject, targetObject);
         if (res is 562 && sourceObject->EntityId == UIState.Instance()->PlayerState.EntityId)
         {
-            _globalOps.Add(new ClientState.OpActionFailedLoS(actionId, SanitizedObjectID(targetObject->EntityId)));
+            _events.EnqueueGlobal(new ClientState.OpActionFailedLoS(actionId, SanitizedObjectID(targetObject->EntityId)));
         }
 
         return res;

@@ -121,7 +121,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         _zonemod = new(_ws);
         _integrity = new(_bossmod, _zonemod);
         _hintsBuilder = new(_ws, _bossmod, _zonemod, _rsr);
-        _movementOverride = new(_dalamud);
+        _movementOverride = new(_dalamud, () => _ws.ObservationValid);
         _amex = new(_ws, _hints, _movementOverride, _rsr);
         _wsSync = new(_ws, _amex);
         _planner = new(_planDB, _bossmod, _hints, rotationSolverActive: () => _rsr.IsAutorotationActive);
@@ -165,6 +165,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
             {
                 _dalamud.UiBuilder.Draw -= _frame.Run;
             }
+            _broadcast?.ReleaseHeldInputs(final: true);
             _dalamud.UiBuilder.Draw -= UpdateConfig;
             _dalamud.UiBuilder.Draw -= CheckIntegrity;
             if (_ipc != null)

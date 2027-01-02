@@ -20,6 +20,11 @@ public sealed class WorldState
     public readonly DeepDungeonState DeepDungeon = new();
     public readonly NetworkState Network = new();
     public bool UpdateGlobalRSV = true;
+    // Applies to a single live world instance. Replay worlds remain valid,
+    // and a fresh instance is necessary after an ambiguous sync failure.
+    private volatile bool _observationValid = true;
+    public bool ObservationValid => _observationValid;
+    internal void InvalidateObservation() => _observationValid = false;
 
     public DateTime CurrentTime => Frame.Timestamp;
 

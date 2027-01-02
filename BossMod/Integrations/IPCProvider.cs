@@ -65,7 +65,9 @@ sealed partial class IPCProvider : IDisposable
         {
             try
             {
-                e.Send();
+                // A queued message may refer to a partially applied world.
+                if (_bossmod.WorldState.ObservationValid || e.Name == "Disposed")
+                    e.Send();
             }
             catch (Exception ex)
             {
@@ -110,6 +112,8 @@ sealed partial class IPCProvider : IDisposable
 
         T Execute()
         {
+            if (!_bossmod.WorldState.ObservationValid)
+                throw new InvalidOperationException("BossModReborn world observation is invalid; plugin reload required");
             _caller = caller;
             return func();
         }
@@ -221,7 +225,7 @@ sealed partial class IPCProvider : IDisposable
 
     private void Enqueue(ICallGateProvider provider, string name, Action send)
     {
-        if (provider.SubscriptionCount > 0)
+        if (provider.SubscriptionCount > 0 && (_bossmod.WorldState.ObservationValid || name == "Disposed"))
         {
             _events.Enqueue((name, send));
         }

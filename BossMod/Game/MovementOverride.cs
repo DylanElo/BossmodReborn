@@ -36,6 +36,7 @@ public sealed unsafe class MovementOverride : IDisposable
     public WDir ActualMove; // actual movement direction, as of last input read
 
     private readonly IDalamudPluginInterface _dalamud;
+    private readonly Func<bool> _observationValid;
     private static readonly ActionTweaksConfig _tweaksConfig = Service.Config.Get<ActionTweaksConfig>();
     private bool? _forcedControlState;
     public bool LegacyMode;
@@ -79,8 +80,11 @@ public sealed unsafe class MovementOverride : IDisposable
     private delegate byte MoveControlIsInputActiveDelegate(void* self, byte inputSourceFlags);
     private readonly HookAddress<MoveControlIsInputActiveDelegate> _mcIsInputActiveHook;
 
-    public MovementOverride(IDalamudPluginInterface dalamud)
+    public MovementOverride(IDalamudPluginInterface dalamud) : this(dalamud, static () => true) { }
+
+    internal MovementOverride(IDalamudPluginInterface dalamud, Func<bool> observationValid)
     {
+        _observationValid = observationValid;
         _dalamud = dalamud;
         Instance = this;
         var rmiWalkIsInputEnabled1Addr = Service.SigScanner.ScanText("E8 ?? ?? ?? ?? 84 C0 75 10 38 43 3C");
@@ -132,12 +136,26 @@ public sealed unsafe class MovementOverride : IDisposable
 
     private void RMIWalkDetour(MoveControllerSubMemberForMine* self, float* sumLeft, float* sumForward, float* sumTurnLeft, byte* haveBackwardOrStrafe, byte* a6, byte bAdditiveUnk)
     {
+        if (!_observationValid())
+        {
+            _forcedControlState = null;
+            _rmiWalkHook.Original(self, sumLeft, sumForward, sumTurnLeft, haveBackwardOrStrafe, a6, bAdditiveUnk);
+            UserMove = ActualMove = new(*sumLeft, *sumForward);
+            return;
+        }
+
         if (bAdditiveUnk == 0)
         {
             _forcedControlState = null;
         }
 
         _rmiWalkHook.Original(self, sumLeft, sumForward, sumTurnLeft, haveBackwardOrStrafe, a6, bAdditiveUnk);
+        if (!_observationValid())
+        {
+            _forcedControlState = null;
+            UserMove = ActualMove = new(*sumLeft, *sumForward);
+            return;
+        }
 
         // handling the Spinning status, during which we can only steer toward a desired safe spot
         // all vanilla movement input is ignored in this state so we skip the rest of the override logic
@@ -208,6 +226,8 @@ public sealed unsafe class MovementOverride : IDisposable
     {
         _forcedControlState = null;
         _rmiFlyHook.Original(self, result);
+        if (!_observationValid())
+            return;
 
         // do nothing while followpath is running
         if (FollowPathActive())
@@ -225,7 +245,7 @@ public sealed unsafe class MovementOverride : IDisposable
         }
     }
 
-    private byte MCIsInputActiveDetour(void* self, byte inputSourceFlags) => _forcedControlState != null ? (byte)(_forcedControlState.Value ? 1 : 0) : _mcIsInputActiveHook.Original(self, inputSourceFlags);
+    private byte MCIsInputActiveDetour(void* self, byte inputSourceFlags) => _observationValid() && _forcedControlState != null ? (byte)(_forcedControlState.Value ? 1 : 0) : _mcIsInputActiveHook.Original(self, inputSourceFlags);
 
     private (Angle h, Angle v)? DirectionToDestination(bool allowVertical)
     {

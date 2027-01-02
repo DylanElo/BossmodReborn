@@ -23,8 +23,8 @@ sealed partial class WorldStateGameSync : IDisposable
     // list of actors that are present in the user's enemy list
     private readonly List<ulong> _playerEnmity = [];
 
-    private readonly List<WorldState.Operation> _globalOps = [];
-    private readonly Dictionary<ulong, List<WorldState.Operation>> _actorOps = [];
+    private readonly WorldEventDispatch<WorldState.Operation> _events = new();
+    private int _updating;
     private readonly Dictionary<ulong, Vector3> _lastCastPositions = []; // unfortunately, game only saves cast location for area-targeted spells
     private struct ActorVisibilityCache
     {
@@ -198,9 +198,64 @@ sealed partial class WorldStateGameSync : IDisposable
         _subscriptions.Dispose();
         _netConfig.Dispose();
         _interceptor.Dispose();
+        if (_events.FirstFailure is { } fault)
+        {
+            try
+            {
+                Service.Logger.Error(fault.Error, $"[WSG] Invalid observation generation disposed. Quarantined {_events.QuarantinedCounts}; rejected {_events.RejectedAfterFault} later events.");
+            }
+            catch (Exception) { } // diagnostics must not interfere with teardown
+        }
     }
 
-    public unsafe void Update(TimeSpan prevFramePerf)
+    // No automatic zone/pull retry: already-applied subscribers cannot be
+    // reconstructed by reading the object table on the next frame.
+    public bool Update(TimeSpan prevFramePerf)
+    {
+        if (!_ws.ObservationValid)
+            return false;
+        // Reject recursive or overlapping updates before any raw world reads
+        // or operations; let the owning callback/outer update handle failure.
+        if (Interlocked.Exchange(ref _updating, 1) != 0)
+            throw new InvalidOperationException("Recursive or concurrent world update is unsupported");
+        try
+        {
+            UpdateCore(prevFramePerf);
+            return true;
+        }
+        catch (Exception e)
+        {
+            _ws.InvalidateObservation();
+            _events.Invalidate("world sync", e);
+            var fault = _events.FirstFailure!;
+            var counts = _events.QuarantinedCounts;
+            // Diagnostics must not permit a poisoned generation to continue or
+            // prevent the caller from clearing stale outputs if a logger fails.
+            try
+            {
+                var operation = fault.AmbiguousAndUnattempted.Count > 0 ? fault.AmbiguousAndUnattempted[0].GetType().Name : "unbuffered operation";
+                Service.Logger.Error(fault.Error, $"[WSG] World observation invalid in {fault.Scope} ({operation}). Quarantined {counts}. Reload the plugin outside combat to rebuild state; no automatic retry.");
+                Service.Notifications?.AddNotification(new()
+                {
+                    Title = "BossMod Reborn observation failed",
+                    Content = "Encounter observations stopped. Reload outside combat and start a fresh pull.",
+                    Type = Dalamud.Interface.ImGuiNotification.NotificationType.Error,
+                    InitialDuration = TimeSpan.FromSeconds(30),
+                });
+            }
+            catch (Exception)
+            {
+                // Observation is already invalidated. Never retry the operation.
+            }
+            return false;
+        }
+        finally
+        {
+            Volatile.Write(ref _updating, 0);
+        }
+    }
+
+    private unsafe void UpdateCore(TimeSpan prevFramePerf)
     {
         var fwk = Framework.Instance();
         _ws.Execute(new WorldState.OpFrameStart
@@ -236,12 +291,7 @@ sealed partial class WorldStateGameSync : IDisposable
             _ws.Execute(new NetworkState.OpIDScramble(scramble));
         }
 
-        var count = _globalOps.Count;
-        for (var i = 0; i < count; ++i)
-        {
-            _ws.Execute(_globalOps[i]);
-        }
-        _globalOps.Clear();
+        _events.DispatchGlobal(_ws.Execute);
 
         _playerEnmity.Clear();
         var uiState = UIState.Instance();

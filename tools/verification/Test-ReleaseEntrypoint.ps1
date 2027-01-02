@@ -30,6 +30,11 @@ function dotnet {
         Write-Output '131/131 assertions passed'
         return
     }
+    if($a[0] -eq 'run' -and $global:__ReleaseIntegritySmoke.plugin -eq 'BMR' -and 'tests/WorldEventDispatchCheck' -in $a){
+        if($global:__ReleaseIntegritySmoke.failureMode -eq 'new-source-failed'){$global:LASTEXITCODE=7;return}
+        Write-Output 'RESULT 68 passing assertions; production dispatcher/Event linked, WorldState/Sync/Frame/IPC slices exact; native hooks not executed'
+        return
+    }
     if($a[0] -eq 'run' -and $global:__ReleaseIntegritySmoke.plugin -eq 'BMR'){
         $bmrArg=@($a | Where-Object {$_ -like '-p:BmrDll=*'})
         if($bmrArg.Count -ne 1){throw 'Expected concrete tested BMR DLL arg'}
@@ -97,6 +102,7 @@ function Run-Entrypoint {
        'profile-mismatch'='Encounter data profile mismatched'
        'schema-failed'='VersionedJsonSchemaCheck failed'
        'schema-skipped'='VersionedJsonSchemaCheck missing complete Windows file-sharing evidence'
+       'new-source-failed'='WorldEventDispatchCheck failed or missing complete source-linked result'
     }
     if(!$ShouldPass){Assert-Smoke "$Plugin $Case exact rejection reason" ($observedError.Contains($expectedErrors[$Case]))}
     $manifest=Join-Path $ev 'release-manifest.json'
@@ -121,7 +127,7 @@ function Run-Entrypoint {
         if($Plugin -eq 'RSR'){
             Assert-Smoke 'RSR complete gate inventory' ($m.gates.Count -eq 38 -and @($script:toolCalls|Where-Object {$_ -like '*--source-commit*'}).Count -eq 3)
         }else{
-            Assert-Smoke "BMR explicit $Profile and exact copy gate" ($m.profile -ceq $Profile -and $m.gates.Count -eq 4 -and @($m.gates|Where-Object {$_.name -ceq 'VersionedJsonSchemaCheck'}).Count -eq 1)
+            Assert-Smoke "BMR explicit $Profile and exact copy gate" ($m.profile -ceq $Profile -and $m.gates.Count -eq 7 -and @($m.gates|Where-Object {$_.name -ceq 'WorldEventDispatchCheck'}).Count -eq 1 -and @($m.gates|Where-Object {$_.name -ceq 'WorldEventSourceSlices'}).Count -eq 1 -and @($m.gates|Where-Object {$_.name -ceq 'WorldEventWiring'}).Count -eq 1 -and @($m.gates|Where-Object {$_.name -ceq 'VersionedJsonSchemaCheck'}).Count -eq 1)
         }
     }
 }
@@ -168,6 +174,7 @@ try{
         Run-Entrypoint 'stale-copy' $false
         Run-Entrypoint 'schema-failed' $false
         Run-Entrypoint 'schema-skipped' $false
+        Run-Entrypoint 'new-source-failed' $false
         Run-Entrypoint 'missing-data' $false 'actual-game-data'
         $sq=(New-Item -ItemType Directory -Force -Path "$testRoot/fake-sqpack").FullName
         $null=New-Item -ItemType Directory -Force -Path "$sq/ffxiv"
