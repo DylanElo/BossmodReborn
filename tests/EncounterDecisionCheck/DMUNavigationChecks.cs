@@ -41,6 +41,7 @@ internal static partial class EncounterChecks
 
     private static void CheckTeleTrouncingNavigation()
     {
+        EncounterProfileScope.UseIndividualDmuStrategy();
         foreach (var strategy in Enum.GetValues<DMUConfig.P1TeleTrouncingStrategy>().Where(x => x != DMUConfig.P1TeleTrouncingStrategy.TeleTrouncingNone))
         {
             Service.Config.Get<DMUConfig>().P1TeleTrouncing = strategy;
@@ -102,6 +103,7 @@ internal static partial class EncounterChecks
 
     private static void CheckYarnTeleStrategy()
     {
+        EncounterProfileScope.UseIndividualDmuStrategy();
         var config = Service.Config.Get<DMUConfig>();
         config.P1TeleTrouncing = DMUConfig.P1TeleTrouncingStrategy.Freaky_Arrow;
         config.YarnPirenStrategy = true;
@@ -116,6 +118,9 @@ internal static partial class EncounterChecks
 
     private static void CheckYarnMeleeInnerNavigation()
     {
+        EncounterProfileScope.UseIndividualDmuStrategy();
+        // Preserve the original effective non-Yarn test choice explicitly, not through test order.
+        Service.Config.Get<DMUConfig>().P1TeleTrouncing = DMUConfig.P1TeleTrouncingStrategy.Modified_Xolo;
         var expected = new WPos[] { new(95.5f, 95.5f), new(104.5f, 95.5f), new(90.75f, 109.25f), new(109.25f, 109.25f), new(95.5f, 104.5f), new(104.5f, 104.5f), new(90.75f, 90.75f), new(109.25f, 90.75f) };
         foreach (var yarn in new[] { true, false })
         {
@@ -314,6 +319,7 @@ internal static partial class EncounterChecks
 
     private static void CheckYarnTeleDoubleTroubleNavigation()
     {
+        EncounterProfileScope.UseIndividualDmuStrategy();
         var config = Service.Config.Get<DMUConfig>();
         var saved = config.P1TeleTrouncing;
         // The saved arrow setting stays on its default: the preset alone has to pick the spots.

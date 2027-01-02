@@ -57,6 +57,7 @@ internal static partial class EncounterChecks
             constructionLogs.Clear();
         }
         CheckSemanticGraphInventory();
+        RunGroup("encounter profile isolation", CheckEncounterProfileIsolation);
         RunGroup("required decision coverage", () =>
         {
             foreach (var method in new[] { nameof(CheckM11), nameof(CheckM12), nameof(CheckDMU), nameof(CheckSavageNavigation),
@@ -133,7 +134,11 @@ internal static partial class EncounterChecks
 
     private static void RunGroup(string name, Action run)
     {
-        try { run(); }
+        try
+        {
+            using var profile = new EncounterProfileScope();
+            run();
+        }
         catch (Exception e)
         {
             ++_failedGroups;

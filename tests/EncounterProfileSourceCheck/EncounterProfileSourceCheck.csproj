@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+<ItemGroup>
+<Compile Include="../EncounterDecisionCheck/EncounterProfileScope.cs" Link="EncounterProfileScope.cs" Condition="Exists('../EncounterDecisionCheck/EncounterProfileScope.cs')" />
+</ItemGroup>
+<Target Name="RequireBindings" BeforeTargets="CoreCompile" Condition="!Exists('$(MSBuildProjectDirectory)/Generated/SourceBindings.cs')"><Error Text="Run generate.py before compiling the source fixture"/></Target>
+</Project>

@@ -12,6 +12,7 @@ void Check(string name, bool pass)
     if (!pass)
         throw new Exception(name);
     ++checks;
+    Console.WriteLine("OCCURRENCE_CASE " + name);
 }
 static bool Close(float? actual, float expected) => actual.HasValue && Math.Abs(actual.Value - expected) < .001f;
 
@@ -251,6 +252,45 @@ manyPlan.Modules.Add(new(typeof(ClassMCHUtility),def,
 var manyExec=new PlanExecution(module,manyPlan);
 var many=PlanOccurrenceObservationV1.Capture(session,world,module,manyExec,false,0,player,null,60);
 Check("truncation explicit; no silent complete-coverage claim",many.Truncated && many.Entries.Length==PlanOccurrenceObservationV1.MaxEntries && many.Coverage=="Truncated");
+
+// Existing wire examples and checks remain unchanged. These direct PlanExecution
+// controls prove explicit Unassigned is a valid authored role, not an unconditional
+// fallback when slot/content identity or condition input is invalid.
+var roles = Service.Config.Get<PartyRolesConfig>();
+world.Party.Members.Clear();
+world.Party.Members.Add(new(){ContentId=42});
+world.Party.Members.Add(new(){ContentId=0});
+void RoleCase(string name, StrategyCondition type,int param,int slot,bool expect)
+{
+    var conditioned=new Plan("role boundary",typeof(BossModule)){Class=Class.MCH,Level=100};
+    var row=At(StateID,0,3);
+    row.ConditionType=type; row.ConditionParam=param;
+    conditioned.Modules.Add(new(typeof(ClassMCHUtility),def,[[row],[]],
+        [new StrategyValueTrack(0,StrategyTarget.Automatic,0),new StrategyValueTrack(0,StrategyTarget.Automatic,0)]));
+    var exec=new PlanExecution(module,conditioned);
+    var obs=PlanOccurrenceObservationV1.Capture(session,world,module,exec,false,slot,player,null,60);
+    var entry=obs.Entries.Single();
+    Check(name, (exec.ActiveEntryValue(0,0,world,slot)!=null)==expect
+        && (exec.GetUpcomingPlannedActions(world,slot,60).Count==1)==expect
+        && entry.ConditionMatchesAtObservation==expect
+        && entry.Stage==(expect?"SelectedActive":"CurrentWindowConditionNotMet"));
+}
+Check("exact role ABI", Enum.GetNames<PartyRolesConfig.Assignment>().SequenceEqual(
+    new[]{"MT","OT","H1","H2","M1","M2","R1","R2","Unassigned"}) && (int)PartyRolesConfig.Assignment.Unassigned==8);
+RoleCase("explicit Unassigned with real member missing assignment",StrategyCondition.AssignedRole,8,0,true);
+RoleCase("explicit Unassigned with zero content ID",StrategyCondition.AssignedRole,8,1,false);
+RoleCase("explicit Unassigned with negative slot",StrategyCondition.AssignedRole,8,-1,false);
+RoleCase("explicit Unassigned with missing slot",StrategyCondition.AssignedRole,8,2,false);
+roles.Assignments[42]=PartyRolesConfig.Assignment.R2;
+RoleCase("explicit Unassigned does not match assigned role",StrategyCondition.AssignedRole,8,0,false);
+RoleCase("valid R2 selects",StrategyCondition.AssignedRole,7,0,true);
+RoleCase("valid nonmatching MT excludes",StrategyCondition.AssignedRole,0,0,false);
+RoleCase("negative role excludes",StrategyCondition.AssignedRole,-1,0,false);
+RoleCase("role above Unassigned excludes",StrategyCondition.AssignedRole,9,0,false);
+RoleCase("unsupported condition excludes",(StrategyCondition)99,0,0,false);
+RoleCase("unconditioned remains valid",StrategyCondition.None,0,0,true);
+roles.Assignments[42]=PartyRolesConfig.Assignment.Unassigned;
+RoleCase("explicitly unassigned real member selects",StrategyCondition.AssignedRole,8,0,true);
 
 // Test fixture payloads are exact linked producer JSON; random identity is intentionally not rewritten.
 foreach (var (name,json) in fixtures.Where(x=>x.Key!="00-legacy.json"))
