@@ -25,6 +25,9 @@ jobs:
         with:
           dotnet-version: '10.0.404'
 
+      - name: Check Yarn wind return visual source
+        run: dotnet run --project tests/YarnWindReturnSourceCheck -c Release
+
       - name: Verify release evidence helpers
         shell: pwsh
         run: |
