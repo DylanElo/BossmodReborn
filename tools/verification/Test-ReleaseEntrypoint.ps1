@@ -32,7 +32,8 @@ function dotnet {
     }
     if($a[0] -eq 'run' -and $global:__ReleaseIntegritySmoke.plugin -eq 'BMR' -and 'tests/WorldEventDispatchCheck' -in $a){
         if($global:__ReleaseIntegritySmoke.failureMode -eq 'new-source-failed'){$global:LASTEXITCODE=7;return}
-        Write-Output 'RESULT 68 passing assertions; production dispatcher/Event linked, WorldState/Sync/Frame/IPC slices exact; native hooks not executed'
+        if($global:__ReleaseIntegritySmoke.failureMode -eq 'old-source-count'){Write-Output 'RESULT 68 passing assertions; production dispatcher/Event linked, WorldState/Sync/Frame/IPC slices exact; native hooks not executed';return}
+        Write-Output 'RESULT 74 passing assertions; production dispatcher/Event linked, WorldState/Sync/Frame/IPC slices exact; native hooks not executed'
         return
     }
     if($a[0] -eq 'run' -and $global:__ReleaseIntegritySmoke.plugin -eq 'BMR'){
@@ -103,6 +104,7 @@ function Run-Entrypoint {
        'schema-failed'='VersionedJsonSchemaCheck failed'
        'schema-skipped'='VersionedJsonSchemaCheck missing complete Windows file-sharing evidence'
        'new-source-failed'='WorldEventDispatchCheck failed or missing complete source-linked result'
+       'old-source-count'='WorldEventDispatchCheck failed or missing complete source-linked result'
     }
     if(!$ShouldPass){Assert-Smoke "$Plugin $Case exact rejection reason" ($observedError.Contains($expectedErrors[$Case]))}
     $manifest=Join-Path $ev 'release-manifest.json'
@@ -175,6 +177,7 @@ try{
         Run-Entrypoint 'schema-failed' $false
         Run-Entrypoint 'schema-skipped' $false
         Run-Entrypoint 'new-source-failed' $false
+        Run-Entrypoint 'old-source-count' $false
         Run-Entrypoint 'missing-data' $false 'actual-game-data'
         $sq=(New-Item -ItemType Directory -Force -Path "$testRoot/fake-sqpack").FullName
         $null=New-Item -ItemType Directory -Force -Path "$sq/ffxiv"

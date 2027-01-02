@@ -97,7 +97,7 @@ try{
         & dotnet run --project tests/WorldEventDispatchCheck -c Release 2>&1 | Tee-Object -FilePath $sourceLog
         $sourceCode=$LASTEXITCODE
         $results.Add([ordered]@{name='WorldEventDispatchCheck';exitCode=$sourceCode;log=(Get-ReleaseFileRecord $sourceLog)})
-        if($sourceCode -ne 0 -or @(Get-Content -LiteralPath $sourceLog | Where-Object {$_ -ceq 'RESULT 68 passing assertions; production dispatcher/Event linked, WorldState/Sync/Frame/IPC slices exact; native hooks not executed'}).Count -ne 1){throw "WorldEventDispatchCheck failed or missing complete source-linked result (exit $sourceCode)"}
+        if($sourceCode -ne 0 -or @(Get-Content -LiteralPath $sourceLog | Where-Object {$_ -ceq 'RESULT 74 passing assertions; production dispatcher/Event linked, WorldState/Sync/Frame/IPC slices exact; native hooks not executed'}).Count -ne 1){throw "WorldEventDispatchCheck failed or missing complete source-linked result (exit $sourceCode)"}
         $gate=New-ReleaseGateResult $snapshot $required ($results.ToArray())
         Write-ReleaseJson $gateReceipt $gate
         Assert-ReleaseFileSnapshot $dir @($snapshot.files)
