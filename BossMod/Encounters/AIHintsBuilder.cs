@@ -114,7 +114,7 @@ public sealed class AIHintsBuilder : IDisposable
         if (_rsr != null)
         {
             var rsrInstalled = _rsr.IsInstalled;
-            hints.RSRDesiredPositional = rsrInstalled ? _rsr.DesiredPositional : Positional.Any;
+            hints.RSRDesiredPositional = _rsr.ReadDesiredPositional(rsrInstalled);
             if (rsrInstalled)
             {
                 var now = _ws.CurrentTime;
