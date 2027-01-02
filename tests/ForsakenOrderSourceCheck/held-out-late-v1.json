@@ -1,0 +1,850 @@
+{
+  "schema": 1,
+  "scope": "Single observed late-wave boundary reconstruction, not full replay or raw map/icon/sequence packets. W4 prior membership supplied by observed tower targets; W5-W8 guide snapshots, effect targets and player position snapshots captured separately. Marks manually observed in ACT before W5. No W1-W3 capture.",
+  "sourceCommit": "13aee01c1c22dbfd3462f79c642dfdc9cbfefd4e",
+  "sourceArchiveSha256": "d4a2f0d496d1e97f96ec80c36e1918ef5714ca1d8d15f549b1bd2a95bcfa86a6",
+  "eventExcerptSha256": "dff913363bc94889e89a29e45cb8531878b60095469015925d7fa23769dc1ee1",
+  "guideExcerptSha256": "0057285728d23783f9b863fb774f079d75658eb9101dee89e0ed1db5f346488a",
+  "splatoonAudit": {
+    "scriptSha256": "2193e849bb71a6c8f3d44b5eb2dcfa9fe3314fcf863dec6c16845267aaf2cfe2",
+    "settingsSha256": "92a9969095866d27a3655876d6372dc1a28bef452b2e3599a505508c0b692a62",
+    "switchers": [
+      3,
+      4,
+      5,
+      6
+    ],
+    "showAll": true,
+    "showInOut": true,
+    "visualizerOnly": false,
+    "visualize": false,
+    "showOnlyPartner": false,
+    "scope": "Boundary model assumes complete first takers, inferred as complement of observed W4-W7. No first-wave targets/receipts, status freshness, or actual rendered overlay captured."
+  },
+  "markers": {
+    "Bind1": "R1",
+    "Ignore1": "M1",
+    "Bind2": "MT",
+    "Ignore2": "H1"
+  },
+  "priorWave4": {
+    "towers": [
+      {
+        "source": [
+          108.0,
+          100.0
+        ],
+        "targets": [
+          "M2",
+          "H2"
+        ]
+      },
+      {
+        "source": [
+          100.0,
+          92.0
+        ],
+        "targets": [
+          "R2",
+          "OT"
+        ]
+      }
+    ],
+    "players": {
+      "R1": {
+        "position": [
+          96.82,
+          88.82
+        ],
+        "dead": false
+      },
+      "H1": {
+        "position": [
+          111.62,
+          103.26
+        ],
+        "dead": false
+      },
+      "OT": {
+        "position": [
+          97.46,
+          94.44
+        ],
+        "dead": false
+      },
+      "M2": {
+        "position": [
+          109.4,
+          97.02
+        ],
+        "dead": false
+      },
+      "H2": {
+        "position": [
+          105.55,
+          102.68
+        ],
+        "dead": false
+      },
+      "R2": {
+        "position": [
+          102.53,
+          89.65
+        ],
+        "dead": false
+      },
+      "M1": {
+        "position": [
+          93.43,
+          101.18
+        ],
+        "dead": false
+      },
+      "MT": {
+        "position": [
+          99.11,
+          106.71
+        ],
+        "dead": false
+      }
+    },
+    "relativeSeconds": 0.0
+  },
+  "wave6BeforeFreshShapes": {
+    "wave": 6,
+    "state": "1000100",
+    "left": [
+      100.0,
+      92.0
+    ],
+    "right": [
+      92.0,
+      100.0
+    ],
+    "pairsLocked": true,
+    "roles": {
+      "R1": {
+        "shape": "Cone",
+        "side": "DH"
+      },
+      "H1": {
+        "shape": "Spread",
+        "side": "SH"
+      },
+      "OT": {
+        "shape": "Stack",
+        "side": "?"
+      },
+      "M2": {
+        "shape": "Stack",
+        "side": "?"
+      },
+      "H2": {
+        "shape": "Cone",
+        "side": "?"
+      },
+      "R2": {
+        "shape": "Spread",
+        "side": "?"
+      },
+      "M1": {
+        "shape": "Spread",
+        "side": "DH"
+      },
+      "MT": {
+        "shape": "Cone",
+        "side": "SH"
+      }
+    }
+  },
+  "waves": [
+    {
+      "guide": {
+        "wave": 5,
+        "state": "1000090",
+        "left": [
+          105.66,
+          94.34
+        ],
+        "right": [
+          94.34,
+          94.34
+        ],
+        "pairsLocked": true,
+        "roles": {
+          "R1": {
+            "shape": "Cone",
+            "side": "DH",
+            "spot": [
+              97.6,
+              97.2
+            ],
+            "quality": "safe"
+          },
+          "H1": {
+            "shape": "Spread",
+            "side": "SH",
+            "spot": [
+              105.66,
+              89.24
+            ],
+            "quality": "safe"
+          },
+          "OT": {
+            "shape": "Stack",
+            "side": "L",
+            "spot": [
+              105.66,
+              95.34
+            ],
+            "quality": "safe"
+          },
+          "M2": {
+            "shape": "Stack",
+            "side": "R",
+            "spot": [
+              95.8,
+              97.2
+            ],
+            "quality": "safe"
+          },
+          "H2": {
+            "shape": "Cone",
+            "side": "L",
+            "spot": [
+              105.66,
+              91.34
+            ],
+            "quality": "safe"
+          },
+          "R2": {
+            "shape": "Spread",
+            "side": "R",
+            "spot": [
+              94.34,
+              90.84
+            ],
+            "quality": "safe"
+          },
+          "M1": {
+            "shape": "Spread",
+            "side": "DH",
+            "spot": [
+              97.6,
+              97.2
+            ],
+            "quality": "safe"
+          },
+          "MT": {
+            "shape": "Cone",
+            "side": "SH",
+            "spot": [
+              102.5,
+              97.2
+            ],
+            "quality": "safe"
+          }
+        }
+      },
+      "effects": {
+        "towers": [
+          {
+            "source": [
+              105.66,
+              94.34
+            ],
+            "targets": [
+              "OT",
+              "H2"
+            ]
+          },
+          {
+            "source": [
+              94.34,
+              94.34
+            ],
+            "targets": [
+              "M2",
+              "R2"
+            ]
+          }
+        ],
+        "players": {
+          "R1": {
+            "position": [
+              97.59,
+              97.75
+            ],
+            "dead": false
+          },
+          "H1": {
+            "position": [
+              105.73,
+              89.34
+            ],
+            "dead": false
+          },
+          "OT": {
+            "position": [
+              105.3,
+              95.29
+            ],
+            "dead": false
+          },
+          "M2": {
+            "position": [
+              95.23,
+              97.3
+            ],
+            "dead": false
+          },
+          "H2": {
+            "position": [
+              105.49,
+              90.75
+            ],
+            "dead": false
+          },
+          "R2": {
+            "position": [
+              92.97,
+              91.02
+            ],
+            "dead": false
+          },
+          "M1": {
+            "position": [
+              98.19,
+              97.15
+            ],
+            "dead": false
+          },
+          "MT": {
+            "position": [
+              101.21,
+              95.38
+            ],
+            "dead": false
+          }
+        },
+        "relativeSeconds": 11.113
+      }
+    },
+    {
+      "guide": {
+        "wave": 6,
+        "state": "1000100",
+        "left": [
+          100.0,
+          92.0
+        ],
+        "right": [
+          92.0,
+          100.0
+        ],
+        "pairsLocked": true,
+        "roles": {
+          "R1": {
+            "shape": "Cone",
+            "side": "DH",
+            "spot": [
+              88.82,
+              103.18
+            ],
+            "quality": "safe"
+          },
+          "H1": {
+            "shape": "Spread",
+            "side": "SH",
+            "spot": [
+              103.18,
+              88.82
+            ],
+            "quality": "safe"
+          },
+          "OT": {
+            "shape": "Spread",
+            "side": "L",
+            "spot": [
+              97.53,
+              89.53
+            ],
+            "quality": "safe"
+          },
+          "M2": {
+            "shape": "Cone",
+            "side": "R",
+            "spot": [
+              94.3,
+              102.3
+            ],
+            "quality": "safe"
+          },
+          "H2": {
+            "shape": "Cone",
+            "side": "L",
+            "spot": [
+              102.3,
+              94.3
+            ],
+            "quality": "safe"
+          },
+          "R2": {
+            "shape": "Spread",
+            "side": "R",
+            "spot": [
+              89.53,
+              97.53
+            ],
+            "quality": "safe"
+          },
+          "M1": {
+            "shape": "Spread",
+            "side": "DH",
+            "spot": [
+              100.0,
+              105.94
+            ],
+            "quality": "safe"
+          },
+          "MT": {
+            "shape": "Cone",
+            "side": "SH",
+            "spot": [
+              105.94,
+              100.0
+            ],
+            "quality": "safe"
+          }
+        }
+      },
+      "effects": {
+        "towers": [
+          {
+            "source": [
+              100.0,
+              92.0
+            ],
+            "targets": [
+              "OT",
+              "H2"
+            ]
+          },
+          {
+            "source": [
+              92.0,
+              100.0
+            ],
+            "targets": [
+              "R2",
+              "M2"
+            ]
+          }
+        ],
+        "players": {
+          "R1": {
+            "position": [
+              88.69,
+              103.23
+            ],
+            "dead": false
+          },
+          "H1": {
+            "position": [
+              103.5,
+              88.55
+            ],
+            "dead": false
+          },
+          "OT": {
+            "position": [
+              97.25,
+              90.0
+            ],
+            "dead": false
+          },
+          "M2": {
+            "position": [
+              94.38,
+              102.59
+            ],
+            "dead": false
+          },
+          "H2": {
+            "position": [
+              102.56,
+              94.44
+            ],
+            "dead": false
+          },
+          "R2": {
+            "position": [
+              90.01,
+              97.25
+            ],
+            "dead": false
+          },
+          "M1": {
+            "position": [
+              101.64,
+              106.65
+            ],
+            "dead": false
+          },
+          "MT": {
+            "position": [
+              106.92,
+              101.4
+            ],
+            "dead": false
+          }
+        },
+        "relativeSeconds": 21.053
+      }
+    },
+    {
+      "guide": {
+        "wave": 7,
+        "state": "1000120",
+        "left": [
+          94.34,
+          94.34
+        ],
+        "right": [
+          94.34,
+          105.66
+        ],
+        "pairsLocked": true,
+        "roles": {
+          "R1": {
+            "shape": "Cone",
+            "side": "DH",
+            "spot": [
+              97.2,
+              102.4
+            ],
+            "quality": "safe"
+          },
+          "H1": {
+            "shape": "Spread",
+            "side": "SH",
+            "spot": [
+              89.24,
+              94.34
+            ],
+            "quality": "safe"
+          },
+          "OT": {
+            "shape": "Stack",
+            "side": "L",
+            "spot": [
+              95.34,
+              94.34
+            ],
+            "quality": "safe"
+          },
+          "M2": {
+            "shape": "Spread",
+            "side": "R",
+            "spot": [
+              90.84,
+              105.66
+            ],
+            "quality": "safe"
+          },
+          "H2": {
+            "shape": "Cone",
+            "side": "L",
+            "spot": [
+              91.34,
+              94.34
+            ],
+            "quality": "safe"
+          },
+          "R2": {
+            "shape": "Stack",
+            "side": "R",
+            "spot": [
+              97.2,
+              104.2
+            ],
+            "quality": "safe"
+          },
+          "M1": {
+            "shape": "Spread",
+            "side": "DH",
+            "spot": [
+              97.2,
+              102.4
+            ],
+            "quality": "safe"
+          },
+          "MT": {
+            "shape": "Cone",
+            "side": "SH",
+            "spot": [
+              97.2,
+              97.5
+            ],
+            "quality": "safe"
+          }
+        }
+      },
+      "effects": {
+        "towers": [
+          {
+            "source": [
+              94.34,
+              94.34
+            ],
+            "targets": [
+              "OT",
+              "H2"
+            ]
+          },
+          {
+            "source": [
+              94.34,
+              105.66
+            ],
+            "targets": [
+              "R2",
+              "M2"
+            ]
+          }
+        ],
+        "players": {
+          "R1": {
+            "position": [
+              97.57,
+              102.42
+            ],
+            "dead": false
+          },
+          "H1": {
+            "position": [
+              89.13,
+              94.48
+            ],
+            "dead": false
+          },
+          "OT": {
+            "position": [
+              95.82,
+              94.19
+            ],
+            "dead": false
+          },
+          "M2": {
+            "position": [
+              91.49,
+              104.49
+            ],
+            "dead": false
+          },
+          "H2": {
+            "position": [
+              91.05,
+              94.56
+            ],
+            "dead": false
+          },
+          "R2": {
+            "position": [
+              96.75,
+              104.13
+            ],
+            "dead": false
+          },
+          "M1": {
+            "position": [
+              96.59,
+              101.47
+            ],
+            "dead": false
+          },
+          "MT": {
+            "position": [
+              94.74,
+              99.11
+            ],
+            "dead": false
+          }
+        },
+        "relativeSeconds": 32.061
+      }
+    },
+    {
+      "guide": {
+        "wave": 8,
+        "state": "1000130",
+        "left": [
+          92.0,
+          100.0
+        ],
+        "right": [
+          100.0,
+          108.0
+        ],
+        "pairsLocked": true,
+        "roles": {
+          "R1": {
+            "shape": "Cone",
+            "side": "L",
+            "spot": [
+              94.3,
+              97.7
+            ],
+            "quality": "safe"
+          },
+          "H1": {
+            "shape": "Spread",
+            "side": "R",
+            "spot": [
+              97.53,
+              110.47
+            ],
+            "quality": "safe"
+          },
+          "OT": {
+            "shape": "Stack",
+            "side": "SH",
+            "spot": [
+              100.0,
+              94.06
+            ],
+            "quality": "safe"
+          },
+          "M2": {
+            "shape": "Spread",
+            "side": "DH",
+            "spot": [
+              105.94,
+              100.0
+            ],
+            "quality": "safe"
+          },
+          "H2": {
+            "shape": "Cone",
+            "side": "SH",
+            "spot": [
+              88.82,
+              96.82
+            ],
+            "quality": "safe"
+          },
+          "R2": {
+            "shape": "Stack",
+            "side": "DH",
+            "spot": [
+              103.18,
+              111.18
+            ],
+            "quality": "safe"
+          },
+          "M1": {
+            "shape": "Spread",
+            "side": "L",
+            "spot": [
+              89.53,
+              102.47
+            ],
+            "quality": "safe"
+          },
+          "MT": {
+            "shape": "Cone",
+            "side": "R",
+            "spot": [
+              102.3,
+              105.7
+            ],
+            "quality": "safe"
+          }
+        }
+      },
+      "effects": {
+        "towers": [
+          {
+            "source": [
+              92.0,
+              100.0
+            ],
+            "targets": [
+              "R1",
+              "M1"
+            ]
+          },
+          {
+            "source": [
+              100.0,
+              108.0
+            ],
+            "targets": [
+              "MT",
+              "H1"
+            ]
+          }
+        ],
+        "players": {
+          "R1": {
+            "position": [
+              94.08,
+              97.74
+            ],
+            "dead": false
+          },
+          "H1": {
+            "position": [
+              97.4,
+              110.55
+            ],
+            "dead": false
+          },
+          "OT": {
+            "position": [
+              101.52,
+              94.01
+            ],
+            "dead": false
+          },
+          "M2": {
+            "position": [
+              106.22,
+              99.29
+            ],
+            "dead": false
+          },
+          "H2": {
+            "position": [
+              88.67,
+              96.76
+            ],
+            "dead": false
+          },
+          "R2": {
+            "position": [
+              104.02,
+              110.25
+            ],
+            "dead": false
+          },
+          "M1": {
+            "position": [
+              89.65,
+              102.31
+            ],
+            "dead": false
+          },
+          "MT": {
+            "position": [
+              102.28,
+              105.85
+            ],
+            "dead": false
+          }
+        },
+        "relativeSeconds": 42.094
+      }
+    }
+  ]
+}

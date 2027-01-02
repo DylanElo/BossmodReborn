@@ -27,3 +27,10 @@ Its independent case inventory requires 99 unique positives. Separate
 expected-red unresolved diagnostics are not invoked by the release gate,
 and any diagnostic output mixed into release evidence is rejected.
 This is partial source-linked event reconstruction, not native replay.
+
+The existing ForsakenOrderSourceCheck additionally requires a separate
+80-case held-out W5–8 observed-boundary supplement from one later pull.
+Its original 99-case/72-frame inventory remains exact; actual late
+fixture copy digest, compiled source identity and all 80 distinct named
+results are separately verified in the same named gate. No additional
+native runtime, live invalid-marker, or full sequential replay claim.

@@ -50,6 +50,32 @@ function dotnet {
     }
     if($a[0] -eq 'run' -and $global:__ReleaseIntegritySmoke.plugin -eq 'BMR' -and 'tests/ForsakenOrderSourceCheck' -in $a){
         $mode=$global:__ReleaseIntegritySmoke.failureMode
+        if('--held-out-late-observed' -in $a){
+            if($mode -eq 'late-failed'){$global:LASTEXITCODE=7;return}
+            if($mode -eq 'late-skipped'){Write-Output 'SKIP: observed-boundary fixture omitted';return}
+            $fake=$global:__ReleaseIntegritySmoke.repo
+            $paths=@('BossMod/Modules/Dawntrail/Ultimate/DMU/Phase2.cs','BossMod/Modules/Dawntrail/Ultimate/DMU/DMUEnums.cs','BossMod/Util/BitMask.cs','BossMod/Util/WPosDir.cs','BossMod/Util/Angle.cs','tests/EncounterDecisionCheck/HistoricalForsaken.cs','tests/EncounterDecisionCheck/historical-forsaken-v1.json')
+            $hashes=@($paths|ForEach-Object {(Get-ReleaseFileRecord (Join-Path $fake $_)).sha256.ToLowerInvariant()})
+            $lateHash=(Get-ReleaseFileRecord (Join-Path $fake 'tests/ForsakenOrderSourceCheck/held-out-late-v1.json')).sha256.ToLowerInvariant()
+            if($mode -eq 'late-stale-binding'){$hashes[0]='0'*64}
+            if($mode -eq 'late-copy-mismatch'){$lateHash='0'*64}
+            foreach($label in 'observed-w4-boundary','observed-marker-membership','w6-observed-partial-shapes','observed-w8-complete-boundary'){
+                if($mode -eq 'late-short' -and $label -eq 'observed-w8-complete-boundary'){continue}
+                if($mode -eq 'late-duplicate' -and $label -eq 'observed-w8-complete-boundary'){Write-Output 'LATE_PASS observed-w4-boundary';continue}
+                Write-Output "LATE_PASS $label"
+            }
+            foreach($wave in 5..8){
+                foreach($label in 'observed-boundary','observed-tower-orientation','actual-membership','actual-tower-left','actual-tower-right','all-observed-alive','actual-position-left','actual-position-right','ordered-effect-1','ordered-effect-2','observed-target-snapshot'){
+                    Write-Output "LATE_PASS w$wave-$label"
+                }
+                foreach($role in 'MT','OT','H1','H2','M1','M2','R1','R2'){Write-Output "LATE_PASS w$wave-actual-guide-$role"}
+            }
+            Write-Output "LATE_RUNTIME_BINDING $($hashes -join ' ')"
+            Write-Output "LATE_FIXTURE_SHA256 $lateHash"
+            if($mode -eq 'late-diagnostic-bleed'){Write-Output 'EXPECTED-RED observed-boundary diagnostic'}
+            Write-Output 'LATE_SOURCE_CONTROLS 80/80 passed; 0 failed; observed-boundary fixture only'
+            return
+        }
         if($mode -eq 'order-failed'){$global:LASTEXITCODE=7;return}
         if($mode -eq 'order-skipped'){Write-Output 'SKIP: order source fixture';return}
         $fake=$global:__ReleaseIntegritySmoke.repo
@@ -193,6 +219,14 @@ function Run-Entrypoint {
        'order-diagnostic-bleed'='ForsakenOrderSourceCheck missing complete exact 99-case evidence'
        'order-generator-skipped'='ForsakenOrderSourceCheck missing complete binding evidence'
        'order-wrong-hash'='ForsakenOrderSourceCheck source binding digest mismatch'
+       'late-failed'='ForsakenOrderSourceCheck late observed-boundary check failed'
+       'late-skipped'='ForsakenOrderSourceCheck missing exact 80-case observed-boundary evidence'
+       'late-short'='ForsakenOrderSourceCheck missing exact 80-case observed-boundary evidence'
+       'late-duplicate'='ForsakenOrderSourceCheck missing exact 80-case observed-boundary evidence'
+       'late-stale-binding'='ForsakenOrderSourceCheck missing exact 80-case observed-boundary evidence'
+       'late-copy-mismatch'='ForsakenOrderSourceCheck missing exact 80-case observed-boundary evidence'
+       'late-diagnostic-bleed'='ForsakenOrderSourceCheck missing exact 80-case observed-boundary evidence'
+
 
        'w8-failed'='ForsakenMarkerSourceCheck failed'
        'w8-skipped'='ForsakenMarkerSourceCheck missing complete exact 28800-case evidence'
@@ -232,6 +266,7 @@ function Run-Entrypoint {
             Assert-Smoke "BMR explicit $Profile and exact six-gate inventory" ($m.profile -ceq $Profile -and $actualNames.Count -eq 6 -and (($actualNames -join '|') -ceq ($requiredNames -join '|')))
             $o=@($m.gates|Where-Object {$_.name -ceq 'ForsakenOrderSourceCheck'})
             Assert-Smoke 'BMR exact Forsaken order source fixture receipt' ($o.Count -eq 1 -and $o[0].profile -ceq 'offline-source-fixture' -and $o[0].assertions -eq 99 -and $o[0].historicalFrames -eq 72 -and $o[0].corpusSha256 -match '^[A-F0-9]{64}$')
+            Assert-Smoke 'BMR exact held-out observed-boundary receipt' ($o.Count -eq 1 -and $o[0].lateBoundaryAssertions -eq 80 -and $o[0].lateObservedWaves -eq 4 -and $o[0].lateFixtureSha256 -match '^[A-F0-9]{64}$')
             $w8=@($m.gates|Where-Object {$_.name -ceq 'ForsakenMarkerSourceCheck'})
             Assert-Smoke 'BMR mandatory exact W8 source fixture receipt' ($w8.Count -eq 1 -and $w8[0].profile -ceq 'offline-source-fixture' -and $w8[0].assertions -eq 28800 -and $w8[0].crossedRejected -eq 4608 -and $w8[0].generatedBindingSha256 -match '^[A-F0-9]{64}$')
 
@@ -258,6 +293,10 @@ try{
         Copy-Item -LiteralPath "$PSScriptRoot/Invoke-EncounterReleaseChecks.ps1" -Destination $tools
         Copy-Item -LiteralPath "$PSScriptRoot/Invoke-ForsakenMarkerSourceGate.ps1" -Destination $tools
         Copy-Item -LiteralPath "$PSScriptRoot/Invoke-ForsakenOrderSourceGate.ps1" -Destination $tools
+        $late=Join-Path $repo 'tests/ForsakenOrderSourceCheck/held-out-late-v1.json'
+        $null=New-Item -ItemType Directory -Force -Path (Split-Path -Parent $late)
+        [IO.File]::WriteAllText($late,'synthetic held-out fixture; actual helper tested separately')
+
         foreach($sourcePath in @('BossMod/Modules/Dawntrail/Ultimate/DMU/Phase2.cs','BossMod/Modules/Dawntrail/Ultimate/DMU/DMUEnums.cs','BossMod/Util/BitMask.cs','BossMod/Util/WPosDir.cs','BossMod/Util/Angle.cs','tests/EncounterDecisionCheck/HistoricalForsaken.cs','tests/EncounterDecisionCheck/historical-forsaken-v1.json')){
             $source=Join-Path $repo $sourcePath
             $null=New-Item -ItemType Directory -Force -Path (Split-Path -Parent $source)
@@ -312,6 +351,14 @@ try{
         Run-Entrypoint 'order-stale' $false
         Run-Entrypoint 'order-corpus-mismatch' $false
         Run-Entrypoint 'order-diagnostic-bleed' $false
+        Run-Entrypoint 'late-failed' $false
+        Run-Entrypoint 'late-skipped' $false
+        Run-Entrypoint 'late-short' $false
+        Run-Entrypoint 'late-duplicate' $false
+        Run-Entrypoint 'late-stale-binding' $false
+        Run-Entrypoint 'late-copy-mismatch' $false
+        Run-Entrypoint 'late-diagnostic-bleed' $false
+
 
         Run-Entrypoint 'missing-data' $false 'actual-game-data'
         $sq=(New-Item -ItemType Directory -Force -Path "$testRoot/fake-sqpack").FullName

@@ -22,6 +22,7 @@ static void SetInitial(BossModule m,ForsakenShapes s)
 {
     for(int i=0;i<8;i++)Icon(m,s,i,i is 0 or 4?Shape.Stack:i<4?Shape.Cone:Shape.Spread);
 }
+if(args.SequenceEqual(new[]{"--held-out-late-observed"})) return LateObservation.Check();
 if(args.SequenceEqual(new[]{"--unresolved-diagnostics"}))
 {
     int found=0;
