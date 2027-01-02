@@ -13,7 +13,7 @@ $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $dir=(Resolve-Path -LiteralPath $BuildDirectory).Path
 $dll=Join-Path $dir 'BossModReborn.dll'
 $dalamudDir=Join-Path $env:APPDATA 'XIVLauncher/addon/Hooks/dev'
-$required=@('EncounterDecisionCheck','test-copy-hash','data-profile')
+$required=@('EncounterDecisionCheck','test-copy-hash','data-profile','VersionedJsonSchemaCheck')
 $mandatory=@('BossModReborn.dll','BossModReborn.json','BossModReborn.pdb','RebornMaterial.dll')
 # Preserve existing release payload allowlist; fail if a required file is absent.
 $names=@(Get-ChildItem -LiteralPath $dir -File |
@@ -65,6 +65,21 @@ try{
         $noData=[bool](@($lines | Where-Object { $_ -like 'NOTE running without game data*' }).Count)
         if(($DataProfile -eq 'no-game-data') -ne $noData){throw "Encounter data profile mismatched: expected $DataProfile"}
         $results.Add([ordered]@{name='data-profile';exitCode=0;profile=$DataProfile})
+        # Schema persistence must exercise the actual Windows sharing boundaries;
+        # a synthetic or skipped profile cannot certify a safe replacement.
+        $schemaLog=Join-Path $evidence 'VersionedJsonSchemaCheck.log'
+        $null=New-Item -ItemType File -Path $schemaLog
+        & dotnet run --project tests/VersionedJsonSchemaCheck -c Release 2>&1 | Tee-Object -FilePath $schemaLog
+        $schemaCode=$LASTEXITCODE
+        $results.Add([ordered]@{name='VersionedJsonSchemaCheck';exitCode=$schemaCode;log=(Get-ReleaseFileRecord $schemaLog)})
+        if($schemaCode -ne 0){throw "VersionedJsonSchemaCheck failed (exit $schemaCode)"}
+        $schemaLines=@(Get-Content -LiteralPath $schemaLog)
+        if(@($schemaLines|Where-Object {$_ -match '^([1-9][0-9]*)/\1 assertions passed$'}).Count -ne 1 -or
+           @($schemaLines|Where-Object {$_ -ceq 'Checked existing file locked against replacement'}).Count -ne 1 -or
+           @($schemaLines|Where-Object {$_ -ceq 'Checked legacy file locked after backup publication'}).Count -ne 1 -or
+           @($schemaLines|Where-Object {$_ -like 'SKIP:*'}).Count -ne 0){
+            throw 'VersionedJsonSchemaCheck missing complete Windows file-sharing evidence'
+        }
         $gate=New-ReleaseGateResult $snapshot $required ($results.ToArray())
         Write-ReleaseJson $gateReceipt $gate
         Assert-ReleaseFileSnapshot $dir @($snapshot.files)
