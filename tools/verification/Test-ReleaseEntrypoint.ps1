@@ -22,6 +22,18 @@ function dotnet {
     $a=@($args); $global:__ReleaseIntegritySmoke.toolCalls.Add("dotnet $($a -join ' ')")
     $global:LASTEXITCODE=0
     if($a[0] -eq '--version'){return '10.0.404'}
+    if($a[0] -eq 'run' -and $global:__ReleaseIntegritySmoke.plugin -eq 'BMR' -and 'tests/PlanOccurrenceObservationCheck' -in $a){
+        $mode=$global:__ReleaseIntegritySmoke.failureMode
+        if($mode -eq 'occurrence-failed'){$global:LASTEXITCODE=7;return}
+        if($mode -eq 'occurrence-skipped'){Write-Output 'SKIP: fixture omitted';return}
+        if('--check-wire' -notin $a -or 'tests/PlanOccurrenceObservationCheck/wire-v1' -notin $a){throw 'Missing frozen wire verification argument'}
+        $cases=@(Get-Content -LiteralPath "$($global:__ReleaseIntegritySmoke.repo)/tests/PlanOccurrenceObservationCheck/ExpectedCases.txt")
+        if($mode -eq 'occurrence-short'){$cases=$cases[0..69]}
+        if($mode -eq 'occurrence-duplicate'){$cases[-1]=$cases[0]}
+        foreach($case in $cases){Write-Output $case}
+        Write-Output 'PASS 71 plan occurrence source and exact wire assertions'
+        return
+    }
     if($a[0] -eq 'run' -and $global:__ReleaseIntegritySmoke.plugin -eq 'BMR' -and 'tests/VersionedJsonSchemaCheck' -in $a){
         if($global:__ReleaseIntegritySmoke.failureMode -eq 'schema-failed'){$global:LASTEXITCODE=7;return}
         if($global:__ReleaseIntegritySmoke.failureMode -eq 'schema-skipped'){Write-Output 'SKIP: two Windows mandatory file-sharing publication checks';Write-Output '119/119 assertions passed';return}
@@ -97,6 +109,10 @@ function Run-Entrypoint {
        'profile-mismatch'='Encounter data profile mismatched'
        'schema-failed'='VersionedJsonSchemaCheck failed'
        'schema-skipped'='VersionedJsonSchemaCheck missing complete Windows file-sharing evidence'
+       'occurrence-failed'='PlanOccurrenceObservationCheck failed'
+       'occurrence-skipped'='PlanOccurrenceObservationCheck missing complete exact source/wire case evidence'
+       'occurrence-short'='PlanOccurrenceObservationCheck missing complete exact source/wire case evidence'
+       'occurrence-duplicate'='PlanOccurrenceObservationCheck missing complete exact source/wire case evidence'
     }
     if(!$ShouldPass){Assert-Smoke "$Plugin $Case exact rejection reason" ($observedError.Contains($expectedErrors[$Case]))}
     $manifest=Join-Path $ev 'release-manifest.json'
@@ -121,7 +137,7 @@ function Run-Entrypoint {
         if($Plugin -eq 'RSR'){
             Assert-Smoke 'RSR complete gate inventory' ($m.gates.Count -eq 38 -and @($script:toolCalls|Where-Object {$_ -like '*--source-commit*'}).Count -eq 3)
         }else{
-            Assert-Smoke "BMR explicit $Profile and exact copy gate" ($m.profile -ceq $Profile -and $m.gates.Count -eq 4 -and @($m.gates|Where-Object {$_.name -ceq 'VersionedJsonSchemaCheck'}).Count -eq 1)
+            Assert-Smoke "BMR explicit $Profile and exact copy gate" ($m.profile -ceq $Profile -and $m.gates.Count -eq 5 -and @($m.gates|Where-Object {$_.name -ceq 'VersionedJsonSchemaCheck'}).Count -eq 1 -and @($m.gates|Where-Object {$_.name -ceq 'PlanOccurrenceObservationCheck' -and $_.assertions -eq 71}).Count -eq 1)
         }
     }
 }
@@ -143,12 +159,16 @@ try{
         $names=@('ECommons.dll','RebornMaterial.dll','RotationSolver.deps.json','RotationSolver.dll','RotationSolver.json')
     } else {
         Copy-Item -LiteralPath "$PSScriptRoot/Invoke-EncounterReleaseChecks.ps1" -Destination $tools
+        Copy-Item -LiteralPath "$PSScriptRoot/Invoke-PlanOccurrenceSourceGate.ps1" -Destination $tools
+        $null=New-Item -ItemType Directory -Force -Path "$repo/tests/PlanOccurrenceObservationCheck"
+        Copy-Item -LiteralPath "$PSScriptRoot/../../tests/PlanOccurrenceObservationCheck/ExpectedCases.txt" -Destination "$repo/tests/PlanOccurrenceObservationCheck"
         $bin=(New-Item -ItemType Directory -Force -Path "$repo/BossMod/bin/Release").FullName
         $names=@('BossModReborn.dll','BossModReborn.json','BossModReborn.pdb','RebornMaterial.dll')
     }
     $null=& git -C $repo init -q
     if($LASTEXITCODE -ne 0){throw 'Synthetic git init failed'}
     $null=& git -C $repo add tools
+    if($Plugin -eq "BMR"){$null=& git -C $repo add tests}
     if($LASTEXITCODE -ne 0){throw 'Synthetic git add failed'}
     $null=& git -C $repo -c user.name=fixture -c user.email=fixture@example.invalid commit -qm fixture
     if($LASTEXITCODE -ne 0){throw 'Synthetic git commit failed'}
@@ -168,6 +188,10 @@ try{
         Run-Entrypoint 'stale-copy' $false
         Run-Entrypoint 'schema-failed' $false
         Run-Entrypoint 'schema-skipped' $false
+        Run-Entrypoint 'occurrence-failed' $false
+        Run-Entrypoint 'occurrence-skipped' $false
+        Run-Entrypoint 'occurrence-short' $false
+        Run-Entrypoint 'occurrence-duplicate' $false
         Run-Entrypoint 'missing-data' $false 'actual-game-data'
         $sq=(New-Item -ItemType Directory -Force -Path "$testRoot/fake-sqpack").FullName
         $null=New-Item -ItemType Directory -Force -Path "$sq/ffxiv"
