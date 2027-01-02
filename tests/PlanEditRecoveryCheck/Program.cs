@@ -11,6 +11,9 @@ static class ProbeHooks
         var recovery=rollback??path+".fixture-old";
         switch(Mode)
         {
+            case "exit-before-replace": Environment.Exit(91);return;
+            case "exit-after-replace": File.Replace(staged,path,recovery);Environment.Exit(92);return;
+            case "journal-tamper": File.Replace(staged,path,recovery);File.WriteAllText(path+".edit-journal","foreign marker");return;
             case "ordinary": throw new IOException("injected refusal");
             case "moved": File.Move(path,recovery);throw new IOException("injected partial moved");
             case "published": File.Replace(staged,path,recovery);throw new IOException("injected publish then throw");
@@ -65,8 +68,15 @@ static class Program
     }
     static Plan Edit(string name="new")=>new(){Guid="plan",Name=name};
     static bool HasFile(string store,string contents)=>Directory.EnumerateFiles(store).Any(p=>Read(p).Contains(contents,StringComparison.Ordinal));
-    static void Main()
+    static void Main(string[] args)
     {
+        if(args.Length==2 && args[0].StartsWith("exit-",StringComparison.Ordinal))
+        {
+            var db=Open(args[1]);var original=db.GetPlans(typeof(EncounterStub),Class.MCH).Plans[0];
+            ProbeHooks.Mode=args[0];
+            Update(db,original,Edit());
+            Environment.Exit(93);
+        }
         Run("normal",(db,old,list,store,path,events,lists)=>{
             var edit=Edit();var result=Update(db,old,edit);
             Check((result=="Committed"||result=="legacy-void")&&ReferenceEquals(list.Plans[0],edit)&&Name(path)=="new"&&events()==1,"normal committed edit updates disk, same list object and event once");
@@ -131,6 +141,48 @@ static class Program
             Check(!CanModify(db,old)&&CanModify(db,edited),"caller admission rejects stale delete reference, admits current");
             bool threw=false;try{db.ModifyPlan(old,null);}catch(Exception){threw=true;}
             Check(!threw&&Read(path)==before&&list.Plans.Count==1&&ReferenceEquals(list.Plans[0],edited),"legacy delete rejects stale instance before touching file");
+        });
+        foreach(var mode in new[]{"published","occupied","wrongbytes","race-before-replace"})
+            Run(mode,(db,old,list,store,path,events,lists)=>{
+                Check(Update(db,old,Edit())=="Uncertain",mode+" restart fixture reached uncertain publication");
+                var manifest=store+".manifest.json";
+                var before=Directory.EnumerateFiles(store).ToDictionary(p=>p,Read);
+                var manifestBefore=Read(manifest);
+                ProbeHooks.Mode="";
+                var reopened=Open(store);
+                var recovered=reopened.GetPlans(typeof(EncounterStub),Class.MCH);
+                Check(recovered.Plans.Count==0&&recovered.SelectedIndex==-1,mode+" unresolved restart exposes no selected or executable plan");
+                var added=new Plan{Guid="new-guid",Name="new unrelated plan"};
+                reopened.ModifyPlan(null,added);
+                reopened.ModifyManifest(typeof(EncounterStub),Class.MCH);
+                Check(Directory.EnumerateFiles(store).Count()==before.Count&&before.All(kv=>Read(kv.Key)==kv.Value)&&Read(manifest)==manifestBefore,mode+" unresolved restart blocks store writes without deleting evidence");
+            });
+        Run("partial-marker",(db,old,list,store,path,events,lists)=>{
+            File.WriteAllText(path+".edit-journal","partial");
+            var reopened=Open(store);
+            var recovered=reopened.GetPlans(typeof(EncounterStub),Class.MCH);
+            Check(recovered.Plans.Count==0&&recovered.SelectedIndex==-1,"partial marker quarantines store before load");
+            Check(Read(path+".edit-journal")=="partial","partial marker retained for manual recovery");
+        });
+        foreach(var mode in new[]{"exit-before-replace","exit-after-replace"})
+            Run(mode,(db,old,list,store,path,events,lists)=>{
+                var procInfo=new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=false};
+                if(Path.GetFileNameWithoutExtension(Environment.ProcessPath!)=="dotnet")
+                    procInfo.ArgumentList.Add(typeof(Program).Assembly.Location);
+                procInfo.ArgumentList.Add(mode);procInfo.ArgumentList.Add(store);
+                using var child=System.Diagnostics.Process.Start(procInfo)!;
+                if(!child.WaitForExit(15000)){child.Kill();throw new IOException("child deadline exceeded");}
+                Check(child.ExitCode==(mode=="exit-before-replace"?91:92),mode+" child terminated without completing call");
+                var before=Directory.EnumerateFiles(store).ToDictionary(p=>p,Read);
+                Check(File.Exists(path+".edit-journal"),mode+" durable marker survives process exit");
+                var recovered=Open(store).GetPlans(typeof(EncounterStub),Class.MCH);
+                Check(recovered.Plans.Count==0&&recovered.SelectedIndex==-1,mode+" restart admits no plan");
+                Check(before.All(kv=>Read(kv.Key)==kv.Value),mode+" startup retains prior/candidate/recovery witness");
+            });
+        Run("journal-tamper",(db,old,list,store,path,events,lists)=>{
+            Check(Update(db,old,Edit())=="Uncertain"&&events()==0&&ReferenceEquals(list.Plans[0],old),"changed journal withholds commit and event");
+            Check(Read(path+".edit-journal")=="foreign marker","changed journal not deleted");
+            Check(Open(store).GetPlans(typeof(EncounterStub),Class.MCH).Plans.Count==0,"changed journal quarantined after reopen");
         });
         Console.WriteLine($"RESULT {pass} passed / {fail} failed"); Environment.ExitCode=fail==0?0:1;
     }

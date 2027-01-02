@@ -57,7 +57,7 @@ public sealed class ColumnPlayerDetails : Timeline.ColumnGroup
 
         _resourceSep = Add(new ColumnSeparator(timeline));
 
-        if (_moduleInfo?.PlanLevel > 0)
+        if (_moduleInfo?.PlanLevel > 0 && !_planDatabase.RecoveryRequired)
         {
             var minTime = _enc.Time.Start.AddSeconds(Timeline.MinTime);
             for (var i = 0; i < _replay.Actions.Count; ++i)
@@ -106,6 +106,11 @@ public sealed class ColumnPlayerDetails : Timeline.ColumnGroup
 
     public void SaveChanges()
     {
+        if (_planDatabase.RecoveryRequired)
+        {
+            M3Snackbar.Show(Loc.T(PlanDatabase.RecoveryWarning), severity: M3Severity.Error);
+            return;
+        }
         if (_moduleInfo != null && _planner != null && _planner.Modified)
         {
             if (_sourcePlan == null)
@@ -118,13 +123,18 @@ public sealed class ColumnPlayerDetails : Timeline.ColumnGroup
             }
             else
             {
-                M3Snackbar.Show(Loc.T("Plan was not saved; reopen or reload before editing"), severity: M3Severity.Error);
+                M3Snackbar.Show(_planDatabase.RecoveryRequired ? Loc.T(PlanDatabase.RecoveryWarning) : Loc.T("Plan was not saved; reopen before editing"), severity: M3Severity.Error);
             }
         }
     }
 
     private void DrawConfigPlanner(UITree tree)
     {
+        if (_planDatabase.RecoveryRequired)
+        {
+            tree.LeafNode(Loc.T(PlanDatabase.RecoveryWarning));
+            return;
+        }
         if (_moduleInfo == null || _moduleInfo.PlanLevel <= 0)
         {
             tree.LeafNode("Planner: not supported for this encounter");
@@ -134,7 +144,13 @@ public sealed class ColumnPlayerDetails : Timeline.ColumnGroup
         foreach (var _1 in tree.Node("Planner"))
         {
             var plans = _planDatabase.GetPlans(_moduleInfo.ModuleType, _playerClass);
-            UpdateSelectedPlan(plans, DrawPlanSelector(_moduleInfo.ModuleType, plans, _selectedPlan));
+            var selection = DrawPlanSelector(_moduleInfo.ModuleType, plans, _selectedPlan);
+            if (_planDatabase.RecoveryRequired)
+            {
+                tree.LeafNode(Loc.T(PlanDatabase.RecoveryWarning));
+                return;
+            }
+            UpdateSelectedPlan(plans, selection);
             if (_planner != null)
             {
                 ImGui.TextUnformatted($"Plan: {_planner.Plan.Name} ({_planner.Plan.Class})");
@@ -178,13 +194,17 @@ public sealed class ColumnPlayerDetails : Timeline.ColumnGroup
         ImGui.SameLine();
         if (UIMisc.Checkbox("Default", ref isDefault))
         {
-            list.SelectedIndex = isDefault ? selection : -1;
-            _planDatabase.ModifyManifest(moduleType, _playerClass);
+            if (_planDatabase.TrySelectPlan(moduleType, _playerClass, isDefault ? selection : -1) != PlanDatabase.PlanEditResult.Committed)
+                M3Snackbar.Show(Loc.T("Plan selection was not saved; recovery may be required"), severity: M3Severity.Error);
+            if (_planDatabase.RecoveryRequired)
+                return _selectedPlan;
         }
         ImGui.SameLine();
         if (UIMisc.Button("Save", _planner == null || !_planner.Modified, "Current plan was not modified"))
         {
             SaveChanges();
+            if (_planDatabase.RecoveryRequired)
+                return _selectedPlan;
         }
 
         ImGui.SameLine();
@@ -194,8 +214,10 @@ public sealed class ColumnPlayerDetails : Timeline.ColumnGroup
             copy.Guid = Guid.NewGuid().ToString();
             copy.Name += " Copy";
             var plans = _planDatabase.GetPlans(_moduleInfo.ModuleType, _playerClass);
-            _planDatabase.ModifyPlan(null, copy);
-            var copiedIndex = plans.Plans.FindIndex(p => ReferenceEquals(p, copy));
+            var copiedIndex = _planDatabase.TryAddPlan(copy, select: false) == PlanDatabase.PlanEditResult.Committed
+                ? plans.Plans.FindIndex(p => ReferenceEquals(p, copy)) : -1;
+            if (_planDatabase.RecoveryRequired)
+                return _selectedPlan;
             if (copiedIndex >= 0)
             {
                 selection = _selectedPlan = copiedIndex;
@@ -224,16 +246,20 @@ public sealed class ColumnPlayerDetails : Timeline.ColumnGroup
         {
             var plans = _planDatabase.GetPlans(_moduleInfo.ModuleType, _playerClass);
             var plan = new Plan($"New {plans.Plans.Count + 1}", _moduleInfo.ModuleType) { Guid = Guid.NewGuid().ToString(), Class = _playerClass, Level = _moduleInfo.PlanLevel };
-            _planDatabase.ModifyPlan(null, plan);
-            selection = plans.Plans.Count - 1;
+            if (_planDatabase.TryAddPlan(plan, select: false) == PlanDatabase.PlanEditResult.Committed)
+                selection = plans.Plans.Count - 1;
+            if (_planDatabase.RecoveryRequired)
+                return _selectedPlan;
         }
         ImGui.SameLine();
         if (UIMisc.Button("Delete", 0, (!ImGui.GetIO().KeyShift, "Hold shift to delete"), (_planner == null, "No plan is selected")) && _moduleInfo != null && _selectedPlan >= 0)
         {
             if (_sourcePlan != null && _planDatabase.CanModifyStoredPlan(_sourcePlan))
             {
-                _planDatabase.ModifyPlan(_sourcePlan, null);
-                selection = -1;
+                if (_planDatabase.TryDeletePlan(_sourcePlan) == PlanDatabase.PlanEditResult.Committed)
+                    selection = -1;
+                else
+                    M3Snackbar.Show(Loc.T("Plan was not deleted; recovery may be required"), severity: M3Severity.Error);
             }
             else
             {

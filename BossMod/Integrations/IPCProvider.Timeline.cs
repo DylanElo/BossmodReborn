@@ -57,7 +57,7 @@ sealed partial class IPCProvider
     private void RegisterTransition(string name, StateMachine.StateHint hint) => Register(name, () => SecondsUntil(_bossmod.ActiveModule?.StateMachine.NextTransitionWithFlag(hint) ?? DateTime.MaxValue));
 
     private PlanExecution.StateData? CurrentStateData(PlanManager planner)
-        => _bossmod.ActiveModule is { StateMachine.ActiveState: not null } module && planner.Planner is { } execution && execution.Module == module ? execution.FindCurrentStateData() : null;
+        => _bossmod.ActiveModule is { StateMachine.ActiveState: not null } module && planner.AuthorityPlanner is { } execution && execution.Module == module ? execution.FindCurrentStateData() : null;
 
     private static string[] HintNames(StateMachine.StateHint hints)
     {

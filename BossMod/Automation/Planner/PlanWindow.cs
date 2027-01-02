@@ -53,6 +53,12 @@ public sealed class PlanWindow : UIWindow
             return;
         }
 
+        if (_mgr.Plans.RecoveryRequired)
+        {
+            ImGui.TextWrapped(Loc.T(PlanDatabase.RecoveryWarning));
+            return;
+        }
+
         DrawSuspendToggle(_mgr);
 
         var activeModule = _mgr.Bossmods.ActiveModule;
@@ -67,8 +73,13 @@ public sealed class PlanWindow : UIWindow
                 var newSel = UIPlanDatabaseEditor.DrawPlanCombo(plans, plans.SelectedIndex, "###root");
                 if (newSel != plans.SelectedIndex)
                 {
-                    plans.SelectedIndex = newSel;
-                    _mgr.Plans.ModifyManifest(activeModule.GetType(), player.Class);
+                    if (_mgr.Plans.TrySelectPlan(activeModule.GetType(), player.Class, newSel) != PlanDatabase.PlanEditResult.Committed)
+                        ImGui.TextWrapped(Loc.T("Plan selection was not saved"));
+                    if (_mgr.Plans.RecoveryRequired)
+                    {
+                        ImGui.TextWrapped(Loc.T(PlanDatabase.RecoveryWarning));
+                        return;
+                    }
                 }
 
                 ImGui.SameLine();
@@ -77,11 +88,16 @@ public sealed class PlanWindow : UIWindow
                     if (plans.SelectedIndex < 0)
                     {
                         var plan = PlanFactory.Create(activeModule.Info, player.Class, PlanFactory.NextName(_mgr.Plans, activeModule.GetType(), player.Class));
-                        _mgr.Plans.ModifyPlan(null, plan);
-                        plans.SelectedIndex = plans.Plans.IndexOf(plan);
-                        _mgr.Plans.ModifyManifest(activeModule.GetType(), player.Class);
+                        if (_mgr.Plans.TryAddPlan(plan, select: true) != PlanDatabase.PlanEditResult.Committed)
+                            ImGui.TextWrapped(Loc.T("Plan was not saved"));
+                        if (_mgr.Plans.RecoveryRequired)
+                        {
+                            ImGui.TextWrapped(Loc.T(PlanDatabase.RecoveryWarning));
+                            return;
+                        }
                     }
-                    UIPlanDatabaseEditor.StartPlanEditor(_mgr.Plans, plans.Plans[plans.SelectedIndex], activeModule.StateMachine);
+                    if (plans.SelectedIndex >= 0 && plans.SelectedIndex < plans.Plans.Count)
+                        UIPlanDatabaseEditor.StartPlanEditor(_mgr.Plans, plans.Plans[plans.SelectedIndex], activeModule.StateMachine);
                 }
                 ImGui.SameLine();
                 if (UIMisc.M3Button(Loc.T("Manage")))
@@ -89,7 +105,7 @@ public sealed class PlanWindow : UIWindow
                     RebornUI.MaterialUI.OpenPlans(activeModule.GetType());
                 }
 
-                if (newSel >= 0)
+                if (plans.SelectedIndex >= 0 && plans.SelectedIndex < plans.Plans.Count)
                 {
                     DrawPlanStatus(player);
                 }

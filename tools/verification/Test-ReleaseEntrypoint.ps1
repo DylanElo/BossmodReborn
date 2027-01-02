@@ -30,10 +30,34 @@ function dotnet {
         Write-Output '131/131 assertions passed'
         return
     }
-    if($a[0] -eq 'run' -and $global:__ReleaseIntegritySmoke.plugin -eq 'BMR' -and 'tests/PlanEditRecoveryCheck' -in $a){
-        if($global:__ReleaseIntegritySmoke.failureMode -eq 'new-source-failed'){$global:LASTEXITCODE=7;return}
-        Write-Output 'RESULT 56 passed / 0 failed'
-        return
+    if($a[0] -eq 'run' -and $global:__ReleaseIntegritySmoke.plugin -eq 'BMR'){
+        # Independent synthetic D09 inventory; do not derive counts from runner.
+        $planChecks=@{
+            'tests/PlanEditRecoveryCheck'=89
+            'tests/PlanRecoveryAdmissionCheck'=29
+            'tests/PlanMembershipTransactionCheck'=137
+            'tests/PlanCombinedRecoveryCheck'=163
+            'tests/PlanRecoveryAuthorityCheck'=26
+        }
+        foreach($project in $planChecks.Keys){
+            if($project -notin $a){continue}
+            $count=$planChecks[$project]
+            $mode=$global:__ReleaseIntegritySmoke.failureMode
+            if($project -eq 'tests/PlanEditRecoveryCheck'){
+                if($mode -eq 'new-source-failed'){$global:LASTEXITCODE=7;return}
+                if($mode -eq 'old-edit-count'){$count=56}
+            }
+            if($project -eq 'tests/PlanMembershipTransactionCheck' -and $mode -eq 'old-membership-count'){$count=48}
+            if($project -eq 'tests/PlanRecoveryAuthorityCheck' -and $mode -eq 'old-authority-count'){$count=9}
+            if($project -eq 'tests/PlanRecoveryAdmissionCheck' -and $mode -eq 'missing-admission-result'){return}
+            if($project -eq 'tests/PlanCombinedRecoveryCheck' -and $mode -eq 'summary-only-combined'){
+                Write-Output 'RESULT 163 passed / 0 failed'
+                return
+            }
+            for($i=1;$i -le $count;$i++){Write-Output "PASS synthetic source control $i"}
+            Write-Output "RESULT $count passed / 0 failed"
+            return
+        }
     }
     if($a[0] -eq 'run' -and $global:__ReleaseIntegritySmoke.plugin -eq 'BMR'){
         $bmrArg=@($a | Where-Object {$_ -like '-p:BmrDll=*'})
@@ -64,6 +88,41 @@ function dotnet {
 function python {
     $a=@($args); $global:__ReleaseIntegritySmoke.toolCalls.Add("python $($a -join ' ')")
     $global:LASTEXITCODE=0
+    if($global:__ReleaseIntegritySmoke.plugin -eq 'BMR'){
+        $sourceChecks=@{
+            'tests/PlanEditRecoveryCheck/verify_callers.py'=9
+            'tests/PlanRecoveryAdmissionCheck/verify_recovery_callers.py'=10
+            'tests/PlanMembershipTransactionCheck/verify_callers.py'=5
+            'tests/PlanCombinedRecoveryCheck/verify_combined_callers.py'=10
+            'tests/PlanRecoveryAuthorityCheck/extract_timeline.py'=1
+        }
+        if($sourceChecks.ContainsKey($a[0])){
+            $count=$sourceChecks[$a[0]]
+            if($a[0] -eq 'tests/PlanRecoveryAuthorityCheck/extract_timeline.py' -and ('--check' -notin $a -or $global:__ReleaseIntegritySmoke.failureMode -eq 'skipped-authority-extraction')){return}
+            if($a[0] -eq 'tests/PlanCombinedRecoveryCheck/verify_combined_callers.py' -and $global:__ReleaseIntegritySmoke.failureMode -eq 'short-caller-wiring'){$count=9}
+            for($i=1;$i -le $count;$i++){Write-Output "PASS synthetic wiring control $i"}
+            Write-Output "RESULT $count passed / 0 failed"
+            return
+        }
+        $inspectorChecks=@{
+            'tests/PlanRecoveryAdmissionCheck/test_inspector.py'=10
+            'tests/PlanCombinedRecoveryCheck/test_combined_inspector.py'=9
+        }
+        if($inspectorChecks.ContainsKey($a[0])){
+            $count=$inspectorChecks[$a[0]]
+            if($a[0] -eq 'tests/PlanCombinedRecoveryCheck/test_combined_inspector.py' -and $global:__ReleaseIntegritySmoke.failureMode -eq 'skipped-inspector'){
+                for($i=1;$i -lt $count;$i++){Write-Output "test_fixture_$i (synthetic) ... ok"}
+                Write-Output "test_fixture_$count (synthetic) ... skipped 'fixture'"
+                Write-Output "Ran $count tests in 0.001s"
+                Write-Output 'OK (skipped=1)'
+                return
+            }
+            for($i=1;$i -le $count;$i++){Write-Output "test_fixture_$i (synthetic) ... ok"}
+            Write-Output "Ran $count tests in 0.001s"
+            Write-Output 'OK'
+            return
+        }
+    }
     $ri=[Array]::IndexOf($a,'--report');$si=[Array]::IndexOf($a,'--source-commit')
     if($ri -ge 0 -and $si -ge 0){
         $sha=$a[$si+1]
@@ -103,6 +162,14 @@ function Run-Entrypoint {
        'schema-failed'='VersionedJsonSchemaCheck failed'
        'schema-skipped'='VersionedJsonSchemaCheck missing complete Windows file-sharing evidence'
        'new-source-failed'='PlanEditRecoveryCheck failed or missing complete source-linked result'
+       'old-edit-count'='PlanEditRecoveryCheck failed or missing complete source-linked result'
+       'old-membership-count'='PlanMembershipTransactionCheck failed or missing complete source-linked result'
+       'missing-admission-result'='PlanRecoveryAdmissionCheck failed or missing complete source-linked result'
+       'summary-only-combined'='PlanCombinedRecoveryCheck failed or missing complete source-linked result'
+       'short-caller-wiring'='PlanCombinedCallerWiring failed or missing complete source-linked result'
+       'skipped-inspector'='PlanCombinedRecoveryInspectorCheck failed or missing complete source-linked result'
+       'old-authority-count'='PlanRecoveryAuthorityCheck failed or missing complete source-linked result'
+       'skipped-authority-extraction'='PlanRecoveryAuthorityTimelineWiring failed or missing complete source-linked result'
     }
     if(!$ShouldPass){Assert-Smoke "$Plugin $Case exact rejection reason" ($observedError.Contains($expectedErrors[$Case]))}
     $manifest=Join-Path $ev 'release-manifest.json'
@@ -127,7 +194,15 @@ function Run-Entrypoint {
         if($Plugin -eq 'RSR'){
             Assert-Smoke 'RSR complete gate inventory' ($m.gates.Count -eq 38 -and @($script:toolCalls|Where-Object {$_ -like '*--source-commit*'}).Count -eq 3)
         }else{
-            Assert-Smoke "BMR explicit $Profile and exact copy gate" ($m.profile -ceq $Profile -and $m.gates.Count -eq 6 -and @($m.gates|Where-Object {$_.name -ceq 'PlanEditRecoveryCheck'}).Count -eq 1 -and @($m.gates|Where-Object {$_.name -ceq 'PlanEditCallerWiring'}).Count -eq 1 -and @($m.gates|Where-Object {$_.name -ceq 'VersionedJsonSchemaCheck'}).Count -eq 1)
+            $bmrRequired=@('EncounterDecisionCheck','test-copy-hash','data-profile','VersionedJsonSchemaCheck',
+                'PlanEditRecoveryCheck','PlanEditCallerWiring','PlanRecoveryAdmissionCheck','PlanRecoveryCallerWiring',
+                'PlanMembershipTransactionCheck','PlanMembershipCallerWiring','PlanCombinedRecoveryCheck','PlanCombinedCallerWiring',
+                'PlanRecoveryInspectorCheck','PlanCombinedRecoveryInspectorCheck','PlanRecoveryAuthorityTimelineWiring','PlanRecoveryAuthorityCheck')
+            $sameInventory=$m.gates.Count -eq $bmrRequired.Count
+            foreach($name in $bmrRequired){
+                $sameInventory=$sameInventory -and @($m.gates|Where-Object {$_.name -ceq $name}).Count -eq 1
+            }
+            Assert-Smoke "BMR explicit $Profile and exact copy gate" ($m.profile -ceq $Profile -and $sameInventory)
         }
     }
 }
@@ -149,6 +224,7 @@ try{
         $names=@('ECommons.dll','RebornMaterial.dll','RotationSolver.deps.json','RotationSolver.dll','RotationSolver.json')
     } else {
         Copy-Item -LiteralPath "$PSScriptRoot/Invoke-EncounterReleaseChecks.ps1" -Destination $tools
+        Copy-Item -LiteralPath "$PSScriptRoot/Invoke-PlanStorageReleaseChecks.ps1" -Destination $tools
         $bin=(New-Item -ItemType Directory -Force -Path "$repo/BossMod/bin/Release").FullName
         $names=@('BossModReborn.dll','BossModReborn.json','BossModReborn.pdb','RebornMaterial.dll')
     }
@@ -175,6 +251,14 @@ try{
         Run-Entrypoint 'schema-failed' $false
         Run-Entrypoint 'schema-skipped' $false
         Run-Entrypoint 'new-source-failed' $false
+        Run-Entrypoint 'old-edit-count' $false
+        Run-Entrypoint 'old-membership-count' $false
+        Run-Entrypoint 'missing-admission-result' $false
+        Run-Entrypoint 'summary-only-combined' $false
+        Run-Entrypoint 'short-caller-wiring' $false
+        Run-Entrypoint 'skipped-inspector' $false
+        Run-Entrypoint 'skipped-authority-extraction' $false
+        Run-Entrypoint 'old-authority-count' $false
         Run-Entrypoint 'missing-data' $false 'actual-game-data'
         $sq=(New-Item -ItemType Directory -Force -Path "$testRoot/fake-sqpack").FullName
         $null=New-Item -ItemType Directory -Force -Path "$sq/ffxiv"

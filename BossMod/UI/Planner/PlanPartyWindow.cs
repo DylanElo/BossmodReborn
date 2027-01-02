@@ -27,11 +27,13 @@ public sealed class PlanPartyWindow : RebornWindow
     }
 
     private readonly Timeline _timeline = new();
+    private readonly PlanDatabase _planDatabase;
     private readonly string _encounterName;
     private readonly List<string> _jobs = [];
 
     public PlanPartyWindow(PlanDatabase db, Plan current, StateMachine sm) : base($"Party plans: {current.Encounter.Name}###partyplans{current.Encounter.FullName}", true, new(1200, 900))
     {
+        _planDatabase = db;
         var info = BossModuleRegistry.FindByType(current.Encounter);
         _encounterName = info is { NameID: not 0 } ? ModuleViewer.BNpcName(info.NameID) : current.Encounter.Name;
 
@@ -68,6 +70,11 @@ public sealed class PlanPartyWindow : RebornWindow
 
     public override void Draw()
     {
+        if (_planDatabase.RecoveryRequired)
+        {
+            M3Text.Draw(Loc.T(PlanDatabase.RecoveryWarning), M3TextStyle.Error, true);
+            return;
+        }
         M3Text.Draw(Loc.F("Party plans for {0}", _encounterName), M3TextStyle.Heading);
         M3Text.Draw(Loc.T("Each job's active plan (or its first plan), using the phase timings of the plan you're editing. Empty tracks are hidden. Read-only."), M3TextStyle.Muted, true);
         ImGui.Dummy(new(0, M3.Space2));

@@ -11,10 +11,14 @@ sealed partial class IPCProvider
         var plans = planner.Plans;
         // Cooldown Planner IPC endpoints for external plugin integration (RSR)
         // Version 2 includes native BRD and MCH planned utility. Explicit RSR ownership disables the handoff.
-        Register("Plan.MchWeaveHandoffVersion", () => planner.Planner?.Plan is { Executor: not PlanExecutor.RotationSolver } ? 2 : 0);
+        Register("Plan.MchWeaveHandoffVersion", () => planner.NativeRangedUtility ? 2 : 0);
         Register("Plan.GetUpcomingActions", (float lookAheadSeconds) =>
         {
-            if (planner.Planner is not { } execution || planner.PlanSuspended)
+            // Unreadable recovery state must not masquerade as a readable
+            // empty plan (which would settle a previously admitted command).
+            if (planner.RecoveryAuthorityBlocked)
+                return null;
+            if (planner.AuthorityPlanner is not { } execution || planner.PlanSuspended)
                 return "[]";
             var actions = execution.GetUpcomingPlannedActions(_bossmod.WorldState, planner.PlayerSlot, lookAheadSeconds);
             // Keep marker windows and native ranged utility predictions visible without giving RSR a second executor.
@@ -23,7 +27,7 @@ sealed partial class IPCProvider
                 actions.RemoveAll(a => !(a.ModuleType.EndsWith(nameof(ClassMCHUtility), StringComparison.Ordinal) && a.TrackName is "Burst" or "Tactician" or "Dismantle"
                     || a.ModuleType.EndsWith(nameof(ClassBRDUtility), StringComparison.Ordinal) && a.TrackName is "Burst" or "Troubadour" or "NaturesMinne" or "WardensPaean"));
             }
-            return ToJson(actions);
+            return planner.RecoveryAuthorityBlocked ? null : ToJson(actions);
         });
         Register("Plan.GetOccurrenceObservationV1", (float lookAheadSeconds) =>
             ToJson(planner.ObservePlanOccurrences(_timelineObservationSession, lookAheadSeconds)));
@@ -37,7 +41,10 @@ sealed partial class IPCProvider
         Register("Plan.GetSuspendReason", () => planner.SuspendReason);
         Register("Plan.SetSuspended", (bool suspended) => SetPlanSuspended(planner, suspended), true);
 
-        Register("Plan.GetActive", () => planner.Planner?.Plan is { } plan ? ToJson(Describe(plan, true)) : null);
+        Register("Plan.GetActive", () => planner.AuthorityPlanner?.Plan is { } plan ? ToJson(Describe(plan, true)) : null);
+        // Recovery is a distinct storage-admission state, not an empty normal store.
+        Register("Plan.RecoveryRequired", () => plans.RecoveryRequired);
+        Register("Plan.GetRecoveryReason", () => plans.RecoveryRequired ? PlanDatabase.RecoveryWarning : "");
         Register("Plan.GetAll", (string? moduleType, uint classJob) =>
         {
             List<PlanDescription> result = [];
@@ -53,6 +60,8 @@ sealed partial class IPCProvider
         Register("Plan.Get", (string? guid) => FindPlan(plans, guid) is { } plan ? PlanShare.EncodeJson(plan) : null);
         Register("Plan.Select", (string? moduleType, uint classJob, string? guid) =>
         {
+            if (plans.RecoveryRequired)
+                return false;
             if (FindPlanList(plans, moduleType, classJob, out var module) is not { } list)
             {
                 return false;
@@ -64,15 +73,12 @@ sealed partial class IPCProvider
                 return false;
             }
 
-            if (index != list.SelectedIndex)
-            {
-                list.SelectedIndex = index;
-                plans.ModifyManifest(module!, (Class)classJob);
-            }
-            return true;
+            return plans.TrySelectPlan(module!, (Class)classJob, index) == PlanDatabase.PlanEditResult.Committed;
         }, true);
         Register("Plan.Import", (string? serialized, bool select) =>
         {
+            if (plans.RecoveryRequired)
+                return null;
             if (serialized == null || PlanShare.Decode(serialized, out _) is not { } plan)
             {
                 return null;
@@ -83,16 +89,12 @@ sealed partial class IPCProvider
             {
                 plan.Name = $"{plan.Name} (imported)";
             }
-            plans.ModifyPlan(null, plan);
-            if (select)
-            {
-                list.SelectedIndex = list.Plans.IndexOf(plan);
-                plans.ModifyManifest(plan.Encounter, plan.Class);
-            }
-            return plan.Guid;
+            return plans.TryAddPlan(plan, select) == PlanDatabase.PlanEditResult.Committed ? plan.Guid : null;
         }, true);
         Register("Plan.Delete", (string? guid) =>
         {
+            if (plans.RecoveryRequired)
+                return false;
             if (FindPlan(plans, guid) is not { } plan)
             {
                 return false;
@@ -100,14 +102,13 @@ sealed partial class IPCProvider
 
             if (!plans.CanModifyStoredPlan(plan))
                 return false;
-            plans.ModifyPlan(plan, null);
-            return true;
+            return plans.TryDeletePlan(plan) == PlanDatabase.PlanEditResult.Committed;
         }, true);
     }
 
     private bool SetPlanSuspended(PlanManager planner, bool suspended)
     {
-        if (planner.PlanSuspended == suspended)
+        if (planner.RecoveryAuthorityBlocked || planner.PlanSuspended == suspended)
         {
             return false;
         }
@@ -120,13 +121,17 @@ sealed partial class IPCProvider
         {
             planner.PlanSuspended = false;
         }
-        return true;
+        return !planner.RecoveryAuthorityBlocked;
     }
 
     private static PlanDescription Describe(Plan plan, bool selected) => new(plan.Guid, plan.Name, plan.Encounter.FullName ?? plan.Encounter.Name, plan.Class, plan.Level, plan.Executor, selected);
 
     private static PlanDatabase.PlanList? FindPlanList(PlanDatabase plans, string? moduleType, uint classJob, out Type? module)
     {
+        // No storage-list lookup while quarantined: GetPlans can create a bucket.
+        module = null;
+        if (plans.RecoveryRequired)
+            return null;
         module = moduleType != null ? BossModuleRegistry.FindByTypeName(moduleType)?.ModuleType : null;
         var cls = ParseClass(classJob);
         return module != null && cls != Class.None ? plans.GetPlans(module, cls) : null;
@@ -134,7 +139,7 @@ sealed partial class IPCProvider
 
     private static Plan? FindPlan(PlanDatabase plans, string? guid)
     {
-        if (string.IsNullOrEmpty(guid))
+        if (plans.RecoveryRequired || string.IsNullOrEmpty(guid))
         {
             return null;
         }

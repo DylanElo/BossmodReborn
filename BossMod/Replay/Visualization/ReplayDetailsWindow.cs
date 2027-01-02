@@ -1535,6 +1535,11 @@ sealed class ReplayDetailsWindow : RebornPanelWindow
     {
         var resetPF = false;
         using var card = M3Card.Begin("replay_plan", "Cooldown plan", FontAwesomeIcon.CalendarAlt);
+        if (_plans.RecoveryRequired)
+        {
+            M3Text.Draw(Loc.T(PlanDatabase.RecoveryWarning), M3TextStyle.Error, true);
+            return false;
+        }
         var suspended = _rmm.PlanSuspended;
         if (_rmm.Player != null && M3Widgets.RowSwitch("Suspend plan execution", ref suspended))
         {
@@ -1550,9 +1555,12 @@ sealed class ReplayDetailsWindow : RebornPanelWindow
             if (M3Widgets.Combo("##replay_plan_selection", ref selection, plans.Plans.Count + 1,
                     index => index == 0 ? "No plan" : plans.Plans[index - 1].Name, width, search: true))
             {
-                plans.SelectedIndex = selection - 1;
-                _plans.ModifyManifest(_mgr.ActiveModule.GetType(), _mgr.WorldState.Party.Player()?.Class ?? Class.None);
-                resetPF = true;
+                resetPF |= _plans.TrySelectPlan(_mgr.ActiveModule.GetType(), _mgr.WorldState.Party.Player()?.Class ?? Class.None, selection - 1) == PlanDatabase.PlanEditResult.Committed;
+                if (_plans.RecoveryRequired)
+                {
+                    M3Text.Draw(Loc.T(PlanDatabase.RecoveryWarning), M3TextStyle.Error, true);
+                    return resetPF;
+                }
             }
 
             if (M3Widgets.Button("##replay_plan_edit", plans.SelectedIndex >= 0 ? "Edit plan" : "New plan",
@@ -1561,11 +1569,15 @@ sealed class ReplayDetailsWindow : RebornPanelWindow
                 if (plans.SelectedIndex < 0)
                 {
                     var plan = new Plan($"New {plans.Plans.Count + 1}", _mgr.ActiveModule.GetType()) { Guid = Guid.NewGuid().ToString(), Class = _mgr.WorldState.Party.Player()?.Class ?? Class.None, Level = _mgr.ActiveModule.Info.PlanLevel };
-                    plans.SelectedIndex = plans.Plans.Count;
-                    _plans.ModifyPlan(null, plan);
+                    _plans.TryAddPlan(plan, select: true);
+                    if (_plans.RecoveryRequired)
+                    {
+                        M3Text.Draw(Loc.T(PlanDatabase.RecoveryWarning), M3TextStyle.Error, true);
+                        return resetPF;
+                    }
                 }
 
-                if (EncounterFor(_mgr.ActiveModule) is { } enc)
+                if (plans.SelectedIndex >= 0 && plans.SelectedIndex < plans.Plans.Count && EncounterFor(_mgr.ActiveModule) is { } enc)
                 {
                     _ = new ReplayTimelineWindow(_player.Replay, enc, new(1), _plans, this);
                 }

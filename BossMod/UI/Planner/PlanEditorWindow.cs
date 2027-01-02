@@ -100,6 +100,17 @@ public sealed class PlanEditorWindow : RebornPanelWindow
 
     protected override void DrawContents()
     {
+        if (_db.RecoveryRequired)
+        {
+            M3Text.Draw(Loc.T(PlanDatabase.RecoveryWarning), M3TextStyle.Error, true);
+            // Keep the local draft intact and offer a user-initiated copy;
+            // do not report this as a saved or reconciled database plan.
+            if (M3Widgets.Button("##copy_recovery_draft", Loc.T("Copy local draft JSON"), M3ButtonStyle.Outlined, FontAwesomeIcon.Code))
+                ImGui.SetClipboardText(PlanShare.EncodeJson(_planner.Plan));
+            DrawCloseDialog();
+            return;
+        }
+
         if (ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows))
         {
             _planner.HandleShortcuts(_tab == 1 ? () => _sheet.HoveredPressTime : null);
@@ -107,6 +118,11 @@ public sealed class PlanEditorWindow : RebornPanelWindow
         UpdateReplayLoad();
 
         DrawActions();
+        if (_db.RecoveryRequired)
+        {
+            M3Text.Draw(Loc.T(PlanDatabase.RecoveryWarning), M3TextStyle.Error, true);
+            return;
+        }
         DrawStatus();
 
         var clicked = M3Navigation.Tabs("##views", Tabs, _tab);
@@ -170,6 +186,8 @@ public sealed class PlanEditorWindow : RebornPanelWindow
         if (M3Widgets.Button("##save", Loc.T("Save"), M3ButtonStyle.Filled, FontAwesomeIcon.Save, enabled: _planner.Modified, tooltip: Loc.T("Saves the plan; it is used the next time the fight starts")))
         {
             Save();
+            if (_db.RecoveryRequired)
+                return;
         }
         ImGui.SameLine();
         if (M3Widgets.Button("##revert", Loc.T("Revert"), M3ButtonStyle.Text, FontAwesomeIcon.UndoAlt, enabled: _planner.Modified, tooltip: Loc.T("Throws away every change since the last save")))
@@ -659,7 +677,11 @@ public sealed class PlanEditorWindow : RebornPanelWindow
                 SetStatus(Loc.T("Delete refused: plan is stale or its last write is uncertain"), M3Severity.Error);
                 return;
             }
-            _db.ModifyPlan(_original, null);
+            if (_db.TryDeletePlan(_original) != PlanDatabase.PlanEditResult.Committed)
+            {
+                SetStatus(Loc.T("Plan was not deleted; recovery may be required"), M3Severity.Error);
+                return;
+            }
             IsOpen = false;
         }
     }
@@ -793,6 +815,11 @@ public sealed class PlanEditorWindow : RebornPanelWindow
 
     private void Save()
     {
+        if (_db.RecoveryRequired)
+        {
+            SetStatus(Loc.T(PlanDatabase.RecoveryWarning), M3Severity.Error);
+            return;
+        }
         var newPlan = _planner.Plan.MakeClone();
         var stillStored = _db.GetPlans(_original.Encounter, _original.Class).Plans.Exists(p => ReferenceEquals(p, _original));
         if (!stillStored && _db.ContainsPlanGuid(_original.Guid))
@@ -806,14 +833,18 @@ public sealed class PlanEditorWindow : RebornPanelWindow
             if (result != PlanDatabase.PlanEditResult.Committed)
             {
                 SetStatus(result == PlanDatabase.PlanEditResult.Uncertain
-                    ? Loc.T("Plan write uncertain; reload the database before editing this plan again")
+                    ? Loc.T(PlanDatabase.RecoveryWarning)
                     : Loc.T("Plan was not saved; the edit is still pending"), M3Severity.Error);
                 return;
             }
         }
         else
         {
-            _db.ModifyPlan(null, newPlan);
+            if (_db.TryAddPlan(newPlan, select: false) != PlanDatabase.PlanEditResult.Committed)
+            {
+                SetStatus(Loc.T("New plan was not saved; recovery may be required"), M3Severity.Error);
+                return;
+            }
         }
         _original = newPlan;
         _planner.Modified = false;
