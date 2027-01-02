@@ -135,6 +135,14 @@ function dotnet {
         Write-Output 'PASS 71 plan occurrence source and exact wire assertions'
         return
     }
+    if($a[0] -eq 'run' -and 'tests/PlanImportIntegrityCheck' -in $a){
+        $count=96
+        if($global:__ReleaseIntegritySmoke.failureMode -eq 'import-short'){$count=90}
+        if($global:__ReleaseIntegritySmoke.failureMode -eq 'import-summary-only'){Write-Output 'RESULT 96 passed / 0 failed';return}
+        foreach($i in (1..$count)){Write-Output "PASS synthetic $i"}
+        Write-Output "RESULT $count passed / 0 failed"
+        return
+    }
     if($a[0] -eq 'run' -and $global:__ReleaseIntegritySmoke.plugin -eq 'BMR' -and 'tests/VersionedJsonSchemaCheck' -in $a){
         if($global:__ReleaseIntegritySmoke.failureMode -eq 'schema-failed'){$global:LASTEXITCODE=7;return}
         if($global:__ReleaseIntegritySmoke.failureMode -eq 'schema-skipped'){Write-Output 'SKIP: two Windows mandatory file-sharing publication checks';Write-Output '119/119 assertions passed';return}
@@ -220,6 +228,12 @@ function python {
         Write-Output 'PROFILE_SOURCE_GENERATION 5 source files; 1 generated binding'
         return
     }
+    if('tests/PlanImportIntegrityCheck/extract.py' -in $a){
+        if($global:__ReleaseIntegritySmoke.failureMode -eq 'import-wiring-skipped'){Write-Output 'SKIP stale extraction';return}
+        Write-Output 'PASS exact production enum and strategy value slices'
+        Write-Output 'RESULT 1 passed / 0 failed'
+        return
+    }
     $ri=[Array]::IndexOf($a,'--report');$si=[Array]::IndexOf($a,'--source-commit')
     if($ri -ge 0 -and $si -ge 0){
         $sha=$a[$si+1]
@@ -296,6 +310,9 @@ function Run-Entrypoint {
        'profile-generator-skipped'='EncounterProfileSourceCheck missing complete binding evidence'
        'profile-wrong-hash'='EncounterProfileSourceCheck source binding digest mismatch'
 
+       'import-short'='Gate PlanImportIntegrityCheck missing complete exact source evidence'
+       'import-summary-only'='Gate PlanImportIntegrityCheck missing complete exact source evidence'
+       'import-wiring-skipped'='Gate PlanImportIntegrityWiring missing complete exact source evidence'
     }
     if(!$ShouldPass){Assert-Smoke "$Plugin $Case exact rejection reason" ($observedError.Contains($expectedErrors[$Case]))}
     $manifest=Join-Path $ev 'release-manifest.json'
@@ -320,9 +337,9 @@ function Run-Entrypoint {
         if($Plugin -eq 'RSR'){
             Assert-Smoke 'RSR complete gate inventory' ($m.gates.Count -eq 38 -and @($script:toolCalls|Where-Object {$_ -like '*--source-commit*'}).Count -eq 3)
         }else{
-            $requiredNames=@('EncounterDecisionCheck','test-copy-hash','data-profile','VersionedJsonSchemaCheck','ForsakenMarkerSourceCheck','ForsakenOrderSourceCheck','EncounterProfileSourceCheck','PlanOccurrenceObservationCheck')
+            $requiredNames=@('EncounterDecisionCheck','test-copy-hash','data-profile','VersionedJsonSchemaCheck','ForsakenMarkerSourceCheck','ForsakenOrderSourceCheck','EncounterProfileSourceCheck','PlanOccurrenceObservationCheck','PlanImportIntegrityWiring','PlanImportIntegrityCheck')
             $actualNames=@($m.gates|ForEach-Object {$_.name})
-            Assert-Smoke "BMR explicit $Profile and exact eight-gate inventory" ($m.profile -ceq $Profile -and $actualNames.Count -eq 8 -and (($actualNames -join '|') -ceq ($requiredNames -join '|')))
+            Assert-Smoke "BMR explicit $Profile and exact ten-gate inventory" ($m.profile -ceq $Profile -and $actualNames.Count -eq 10 -and (($actualNames -join '|') -ceq ($requiredNames -join '|')))
             $o=@($m.gates|Where-Object {$_.name -ceq 'ForsakenOrderSourceCheck'})
             Assert-Smoke 'BMR exact Forsaken order source fixture receipt' ($o.Count -eq 1 -and $o[0].profile -ceq 'offline-source-fixture' -and $o[0].assertions -eq 99 -and $o[0].historicalFrames -eq 72 -and $o[0].corpusSha256 -match '^[A-F0-9]{64}$')
             Assert-Smoke 'BMR exact held-out observed-boundary receipt' ($o.Count -eq 1 -and $o[0].lateBoundaryAssertions -eq 80 -and $o[0].lateObservedWaves -eq 4 -and $o[0].lateFixtureSha256 -match '^[A-F0-9]{64}$')
@@ -332,6 +349,7 @@ function Run-Entrypoint {
             $p=@($m.gates|Where-Object {$_.name -ceq 'EncounterProfileSourceCheck'})
             Assert-Smoke 'BMR exact profile source fixture receipt' ($p.Count -eq 1 -and $p[0].profile -ceq 'offline-source-fixture' -and $p[0].assertions -eq 15 -and $p[0].generatedBindingSha256 -match '^[A-F0-9]{64}$')
 
+            Assert-Smoke 'BMR exact clipboard import source fixture receipts' (@($m.gates|Where-Object {$_.name -ceq 'PlanImportIntegrityCheck' -and $_.expectedChecks -eq 96}).Count -eq 1 -and @($m.gates|Where-Object {$_.name -ceq 'PlanImportIntegrityWiring' -and $_.expectedChecks -eq 1}).Count -eq 1)
         }
     }
 }
@@ -444,6 +462,9 @@ try{
         Run-Entrypoint 'occurrence-skipped' $false
         Run-Entrypoint 'occurrence-short' $false
         Run-Entrypoint 'occurrence-duplicate' $false
+        Run-Entrypoint 'import-short' $false
+        Run-Entrypoint 'import-summary-only' $false
+        Run-Entrypoint 'import-wiring-skipped' $false
         Run-Entrypoint 'missing-data' $false 'actual-game-data'
         $sq=(New-Item -ItemType Directory -Force -Path "$testRoot/fake-sqpack").FullName
         $null=New-Item -ItemType Directory -Force -Path "$sq/ffxiv"
