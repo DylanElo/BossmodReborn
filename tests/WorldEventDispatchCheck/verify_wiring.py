@@ -19,6 +19,8 @@ contains('BossMod/Plugin/FrameUpdate.cs','broadcast.ReleaseHeldInputs();')
 assert '.Sum(' not in src('BossMod/Game/WorldEventDispatch.cs')
 contains('BossMod/Game/Camera.cs','ClearWorldPrimitives();','UpdateScreenRiskBorder(false, false, default, 0f);')
 contains('BossMod/Integrations/IPCProvider.cs','if (!_bossmod.WorldState.ObservationValid)','e.Name == "Disposed"','name == "Disposed"')
+contains('BossMod/Integrations/IPCProvider.cs','Interlocked.Exchange(ref _planAuthorityRevoked, 1) == 0','_sendPlanAuthorityRevocation?.Invoke();','if (name == "Plan.ActionsChanged")','return () => Enqueue(provider, name, provider.SendMessage);')
+contains('BossMod/Integrations/IPCProvider.Plans.cs','var actionsChanged = Event("Plan.ActionsChanged");','planner.PlannedActionsChanged += actionsChanged;')
 a=src('BossMod/Game/ActionManagerEx.cs')
 for name,hook in [('UpdateDetour','_updateHook'),('UseActionDetour','_useActionHook'),('UseActionLocationDetour','_useActionLocationHook'),('UseBozjaFromHolsterDirectorDetour','_useBozjaFromHolsterDirectorHook'),('UsePomanderDetour','_usePomanderHook'),('UseStoneDetour','_useStoneHook'),('ProcessPacketActionEffectDetour','_processPacketActionEffectHook'),('SetAutoAttackStateDetour','_setAutoAttackStateHook')]:
     start=a.index(' '+name+'(')

@@ -56,6 +56,7 @@ static class Service
     public static LoggerStub Logger=new();
     public static NotificationsStub? Notifications=new();
     public static FrameworkStub Framework=new();
+    public static GateFactoryStub PluginInterface=new();
 }
 class Countable {public int Calls; public void Update()=>++Calls; public void Clear()=>++Calls; public void Execute()=>++Calls;}
 class Camera : Countable
@@ -104,17 +105,39 @@ class CallContext
 }
 class SourcePluginStub { public string? InternalName; }
 interface ICallGateProvider { CallContext? GetContext(); int SubscriptionCount {get;} }
-class GateStub : ICallGateProvider { public CallContext? GetContext()=>null; public int SubscriptionCount=>1; }
+class GateStub : ICallGateProvider
+{
+    public CallContext? GetContext()=>null;
+    public int SubscriptionCount=>Receiver==null?0:1;
+    public Action? Receiver=()=>{};
+    public void SendMessage()=>Receiver?.Invoke();
+}
+class GateFactoryStub
+{
+    private readonly Dictionary<string,GateStub> _gates=new();
+    public GateStub GetIpcProvider<T>(string name)
+    {
+        if(!_gates.TryGetValue(name,out var gate)) _gates.Add(name,gate=new());
+        return gate;
+    }
+}
 class BossStub(WorldState w) { public WorldState WorldState=>w; }
 partial class IPCProvider
 {
     private const string UnknownCaller="unknown", Prefix="test";
     private readonly BossStub _bossmod;
     private string _caller=UnknownCaller;
+    private Action? _sendPlanAuthorityRevocation;
+    private int _planAuthorityRevoked;
     private readonly ConcurrentQueue<(string Name, Action Send)> _events=[];
     public IPCProvider(WorldState w)=>_bossmod=new(w);
     public T Request<T>(Func<T> f)=>Invoke(new GateStub(),f);
     public void Queue(string name, Action send)=>Enqueue(new GateStub(),name,send);
+    public Action BindEvent(string name,Action action)
+    {
+        Service.PluginInterface.GetIpcProvider<object>(Prefix+name).Receiver=action;
+        return Event(name);
+    }
 }
 }
 namespace Dalamud.Interface.ImGuiNotification

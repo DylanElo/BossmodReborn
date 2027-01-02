@@ -120,6 +120,20 @@ partial class IPCProvider {
     }
     public void SendEvents()
     {
+        // Unlike ordinary queued observations, this notification publishes no
+        // world data: it expressly revokes authority to use a cached plan.
+        // Attempt exactly once per poisoned world/IPC provider, even if no
+        // normal events are queued. Never replay ambiguous subscriber fanout.
+        if (!_bossmod.WorldState.ObservationValid && Interlocked.Exchange(ref _planAuthorityRevoked, 1) == 0)
+        {
+            try { _sendPlanAuthorityRevocation?.Invoke(); }
+            catch (Exception ex)
+            {
+                try { Service.Logger.Error(ex, "[IPC] Could not notify all subscribers of plan-authority revocation"); }
+                catch (Exception) { } // continue suppressing ordinary observations even if diagnostics fail
+            }
+        }
+
         if (_events.IsEmpty)
         {
             return;
@@ -145,5 +159,20 @@ partial class IPCProvider {
         {
             _events.Enqueue((name, send));
         }
+    }
+    private Action Event(string name)
+    {
+        var provider = Service.PluginInterface.GetIpcProvider<object>(Prefix + name);
+        if (name == "Plan.ActionsChanged")
+        {
+            // Preserve the existing event ABI. Healthy plan changes still use
+            // the queued path; invalidation uses only this state-free callback.
+            _sendPlanAuthorityRevocation = () =>
+            {
+                if (provider.SubscriptionCount > 0)
+                    provider.SendMessage();
+            };
+        }
+        return () => Enqueue(provider, name, provider.SendMessage);
     }
 }

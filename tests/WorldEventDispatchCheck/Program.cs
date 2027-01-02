@@ -199,6 +199,44 @@ static class Program
             nativeAdapter.ReleaseHeldInputs(final:true);
             Check(true,"actual Broadcast adapter links and empty disabled/teardown path does not call native functions");
         }
+        {
+            var assertions = new List<(bool,string)>();
+            void Record(bool condition,string label)=>assertions.Add((condition,label));
+            var w=new WorldState();
+            var ipc=new IPCProvider(w);
+            int changed=0, ordinary=0;
+            var change=ipc.BindEvent("Plan.ActionsChanged",()=>++changed);
+            var data=ipc.BindEvent("TimelineChanged",()=>++ordinary);
+            ipc.SendEvents();
+            Record(changed==0&&ordinary==0,"healthy idle IPC sends no synthetic invalidation");
+            change(); data(); ipc.SendEvents();
+            Record(changed==1&&ordinary==1,"healthy queued change and ordinary event delivered unchanged");
+            w.InvalidateObservation(); // no queued events at invalidation
+            ipc.SendEvents();
+            Record(changed==2&&ordinary==1,"poisoned observation sends one authority revocation even with empty event queue");
+            change(); data(); ipc.SendEvents(); ipc.SendEvents();
+            Record(changed==2&&ordinary==1,"poisoned queue stays suppressed, revocation never repeated");
+            var w2=new WorldState(); var ipc2=new IPCProvider(w2);
+            int delivered=0;
+            var queued=ipc2.BindEvent("Plan.ActionsChanged",()=>++delivered);
+            queued();queued();w2.InvalidateObservation();ipc2.SendEvents();
+            Record(delivered==1,"multiple queued healthy plan changes discarded, exactly one revocation sent");
+            var w3=new WorldState();var ipc3=new IPCProvider(w3);
+            int attempts=0, disposed=0;
+            ipc3.BindEvent("Plan.ActionsChanged",()=>{++attempts;throw new InvalidOperationException("subscriber fault");});
+            w3.InvalidateObservation();ipc3.Queue("Disposed",()=>++disposed);
+            Service.Logger.Throw=true;
+            try {ipc3.SendEvents();ipc3.SendEvents();}
+            finally {Service.Logger.Throw=false;}
+            Record(attempts==1&&disposed==1,"subscriber and logger failures never repeat revocation or block disposal");
+            int failures=0;
+            foreach(var (ok,label) in assertions)
+            {
+                if(ok) Check(true,label);
+                else {Console.WriteLine("FAIL "+label);++failures;}
+            }
+            if(failures!=0) Environment.Exit(1);
+        }
         Console.WriteLine($"RESULT {passed} passing assertions; production dispatcher/Event linked, WorldState/Sync/Frame/IPC slices exact; native hooks not executed");
     }
 }
