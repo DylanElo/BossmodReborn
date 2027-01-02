@@ -21,6 +21,11 @@ jobs:
         with:
           dotnet-version: '10.0.404'
 
+      - name: Set up Python for source-linked phase checks
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
       - name: Verify release evidence helpers
         shell: pwsh
         run: |
