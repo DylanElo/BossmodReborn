@@ -56,6 +56,7 @@ internal static partial class EncounterChecks
             });
             constructionLogs.Clear();
         }
+        CheckSemanticGraphInventory();
         RunGroup("required decision coverage", () =>
         {
             foreach (var method in new[] { nameof(CheckM11), nameof(CheckM12), nameof(CheckDMU), nameof(CheckSavageNavigation),
