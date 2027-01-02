@@ -22,6 +22,14 @@ function dotnet {
     $a=@($args); $global:__ReleaseIntegritySmoke.toolCalls.Add("dotnet $($a -join ' ')")
     $global:LASTEXITCODE=0
     if($a[0] -eq '--version'){return '10.0.404'}
+    if($a[0] -eq 'run' -and $global:__ReleaseIntegritySmoke.plugin -eq 'BMR' -and 'tests/VersionedJsonSchemaCheck' -in $a){
+        if($global:__ReleaseIntegritySmoke.failureMode -eq 'schema-failed'){$global:LASTEXITCODE=7;return}
+        if($global:__ReleaseIntegritySmoke.failureMode -eq 'schema-skipped'){Write-Output 'SKIP: two Windows mandatory file-sharing publication checks';Write-Output '119/119 assertions passed';return}
+        Write-Output 'Checked existing file locked against replacement'
+        Write-Output 'Checked legacy file locked after backup publication'
+        Write-Output '131/131 assertions passed'
+        return
+    }
     if($a[0] -eq 'run' -and $global:__ReleaseIntegritySmoke.plugin -eq 'BMR'){
         $bmrArg=@($a | Where-Object {$_ -like '-p:BmrDll=*'})
         if($bmrArg.Count -ne 1){throw 'Expected concrete tested BMR DLL arg'}
@@ -87,6 +95,8 @@ function Run-Entrypoint {
        'stale-copy'='The test loaded a different DLL'
        'missing-data'='Actual game-data profile requires explicit sqpack'
        'profile-mismatch'='Encounter data profile mismatched'
+       'schema-failed'='VersionedJsonSchemaCheck failed'
+       'schema-skipped'='VersionedJsonSchemaCheck missing complete Windows file-sharing evidence'
     }
     if(!$ShouldPass){Assert-Smoke "$Plugin $Case exact rejection reason" ($observedError.Contains($expectedErrors[$Case]))}
     $manifest=Join-Path $ev 'release-manifest.json'
@@ -111,7 +121,7 @@ function Run-Entrypoint {
         if($Plugin -eq 'RSR'){
             Assert-Smoke 'RSR complete gate inventory' ($m.gates.Count -eq 38 -and @($script:toolCalls|Where-Object {$_ -like '*--source-commit*'}).Count -eq 3)
         }else{
-            Assert-Smoke "BMR explicit $Profile and exact copy gate" ($m.profile -ceq $Profile -and $m.gates.Count -eq 3)
+            Assert-Smoke "BMR explicit $Profile and exact copy gate" ($m.profile -ceq $Profile -and $m.gates.Count -eq 4 -and @($m.gates|Where-Object {$_.name -ceq 'VersionedJsonSchemaCheck'}).Count -eq 1)
         }
     }
 }
@@ -156,6 +166,8 @@ try{
     }else{
         Run-Entrypoint 'intact' $true
         Run-Entrypoint 'stale-copy' $false
+        Run-Entrypoint 'schema-failed' $false
+        Run-Entrypoint 'schema-skipped' $false
         Run-Entrypoint 'missing-data' $false 'actual-game-data'
         $sq=(New-Item -ItemType Directory -Force -Path "$testRoot/fake-sqpack").FullName
         $null=New-Item -ItemType Directory -Force -Path "$sq/ffxiv"
