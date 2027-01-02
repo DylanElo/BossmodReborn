@@ -1,0 +1,15 @@
+PASS initial live rear maps correctly
+PASS event flank maps immediately
+PASS missed event reconciles at bounded interval
+PASS same frame repeated calls do not poll repeatedly
+PASS late provider after constructor subscribe failure
+PASS provider loss clears stale rear before next interval
+PASS provider reappears with flank without event
+PASS failed poll clears stale rear
+PASS real None clears guidance
+PASS invalid enum is Any
+PASS front mapping stable
+PASS nonloaded plugin does not retain stale guidance
+PASS continuous frame reads are limited to ten polls per second
+PASS old event cannot restore guidance while provider is unavailable
+PASS recover from transient poll exception without event

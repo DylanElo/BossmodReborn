@@ -52,6 +52,36 @@ public sealed class RotationSolverRebornModule : IDisposable
     private long _nextInstalledCheckMs;
     private bool _isAutorotationActive;
     private long _nextAutorotationCheckMs;
+    private long _nextPositionalCheckMs;
+
+    // Events are the fast path, but developer-plugin reloads and late starts may
+    // invalidate a subscription. Reconcile against the current provider at 10 Hz.
+    public Positional ReadDesiredPositional(bool rsrInstalled)
+    {
+        try
+        {
+            if (!rsrInstalled || !_getDesiredPositional.HasFunction)
+            {
+                DesiredPositional = Positional.Any;
+                _nextPositionalCheckMs = 0;
+                return Positional.Any;
+            }
+
+            var now = Environment.TickCount64;
+            if (now >= _nextPositionalCheckMs)
+            {
+                _nextPositionalCheckMs = now + 100;
+                DesiredPositional = GetDesiredPositional();
+            }
+            return DesiredPositional;
+        }
+        catch
+        {
+            DesiredPositional = Positional.Any;
+            _nextPositionalCheckMs = 0;
+            return Positional.Any;
+        }
+    }
 
     public bool IsInstalled
     {

@@ -13,7 +13,7 @@ $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $dir=(Resolve-Path -LiteralPath $BuildDirectory).Path
 $dll=Join-Path $dir 'BossModReborn.dll'
 $dalamudDir=Join-Path $env:APPDATA 'XIVLauncher/addon/Hooks/dev'
-$required=@('EncounterDecisionCheck','test-copy-hash','data-profile','VersionedJsonSchemaCheck','ForsakenMarkerSourceCheck','ForsakenOrderSourceCheck','EncounterProfileSourceCheck','PlanOccurrenceObservationCheck','PlanImportIntegrityWiring','PlanImportIntegrityCheck')
+$required=@('EncounterDecisionCheck','test-copy-hash','data-profile','VersionedJsonSchemaCheck','ForsakenMarkerSourceCheck','ForsakenOrderSourceCheck','EncounterProfileSourceCheck','PlanOccurrenceObservationCheck','PlanImportIntegrityWiring','PlanImportIntegrityCheck','RsrPositionalBinding','RsrPositionalRecoveryCheck')
 $mandatory=@('BossModReborn.dll','BossModReborn.json','BossModReborn.pdb','RebornMaterial.dll')
 # Preserve existing release payload allowlist; fail if a required file is absent.
 $names=@(Get-ChildItem -LiteralPath $dir -File |
@@ -88,9 +88,12 @@ try{
         # not merely an exit-zero transcript or an old abbreviated suite.
         foreach($suite in @(
             @{name='PlanImportIntegrityWiring';count=1;cmd='python';args=@('tests/PlanImportIntegrityCheck/extract.py','--check')},
-            @{name='PlanImportIntegrityCheck';count=96;cmd='dotnet';args=@('run','--project','tests/PlanImportIntegrityCheck','-c','Release')}
+            @{name='PlanImportIntegrityCheck';count=96;cmd='dotnet';args=@('run','--project','tests/PlanImportIntegrityCheck','-c','Release')},
+            @{name='RsrPositionalBinding';count=1;cmd='python';args=@('tests/RsrPositionalRecoveryCheck/extract.py')},
+            @{name='RsrPositionalRecoveryCheck';count=15;cmd='dotnet';args=@('run','--project','tests/RsrPositionalRecoveryCheck','-c','Release')}
         )){
             $log=Join-Path $evidence ($suite.name+'.log')
+            $null=New-Item -ItemType File -Path $log -ErrorAction Stop
             $argsForSuite=$suite.args
             & $suite.cmd @argsForSuite 2>&1 | Tee-Object -FilePath $log
             $processCode=$LASTEXITCODE
@@ -99,6 +102,17 @@ try{
                 @($lines|Where-Object {$_ -match '^PASS '}).Count -eq $suite.count -and
                 @($lines|Where-Object {$_ -ceq "RESULT $($suite.count) passed / 0 failed"}).Count -eq 1 -and
                 @($lines|Where-Object {$_ -match '^(FAIL|SKIP)'}).Count -eq 0
+            if($suite.name -ceq 'RsrPositionalBinding'){
+                foreach($path in 'BossMod/Encounters/AIHintsBuilder.cs','BossMod/Integrations/RSR.cs'){
+                    $hash=(Get-ReleaseFileRecord (Join-Path $root $path)).sha256.ToLowerInvariant()
+                    $complete=$complete -and @($lines|Where-Object {$_ -ceq "POSITIONAL_SOURCE $hash $path"}).Count -eq 1
+                }
+            }
+            if($suite.name -ceq 'RsrPositionalRecoveryCheck'){
+                $cases=@(Get-Content -LiteralPath (Join-Path $root 'tests/RsrPositionalRecoveryCheck/ExpectedCases.txt'))
+                $actual=@($lines|Where-Object {$_ -clike 'PASS *'})
+                $complete=$complete -and $cases.Count -eq 15 -and @($cases|Select-Object -Unique).Count -eq 15 -and ($actual -join "`n") -ceq ($cases -join "`n")
+            }
             $code=if($complete){0}elseif($processCode -ne 0){$processCode}else{1}
             $results.Add([ordered]@{name=$suite.name;exitCode=$code;processExitCode=$processCode;expectedChecks=$suite.count;log=(Get-ReleaseFileRecord $log)})
             if(!$complete){throw "Gate $($suite.name) missing complete exact source evidence"}

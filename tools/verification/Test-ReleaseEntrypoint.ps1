@@ -135,6 +135,16 @@ function dotnet {
         Write-Output 'PASS 71 plan occurrence source and exact wire assertions'
         return
     }
+    if($a[0] -eq 'run' -and 'tests/RsrPositionalRecoveryCheck' -in $a){
+        $mode=$global:__ReleaseIntegritySmoke.failureMode
+        $cases=@(Get-Content -LiteralPath "$($global:__ReleaseIntegritySmoke.repo)/tests/RsrPositionalRecoveryCheck/ExpectedCases.txt")
+        if($mode -eq 'positional-failed'){$global:LASTEXITCODE=7;return}
+        if($mode -eq 'positional-short'){$cases=$cases[0..13]}
+        if($mode -eq 'positional-duplicate'){$cases[-1]=$cases[0]}
+        foreach($case in $cases){Write-Output $case}
+        Write-Output 'RESULT 15 passed / 0 failed'
+        return
+    }
     if($a[0] -eq 'run' -and 'tests/PlanImportIntegrityCheck' -in $a){
         $count=96
         if($global:__ReleaseIntegritySmoke.failureMode -eq 'import-short'){$count=90}
@@ -228,6 +238,18 @@ function python {
         Write-Output 'PROFILE_SOURCE_GENERATION 5 source files; 1 generated binding'
         return
     }
+    if('tests/RsrPositionalRecoveryCheck/extract.py' -in $a){
+        $mode=$global:__ReleaseIntegritySmoke.failureMode
+        $fake=$global:__ReleaseIntegritySmoke.repo
+        foreach($path in 'BossMod/Encounters/AIHintsBuilder.cs','BossMod/Integrations/RSR.cs'){
+            $digest=(Get-ReleaseFileRecord (Join-Path $fake $path)).sha256.ToLowerInvariant()
+            if($mode -eq 'positional-stale-binding'){$digest='0'*64}
+            Write-Output "POSITIONAL_SOURCE $digest $path"
+        }
+        Write-Output 'PASS exact positional consumer and linked RSR source'
+        Write-Output 'RESULT 1 passed / 0 failed'
+        return
+    }
     if('tests/PlanImportIntegrityCheck/extract.py' -in $a){
         if($global:__ReleaseIntegritySmoke.failureMode -eq 'import-wiring-skipped'){Write-Output 'SKIP stale extraction';return}
         Write-Output 'PASS exact production enum and strategy value slices'
@@ -310,6 +332,10 @@ function Run-Entrypoint {
        'profile-generator-skipped'='EncounterProfileSourceCheck missing complete binding evidence'
        'profile-wrong-hash'='EncounterProfileSourceCheck source binding digest mismatch'
 
+       'positional-failed'='Gate RsrPositionalRecoveryCheck missing complete exact source evidence'
+       'positional-short'='Gate RsrPositionalRecoveryCheck missing complete exact source evidence'
+       'positional-duplicate'='Gate RsrPositionalRecoveryCheck missing complete exact source evidence'
+       'positional-stale-binding'='Gate RsrPositionalBinding missing complete exact source evidence'
        'import-short'='Gate PlanImportIntegrityCheck missing complete exact source evidence'
        'import-summary-only'='Gate PlanImportIntegrityCheck missing complete exact source evidence'
        'import-wiring-skipped'='Gate PlanImportIntegrityWiring missing complete exact source evidence'
@@ -337,9 +363,9 @@ function Run-Entrypoint {
         if($Plugin -eq 'RSR'){
             Assert-Smoke 'RSR complete gate inventory' ($m.gates.Count -eq 38 -and @($script:toolCalls|Where-Object {$_ -like '*--source-commit*'}).Count -eq 3)
         }else{
-            $requiredNames=@('EncounterDecisionCheck','test-copy-hash','data-profile','VersionedJsonSchemaCheck','ForsakenMarkerSourceCheck','ForsakenOrderSourceCheck','EncounterProfileSourceCheck','PlanOccurrenceObservationCheck','PlanImportIntegrityWiring','PlanImportIntegrityCheck')
+            $requiredNames=@('EncounterDecisionCheck','test-copy-hash','data-profile','VersionedJsonSchemaCheck','ForsakenMarkerSourceCheck','ForsakenOrderSourceCheck','EncounterProfileSourceCheck','PlanOccurrenceObservationCheck','PlanImportIntegrityWiring','PlanImportIntegrityCheck','RsrPositionalBinding','RsrPositionalRecoveryCheck')
             $actualNames=@($m.gates|ForEach-Object {$_.name})
-            Assert-Smoke "BMR explicit $Profile and exact ten-gate inventory" ($m.profile -ceq $Profile -and $actualNames.Count -eq 10 -and (($actualNames -join '|') -ceq ($requiredNames -join '|')))
+            Assert-Smoke "BMR explicit $Profile and exact twelve-gate inventory" ($m.profile -ceq $Profile -and $actualNames.Count -eq 12 -and (($actualNames -join '|') -ceq ($requiredNames -join '|')))
             $o=@($m.gates|Where-Object {$_.name -ceq 'ForsakenOrderSourceCheck'})
             Assert-Smoke 'BMR exact Forsaken order source fixture receipt' ($o.Count -eq 1 -and $o[0].profile -ceq 'offline-source-fixture' -and $o[0].assertions -eq 99 -and $o[0].historicalFrames -eq 72 -and $o[0].corpusSha256 -match '^[A-F0-9]{64}$')
             Assert-Smoke 'BMR exact held-out observed-boundary receipt' ($o.Count -eq 1 -and $o[0].lateBoundaryAssertions -eq 80 -and $o[0].lateObservedWaves -eq 4 -and $o[0].lateFixtureSha256 -match '^[A-F0-9]{64}$')
@@ -391,6 +417,13 @@ try{
         Copy-Item -LiteralPath "$PSScriptRoot/Invoke-PlanOccurrenceSourceGate.ps1" -Destination $tools
         $null=New-Item -ItemType Directory -Force -Path "$repo/tests/PlanOccurrenceObservationCheck"
         Copy-Item -LiteralPath "$PSScriptRoot/../../tests/PlanOccurrenceObservationCheck/ExpectedCases.txt" -Destination "$repo/tests/PlanOccurrenceObservationCheck"
+        $null=New-Item -ItemType Directory -Force -Path "$repo/tests/RsrPositionalRecoveryCheck"
+        Copy-Item -LiteralPath "$PSScriptRoot/../../tests/RsrPositionalRecoveryCheck/ExpectedCases.txt" -Destination "$repo/tests/RsrPositionalRecoveryCheck"
+        foreach($sourcePath in 'BossMod/Encounters/AIHintsBuilder.cs','BossMod/Integrations/RSR.cs'){
+            $source=Join-Path $repo $sourcePath
+            $null=New-Item -ItemType Directory -Force -Path (Split-Path -Parent $source)
+            [IO.File]::WriteAllText($source,"synthetic $sourcePath")
+        }
         foreach($sourcePath in @('BossMod/Modules/Dawntrail/Ultimate/DMU/DMUConfig.cs','BossMod/Config/PartyRolesConfig.cs','tests/EncounterDecisionCheck/EncounterChecks.cs','tests/EncounterDecisionCheck/DMUNavigationChecks.cs','tests/EncounterDecisionCheck/EncounterProfileScope.cs')){
             $source=Join-Path $repo $sourcePath
             $null=New-Item -ItemType Directory -Force -Path (Split-Path -Parent $source)
@@ -462,6 +495,10 @@ try{
         Run-Entrypoint 'occurrence-skipped' $false
         Run-Entrypoint 'occurrence-short' $false
         Run-Entrypoint 'occurrence-duplicate' $false
+        Run-Entrypoint 'positional-failed' $false
+        Run-Entrypoint 'positional-short' $false
+        Run-Entrypoint 'positional-duplicate' $false
+        Run-Entrypoint 'positional-stale-binding' $false
         Run-Entrypoint 'import-short' $false
         Run-Entrypoint 'import-summary-only' $false
         Run-Entrypoint 'import-wiring-skipped' $false
