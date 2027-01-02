@@ -12,3 +12,11 @@ Use exact SDK 10.0.404 (tracked global.json, known installed and available). Res
     ./tools/verification/Invoke-EncounterReleaseChecks.ps1 -BuildDirectory BossMod/bin/Release -DalamudArchive <same archive used for SDK> -EvidenceDirectory <different new empty dir> -DataProfile actual-game-data -Sqpack <explicit valid sqpack directory>
 
 No-game-data always uses a deliberately absent sentinel directory and verifies the real test log declares fallback. Actual-game-data requires the explicit ffxiv/000000.win32.index to exist and rejects a no-data log; the real test uses Lumina loader and reports the test copy SHA. This indicates the test profile used, not proof every assertion reads game sheets. CI registry test and tag Publish intentionally run no-game-data, clearly labeled; actual-data and copied real plan migration remain separate local paired release gates, not satisfied from CI alone. User-specific data stays local. Record source commit/tree, toolchain and locks, archive SHA/pin status, built file SHA, exact test-copy/log/group result, selected profile and package SHA. Last publication check compares current tag/source/profile and staged ZIP/gate receipts. This prevents accidental byte or profile drift, not malicious CI signing or loaded-runtime attestation. If upstream migration fixes alter base, rebase then rerun all gates; do not change historical fixtures to green.
+
+The DMU W8 marker source fixture is an additional mandatory named gate,
+not a replacement for EncounterDecisionCheck or Windows schema checks.
+It binds actual assignment methods and BitMask code, checks 384 unique
+synthetic scenarios / 28,800 assertions / 4,608 invalid crossed-kind
+permutations, and preserves the frozen W1–7 source prefix. It records
+source/binding hashes and exact result receipts. Native CI and captured
+real W8/Splatoon agreement are separate, outstanding evidence.

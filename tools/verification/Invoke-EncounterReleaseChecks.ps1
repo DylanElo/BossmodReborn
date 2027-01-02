@@ -13,7 +13,7 @@ $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $dir=(Resolve-Path -LiteralPath $BuildDirectory).Path
 $dll=Join-Path $dir 'BossModReborn.dll'
 $dalamudDir=Join-Path $env:APPDATA 'XIVLauncher/addon/Hooks/dev'
-$required=@('EncounterDecisionCheck','test-copy-hash','data-profile','VersionedJsonSchemaCheck')
+$required=@('EncounterDecisionCheck','test-copy-hash','data-profile','VersionedJsonSchemaCheck','ForsakenMarkerSourceCheck')
 $mandatory=@('BossModReborn.dll','BossModReborn.json','BossModReborn.pdb','RebornMaterial.dll')
 # Preserve existing release payload allowlist; fail if a required file is absent.
 $names=@(Get-ChildItem -LiteralPath $dir -File |
@@ -80,6 +80,7 @@ try{
            @($schemaLines|Where-Object {$_ -like 'SKIP:*'}).Count -ne 0){
             throw 'VersionedJsonSchemaCheck missing complete Windows file-sharing evidence'
         }
+        $results.Add((& "$PSScriptRoot/Invoke-ForsakenMarkerSourceGate.ps1" -RepoRoot $root -EvidenceDirectory $evidence))
         $gate=New-ReleaseGateResult $snapshot $required ($results.ToArray())
         Write-ReleaseJson $gateReceipt $gate
         Assert-ReleaseFileSnapshot $dir @($snapshot.files)

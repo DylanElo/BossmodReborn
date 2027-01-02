@@ -68,6 +68,14 @@ internal static partial class EncounterChecks
                     shape.Update();
                     if (wave == 8)
                     {
+                        // Both priority and south-adjust must reject crossed marker kinds before accepting valid marks.
+                        f.World.Execute(new WaymarkState.OpSignChange(Sign.Bind1, f.World.Party[healer]!.InstanceID));
+                        f.World.Execute(new WaymarkState.OpSignChange(Sign.Ignore1, f.World.Party[melee]!.InstanceID));
+                        f.World.Execute(new WaymarkState.OpSignChange(Sign.Bind2, f.World.Party[ranged]!.InstanceID));
+                        f.World.Execute(new WaymarkState.OpSignChange(Sign.Ignore2, f.World.Party[tank]!.InstanceID));
+                        shape.Update();
+                        Check(Read<BitMask>(shape, "swSoakers").None() && Read<BitMask>(shape, "seSoakers").None(),
+                            $"DMU Forsaken synthetic wave 8 ({(south ? "south-adjust" : "priority")}): reject crossed kinds");
                         f.World.Execute(new WaymarkState.OpSignChange(Sign.Ignore1, f.World.Party[healer]!.InstanceID));
                         f.World.Execute(new WaymarkState.OpSignChange(Sign.Bind1, f.World.Party[melee]!.InstanceID));
                         f.World.Execute(new WaymarkState.OpSignChange(Sign.Bind2, f.World.Party[tank]!.InstanceID));

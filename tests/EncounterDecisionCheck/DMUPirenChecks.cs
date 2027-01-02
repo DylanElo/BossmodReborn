@@ -130,6 +130,13 @@ internal static partial class EncounterChecks
                 f.World.Execute(new WaymarkState.OpSignChange(Sign.Ignore2, f.World.Party[melee]!.InstanceID));
                 shapes.Update();
                 Check(Read<BitMask>(shapes, "swSoakers").None() && Read<BitMask>(shapes, "seSoakers").None(), "DMU Piren tower 8: two spreads or two cones on one side show no spots");
+                // Both sides contain one cone and one spread, but every bind/stop kind is wrong.
+                f.World.Execute(new WaymarkState.OpSignChange(Sign.Bind1, f.World.Party[healer]!.InstanceID));
+                f.World.Execute(new WaymarkState.OpSignChange(Sign.Ignore1, f.World.Party[melee]!.InstanceID));
+                f.World.Execute(new WaymarkState.OpSignChange(Sign.Bind2, f.World.Party[ranged]!.InstanceID));
+                f.World.Execute(new WaymarkState.OpSignChange(Sign.Ignore2, f.World.Party[tank]!.InstanceID));
+                shapes.Update();
+                Check(Read<BitMask>(shapes, "swSoakers").None() && Read<BitMask>(shapes, "seSoakers").None(), "DMU Piren tower 8: crossed marker kinds show no spots even with mixed shapes");
                 f.World.Execute(new WaymarkState.OpSignChange(Sign.Ignore1, f.World.Party[healer]!.InstanceID));
                 f.World.Execute(new WaymarkState.OpSignChange(Sign.Bind1, f.World.Party[melee]!.InstanceID));
                 f.World.Execute(new WaymarkState.OpSignChange(Sign.Bind2, f.World.Party[tank]!.InstanceID));
