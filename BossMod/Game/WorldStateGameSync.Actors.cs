@@ -48,12 +48,8 @@ sealed partial class WorldStateGameSync
             }
         }
 
-        foreach (var (id, ops) in _actorOps)
-        {
-            Service.Log($"[WorldState] {ops.Count} actor events for unknown entity {id:X}");
-        }
-
-        _actorOps.Clear();
+        foreach (var (id, count) in _events.RemoveUnknownActors(id => _ws.Actors.Find(id) is not null))
+            Service.Log($"[WorldState] {count} actor events for unknown entity {id:X}");
     }
 
     private static unsafe GameObject* ValidObject(GameObjectManager* mgr, int index)
@@ -409,17 +405,6 @@ sealed partial class WorldStateGameSync
 
     private void DispatchActorEvents(ulong instanceID)
     {
-        var ops = _actorOps.GetValueOrDefault(instanceID);
-        if (ops == null)
-        {
-            return;
-        }
-
-        var count = ops.Count;
-        for (var i = 0; i < count; ++i)
-        {
-            _ws.Execute(ops[i]);
-        }
-        _actorOps.Remove(instanceID);
+        _events.DispatchActor(instanceID, _ws.Execute);
     }
 }

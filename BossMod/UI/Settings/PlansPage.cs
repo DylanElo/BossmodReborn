@@ -23,6 +23,12 @@ internal sealed class PlansPage(PlanDatabase db, WorldState ws, Func<BossModuleR
 
     public void Draw()
     {
+        if (db.RecoveryRequired)
+        {
+            M3Text.Draw(Loc.T(PlanDatabase.RecoveryWarning), M3TextStyle.Error, true);
+            return;
+        }
+
         var avail = ImGui.GetContentRegionAvail();
         var spacing = ImGui.GetStyle().ItemSpacing.X;
         var listWidth = MathF.Min(340f * M3.Scale, avail.X * 0.42f);
@@ -137,6 +143,11 @@ internal sealed class PlansPage(PlanDatabase db, WorldState ws, Func<BossModuleR
         ImGui.Dummy(new(0f, M3.Space2));
 
         DrawCreateRow(info);
+        if (db.RecoveryRequired)
+        {
+            M3Text.Draw(Loc.T(PlanDatabase.RecoveryWarning), M3TextStyle.Error, true);
+            return;
+        }
         ImGui.Dummy(new(0f, M3.Space2));
 
         var any = false;
@@ -151,10 +162,14 @@ internal sealed class PlansPage(PlanDatabase db, WorldState ws, Func<BossModuleR
             M3Widgets.SectionLabel(job.ToString());
             for (var i = 0; i < list.Plans.Count; ++i)
             {
-                if (DrawPlanRow(info, job, list, i))
+                var changed = DrawPlanRow(info, job, list, i);
+                if (db.RecoveryRequired)
                 {
-                    break;
+                    M3Text.Draw(Loc.T(PlanDatabase.RecoveryWarning), M3TextStyle.Error, true);
+                    return;
                 }
+                if (changed)
+                    break;
             }
         }
 
@@ -177,11 +192,15 @@ internal sealed class PlansPage(PlanDatabase db, WorldState ws, Func<BossModuleR
         if (M3Widgets.Button("##cdplans_starter", Loc.T("Starter plan"), M3ButtonStyle.Filled, FontAwesomeIcon.Magic, tooltip: Loc.T("Creates a plan with your job's mitigation already placed on raid-wides (and tank-busters for tanks)")))
         {
             CreatePlan(info, PlanFactory.Jobs[_newJob], true);
+            if (db.RecoveryRequired)
+                return;
         }
         ImGui.SameLine();
         if (M3Widgets.Button("##cdplans_new", Loc.T("Empty plan"), M3ButtonStyle.Tonal, FontAwesomeIcon.Plus, tooltip: Loc.T("Creates a plan with your job's utility tracks and no entries")))
         {
             CreatePlan(info, PlanFactory.Jobs[_newJob], false);
+            if (db.RecoveryRequired)
+                return;
         }
         ImGui.SameLine();
         if (M3Widgets.Button("##cdplans_import", Loc.T("Import"), M3ButtonStyle.Outlined, FontAwesomeIcon.Paste, tooltip: Loc.T("Imports a plan share string or plan JSON from the clipboard")))
@@ -198,7 +217,8 @@ internal sealed class PlansPage(PlanDatabase db, WorldState ws, Func<BossModuleR
         {
             added = PlanTemplates.AddStarterEntries(plan, tree);
         }
-        AddPlan(plan);
+        if (!AddPlan(plan))
+            return;
         UIPlanDatabaseEditor.StartPlanEditor(db, plan);
         if (starter)
         {
@@ -206,15 +226,13 @@ internal sealed class PlansPage(PlanDatabase db, WorldState ws, Func<BossModuleR
         }
     }
 
-    private void AddPlan(Plan plan)
+    private bool AddPlan(Plan plan)
     {
         var list = db.GetPlans(plan.Encounter, plan.Class);
-        db.ModifyPlan(null, plan);
-        if (list.SelectedIndex < 0)
-        {
-            list.SelectedIndex = list.Plans.IndexOf(plan);
-            db.ModifyManifest(plan.Encounter, plan.Class);
-        }
+        if (db.TryAddPlan(plan, select: list.SelectedIndex < 0) == PlanDatabase.PlanEditResult.Committed)
+            return true;
+        M3Snackbar.Show(Loc.T("Plan was not saved; recovery may be required"), severity: M3Severity.Error);
+        return false;
     }
 
     private void Import()
@@ -229,7 +247,8 @@ internal sealed class PlansPage(PlanDatabase db, WorldState ws, Func<BossModuleR
         {
             plan.Name = $"{plan.Name} (imported)";
         }
-        AddPlan(plan);
+        if (!AddPlan(plan))
+            return;
         _selected = plan.Encounter;
         M3Snackbar.Show(Loc.F("Imported '{0}' for {1}", plan.Name, plan.Class), severity: M3Severity.Success);
     }
@@ -241,8 +260,10 @@ internal sealed class PlansPage(PlanDatabase db, WorldState ws, Func<BossModuleR
         using var id = ImRaii.PushId(plan.Guid);
         if (M3Widgets.IconButton("##active", active ? FontAwesomeIcon.CheckCircle : FontAwesomeIcon.Circle, active ? Loc.T("Active plan; click to stop using it") : Loc.T("Use this plan for this fight"), tint: active ? M3.Scheme.Primary : null))
         {
-            list.SelectedIndex = active ? -1 : index;
-            db.ModifyManifest(info.ModuleType, job);
+            if (db.TrySelectPlan(info.ModuleType, job, active ? -1 : index) != PlanDatabase.PlanEditResult.Committed)
+                M3Snackbar.Show(Loc.T("Plan selection was not saved; recovery may be required"), severity: M3Severity.Error);
+            if (db.RecoveryRequired)
+                return true;
         }
 
         ImGui.SameLine();
@@ -262,8 +283,10 @@ internal sealed class PlansPage(PlanDatabase db, WorldState ws, Func<BossModuleR
         ImGui.SameLine();
         if (M3Widgets.IconButton("##dup", FontAwesomeIcon.Copy, Loc.T("Duplicate")))
         {
-            db.ModifyPlan(null, PlanFactory.Duplicate(plan, $"{plan.Name} (copy)"));
-            return true;
+            if (db.TryAddPlan(PlanFactory.Duplicate(plan, $"{plan.Name} (copy)"), select: false) == PlanDatabase.PlanEditResult.Committed)
+                return true;
+            M3Snackbar.Show(Loc.T("Plan copy was not saved; recovery may be required"), severity: M3Severity.Error);
+            return false;
         }
         ImGui.SameLine();
         if (M3Widgets.IconButton("##export", FontAwesomeIcon.ShareAlt, Loc.T("Copy a share string to the clipboard")))
@@ -276,8 +299,15 @@ internal sealed class PlansPage(PlanDatabase db, WorldState ws, Func<BossModuleR
         {
             if (ImGui.GetIO().KeyShift)
             {
-                db.ModifyPlan(plan, null);
-                return true;
+                if (!db.CanModifyStoredPlan(plan))
+                {
+                    M3Snackbar.Show(Loc.T("Delete refused: plan is stale or its last write is uncertain"), severity: M3Severity.Error);
+                    return false;
+                }
+                if (db.TryDeletePlan(plan) == PlanDatabase.PlanEditResult.Committed)
+                    return true;
+                M3Snackbar.Show(Loc.T("Plan was not deleted; recovery may be required"), severity: M3Severity.Error);
+                return false;
             }
             M3Snackbar.Show(Loc.T("Hold Shift and click to delete a plan"));
         }

@@ -68,6 +68,8 @@ public sealed class ColumnPlayersDetails : Timeline.ColumnGroup
     {
         foreach (var c in _columns)
         {
+            if (_planDB.RecoveryRequired)
+                return;
             c?.SaveChanges();
         }
     }

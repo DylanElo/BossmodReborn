@@ -7,6 +7,7 @@ namespace BossMod.Replays.Visualization;
 sealed class ReplayTimelineWindow : UIWindow
 {
     private readonly Replay.Encounter _encounter;
+    private readonly PlanDatabase _planDatabase;
     private readonly ReplayDetailsWindow _timelineSync;
     private readonly StateMachineTree _stateTree;
     private readonly List<int> _phaseBranches;
@@ -20,6 +21,7 @@ sealed class ReplayTimelineWindow : UIWindow
     public ReplayTimelineWindow(Replay replay, Replay.Encounter enc, BitMask showPlayers, PlanDatabase planDB, ReplayDetailsWindow timelineSync) : base($"Replay timeline: {replay.Path} @ {enc.Time.Start:O}", true, new(1600, 1000))
     {
         _encounter = enc;
+        _planDatabase = planDB;
         _timelineSync = timelineSync;
         (_stateTree, _phaseBranches) = BuildStateData(enc);
         _timeline.MinTime = -30;
@@ -41,7 +43,11 @@ sealed class ReplayTimelineWindow : UIWindow
             ImGui.OpenPopup("config");
         }
         ImGui.SameLine();
-        if (UIMisc.M3Button($"Save {(_colPlayers.AnyPlanModified ? "all changes" : "(no changes)")}##save_plans"))
+        if (_planDatabase.RecoveryRequired)
+        {
+            ImGui.TextWrapped(Loc.T(PlanDatabase.RecoveryWarning));
+        }
+        else if (UIMisc.M3Button($"Save {(_colPlayers.AnyPlanModified ? "all changes" : "(no changes)")}##save_plans"))
         {
             _colPlayers.SaveAll();
         }

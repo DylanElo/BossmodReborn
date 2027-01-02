@@ -224,6 +224,30 @@ sealed class Camera
         }
     }
 
+    // Remove buffered guidance and present an empty overlay after invalidation.
+    // Do not draw queued primitives from an untrusted world generation.
+    internal void ClearInvalidObservationPrimitives()
+    {
+        ClearWorldPrimitives();
+        UpdateScreenRiskBorder(false, false, default, 0f);
+        DrawWorldPrimitives();
+    }
+
+    private void ClearWorldPrimitives()
+    {
+        _worldDrawLines.Clear();
+        _worldDrawCurves.Clear();
+        _worldProjectedArrows.Clear();
+        _worldProjectedShapes.Clear();
+        _worldProjectedShapeBindings.Clear();
+        _worldBillboardTexts.Clear();
+        _worldPrimitiveRuns.Clear();
+        if (_worldTransforms.Count > 1)
+        {
+            CollectionsMarshal.SetCount(_worldTransforms, 1);
+        }
+    }
+
     public void DrawWorldPrimitives()
     {
         var viewport = ImGuiHelpers.MainViewport;
@@ -333,17 +357,7 @@ sealed class Camera
             {
                 Dx11ArenaRenderer.EndScreenBatch();
             }
-            _worldDrawLines.Clear();
-            _worldDrawCurves.Clear();
-            _worldProjectedArrows.Clear();
-            _worldProjectedShapes.Clear();
-            _worldProjectedShapeBindings.Clear();
-            _worldBillboardTexts.Clear();
-            _worldPrimitiveRuns.Clear();
-            if (_worldTransforms.Count > 1)
-            {
-                CollectionsMarshal.SetCount(_worldTransforms, 1);
-            }
+            ClearWorldPrimitives();
             Dx11ArenaRenderer.QueueWorldOverlayPresent(ImGui.GetBackgroundDrawList(), viewport.Size, _screenRiskColor, _screenRiskPhase);
         }
     }

@@ -5,13 +5,24 @@ public sealed class PlanManager : IRotationModuleHost, IDisposable
 {
     private readonly record struct ActiveModule(int DataIndex, RotationModuleDefinition Definition, StrategyModule Module);
 
+    private bool _recoveryAuthorityRevoked;
+    // Store recovery is an authority boundary, not an ordinary manual pause.
+    // Read-only callers see it immediately; only the owner Update disposes
+    // modules and publishes the revocation event.
+    public bool RecoveryAuthorityBlocked => _recoveryAuthorityRevoked || Plans.RecoveryRequired;
+    public PlanExecution? AuthorityPlanner => RecoveryAuthorityBlocked ? null : Planner;
+
     public bool PlanSuspended
     {
-        get;
+        get => field || RecoveryAuthorityBlocked;
         set
         {
+            if (RecoveryAuthorityBlocked)
+                return;
             var changed = field != value;
             DirtyActiveModules(changed);
+            if (RecoveryAuthorityBlocked)
+                return;
             SuspendReason = value ? field ? SuspendReason : "Suspended manually" : "";
             field = value;
             if (changed)
@@ -21,16 +32,25 @@ public sealed class PlanManager : IRotationModuleHost, IDisposable
         }
     }
 
-    public string SuspendReason { get; private set; } = "";
+    public string SuspendReason { get => RecoveryAuthorityBlocked ? "Plan store recovery required" : field; private set; } = "";
 
-    public bool NativeRangedUtility => Planner?.Plan is { Executor: not PlanExecutor.RotationSolver };
+    public bool NativeRangedUtility => AuthorityPlanner?.Plan is { Executor: not PlanExecutor.RotationSolver };
 
-    public bool BossModPressesPlannedActions => Planner?.Plan is { } plan && plan.Executor switch
+    public bool BossModPressesPlannedActions
     {
-        PlanExecutor.BossMod => true,
-        PlanExecutor.RotationSolver => false,
-        _ => !(_rotationSolverActive?.Invoke() ?? false)
-    };
+        get
+        {
+            if (AuthorityPlanner?.Plan is not { } plan)
+                return false;
+            var presses = plan.Executor switch
+            {
+                PlanExecutor.BossMod => true,
+                PlanExecutor.RotationSolver => false,
+                _ => !(_rotationSolverActive?.Invoke() ?? false)
+            };
+            return !RecoveryAuthorityBlocked && presses;
+        }
+    }
 
     private readonly Func<bool>? _rotationSolverActive;
     private bool _lastBossModPresses;
@@ -55,6 +75,8 @@ public sealed class PlanManager : IRotationModuleHost, IDisposable
     {
         get
         {
+            if (RecoveryAuthorityBlocked)
+                return false;
             var count = ActiveModules?.Count;
             for (var i = 0; i < count; ++i)
             {
@@ -71,7 +93,7 @@ public sealed class PlanManager : IRotationModuleHost, IDisposable
     public ulong PlayerInstanceId => WorldState.Party.Members[PlayerSlot].InstanceId;
     public Actor? Player => WorldState.Party[PlayerSlot];
     public DateTime CombatStart { get; private set; }
-    public LineOfSightFix? LoSFix => _los.Fix;
+    public LineOfSightFix? LoSFix => RecoveryAuthorityBlocked ? null : _los.Fix;
 
     public PlanManager(PlanDatabase plans, BossModuleManager bmm, AIHints hints, int playerSlot = PartyState.PlayerSlot, Func<bool>? rotationSolverActive = null)
     {
@@ -101,6 +123,8 @@ public sealed class PlanManager : IRotationModuleHost, IDisposable
 
     public void Suspend(string reason)
     {
+        if (RecoveryAuthorityBlocked)
+            return;
         PlanSuspended = true;
         SuspendReason = reason;
     }
@@ -122,8 +146,12 @@ public sealed class PlanManager : IRotationModuleHost, IDisposable
 
     public void Update(float estimatedAnimLockDelay, bool isMoving, bool dutyRecorder)
     {
+        if (RevokeRecoveryAuthority())
+            return;
         // see whether current plan matches what should be active, and update if not; only rebuild actions if there is no active override
         var expectedPlan = CalculateExpectedPlan();
+        if (RevokeRecoveryAuthority())
+            return;
         if (Planner?.Module != Bossmods.ActiveModule || Planner?.Plan != expectedPlan)
         {
             Service.Log($"[RMM] Changing active plan: '{Planner?.Plan?.Guid}' -> '{expectedPlan?.Guid}'");
@@ -132,6 +160,8 @@ public sealed class PlanManager : IRotationModuleHost, IDisposable
             PlannedActionsChanged?.Invoke();
         }
 
+        if (RevokeRecoveryAuthority())
+            return;
         var bossModPresses = BossModPressesPlannedActions;
         var nativeRangedUtility = NativeRangedUtility;
         if (bossModPresses != _lastBossModPresses || nativeRangedUtility != _lastNativeRangedUtility)
@@ -142,8 +172,12 @@ public sealed class PlanManager : IRotationModuleHost, IDisposable
             PlannedActionsChanged?.Invoke();
         }
 
+        if (RevokeRecoveryAuthority())
+            return;
         // rebuild modules if needed
         ActiveModules ??= !PlanSuspended && Planner?.Plan != null ? RebuildActiveModules(Planner.Plan.Modules) : [];
+        if (RevokeRecoveryAuthority())
+            return;
 
         // Capture the routing policy already evaluated above; the read-only observer never calls RSR.
         _occurrencePolicySample = Planner is { Plan: { } observedPlan } observedExecution && Player is { } observedPlayer
@@ -162,11 +196,16 @@ public sealed class PlanManager : IRotationModuleHost, IDisposable
         // forced target update
         if (Hints.ForcedTargetSource <= HintSource.Plan && !PlanSuspended && Planner?.ActiveForcedTarget(WorldState, PlayerSlot) is var forced && forced != null)
         {
-            Hints.SetForcedTarget(forced.Target != StrategyTarget.Automatic
+            var forcedTarget = forced.Target != StrategyTarget.Automatic
                 ? ResolveTargetOverride(forced.Target, forced.TargetParam)
-                : (ResolveTargetOverride(StrategyTarget.EnemyWithHighestPriority, 0) ?? Bossmods.ActiveModule?.GetDefaultTarget(PlayerSlot)), HintSource.Plan);
+                : (ResolveTargetOverride(StrategyTarget.EnemyWithHighestPriority, 0) ?? Bossmods.ActiveModule?.GetDefaultTarget(PlayerSlot));
+            if (RevokeRecoveryAuthority())
+                return;
+            Hints.SetForcedTarget(forcedTarget, HintSource.Plan);
         }
 
+        if (RevokeRecoveryAuthority())
+            return;
         // auto actions
         var target = Hints.ForcedTarget ?? WorldState.Actors.Find(Player?.TargetID ?? 0);
         var count = ActiveModules.Count;
@@ -174,13 +213,74 @@ public sealed class PlanManager : IRotationModuleHost, IDisposable
         {
             var m = ActiveModules[i];
             var values = Planner?.ActiveStrategyOverrides(m.DataIndex, WorldState, PlayerSlot) ?? throw new InvalidOperationException("Plan is null, but there are active modules");
+            if (RevokeRecoveryAuthority())
+                return;
             m.Module.Execute(values, target, estimatedAnimLockDelay, isMoving);
+            if (RevokeRecoveryAuthority())
+                return;
         }
     }
 
+    // Owner-thread cleanup only. The cached PlanDatabase lists remain intact
+    // as evidence and never become active again in this manager. A module
+    // already executing/queued before recovery is a separate native boundary.
+    private bool RevokeRecoveryAuthority()
+    {
+        if (!RecoveryAuthorityBlocked)
+            return false;
+        if (_recoveryAuthorityRevoked)
+            return true;
+
+        _recoveryAuthorityRevoked = true;
+        Planner = null;
+        _occurrencePolicySample = null;
+        _lastBossModPresses = false;
+        _lastNativeRangedUtility = false;
+        var modules = ActiveModules;
+        ActiveModules = null;
+        if (Hints.ForcedTargetSource == HintSource.Plan)
+            Hints.SetForcedTarget(null, HintSource.Plan);
+
+        if (modules != null)
+        {
+            foreach (var module in modules)
+            {
+                try { module.Module.Dispose(); }
+                catch (Exception ex) { ReportRecoveryFault(ex, "module disposal"); }
+            }
+        }
+
+        // Ordinary healthy event semantics are unchanged. On revocation,
+        // one defective subscriber must not mask the no-payload notification
+        // from another. No repeated delivery on following blocked frames.
+        if (PlannedActionsChanged is { } changed)
+        {
+            foreach (Action subscriber in changed.GetInvocationList())
+            {
+                try { subscriber(); }
+                catch (Exception ex) { ReportRecoveryFault(ex, "authority notification"); }
+            }
+        }
+        return true;
+    }
+
+    private static void ReportRecoveryFault(Exception ex, string stage)
+    {
+        try { Service.Logger.Error(ex, $"[RMM] Plan-store recovery {stage} failed"); }
+        catch (Exception) { }
+    }
+
     internal PlanOccurrenceObservationV1.Snapshot ObservePlanOccurrences(Guid providerSession, float lookAheadSeconds)
-        => PlanOccurrenceObservationV1.Capture(providerSession, WorldState, Bossmods.ActiveModule, Planner, PlanSuspended,
-            PlayerSlot, Player, _occurrencePolicySample, lookAheadSeconds);
+    {
+        // Existing schema-v1 unavailable envelope: no plan identity or entries
+        // while recovery is active. The separate Plan.RecoveryRequired IPC
+        // explains the lock without inventing an unrecognized wire enum.
+        var snapshot = PlanOccurrenceObservationV1.Capture(providerSession, WorldState, Bossmods.ActiveModule, AuthorityPlanner, PlanSuspended,
+            PlayerSlot, Player, RecoveryAuthorityBlocked ? null : _occurrencePolicySample, lookAheadSeconds);
+        return RecoveryAuthorityBlocked && snapshot.Plan != null
+            ? PlanOccurrenceObservationV1.Capture(providerSession, WorldState, Bossmods.ActiveModule, null, true, PlayerSlot, Player, null, lookAheadSeconds)
+            : snapshot;
+    }
 
     public Actor? ResolveTargetOverride(StrategyTarget strategy, int param) => _targets.ResolveTargetOverride(strategy, param);
 
@@ -192,7 +292,7 @@ public sealed class PlanManager : IRotationModuleHost, IDisposable
 
     private string DescribeModules(string separator, Func<ActiveModule, string> describe)
     {
-        var modules = ActiveModules;
+        var modules = RecoveryAuthorityBlocked ? null : ActiveModules;
         if (modules == null || modules.Count == 0)
         {
             return "";
@@ -213,7 +313,7 @@ public sealed class PlanManager : IRotationModuleHost, IDisposable
     private Plan? CalculateExpectedPlan()
     {
         var player = Player;
-        if (player == null || Bossmods.ActiveModule == null)
+        if (RecoveryAuthorityBlocked || player == null || Bossmods.ActiveModule == null)
         {
             return null; // nothing loaded/active, so no plan
         }
@@ -223,8 +323,7 @@ public sealed class PlanManager : IRotationModuleHost, IDisposable
             return null; // neither pull nor prepull
         }
 
-        var plans = Plans.GetPlans(Bossmods.ActiveModule.GetType(), player.Class);
-        return plans.SelectedIndex >= 0 ? plans.Plans[plans.SelectedIndex] : null;
+        return Plans.GetSelectedPlan(Bossmods.ActiveModule.GetType(), player.Class);
     }
 
     // TODO: consider not recreating modules that were active and continue to be active?
@@ -238,6 +337,8 @@ public sealed class PlanManager : IRotationModuleHost, IDisposable
             var count = modules.Count;
             for (var i = 0; i < count; ++i)
             {
+                if (RecoveryAuthorityBlocked)
+                    break;
                 var nativeRanged = NativeRangedUtility && (modules[i].Type == typeof(ClassMCHUtility) || modules[i].Type == typeof(ClassBRDUtility));
                 if (RotationModuleRegistry.IsAutomovementModule(modules[i].Type) || !_lastBossModPresses && !nativeRanged && PlanFactory.IsActionModule(modules[i].Definition))
                 {
@@ -275,7 +376,7 @@ public sealed class PlanManager : IRotationModuleHost, IDisposable
 
     private void DirtyActiveModules(bool condition)
     {
-        if (!condition || ActiveModules == null)
+        if (RecoveryAuthorityBlocked || !condition || ActiveModules == null)
         {
             return;
         }
@@ -296,6 +397,8 @@ public sealed class PlanManager : IRotationModuleHost, IDisposable
         }
 
         CombatStart = actor.InCombat ? WorldState.CurrentTime : default; // keep track of combat time in case rotation modules want to do something special in openers
+        if (RecoveryAuthorityBlocked)
+            return;
 
         if (!actor.InCombat && PlanSuspended && Config.ResumePlanOnCombatEnd)
         {
@@ -310,7 +413,7 @@ public sealed class PlanManager : IRotationModuleHost, IDisposable
         }
 
         // some jank: we can't check value of this.Planner because the expected plan isn't loaded until either countdown starts or boss is pulled, and BMM doesn't activate the module until after this event fires, so the best we can do is check what the plan is expected to be
-        else if (actor.InCombat && WorldState.Client.CountdownRemaining == null && Config.PlannedPullSafety && Bossmods.LoadedModules is [var mod] && Plans.GetPlans(mod.GetType(), actor.Class).SelectedIndex >= 0)
+        else if (actor.InCombat && WorldState.Client.CountdownRemaining == null && Config.PlannedPullSafety && Bossmods.LoadedModules is [var mod] && Plans.GetSelectedPlan(mod.GetType(), actor.Class) != null)
         {
             Service.Log("[RMM] Boss pulled without countdown => suspend plan");
             Suspend("Suspended: pulled without a countdown");
@@ -336,7 +439,7 @@ public sealed class PlanManager : IRotationModuleHost, IDisposable
 
     private void OnCountdownChanged(ClientState.OpCountdownChange op)
     {
-        if (op.Value == null && !(Player?.InCombat ?? false))
+        if (!RecoveryAuthorityBlocked && op.Value == null && !(Player?.InCombat ?? false))
         {
             // countdown ended and player is not in combat - so either it was cancelled, or pull didn't happen => clear manual overrides
             // note that if pull will happen regardless after this, we'll start executing plan normally (without prepull part)
