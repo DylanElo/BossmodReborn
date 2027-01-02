@@ -81,16 +81,19 @@ try{
             throw 'VersionedJsonSchemaCheck missing complete Windows file-sharing evidence'
         }
         $sourceLog=Join-Path $evidence 'WorldEventSourceSlices.log'
+        $null=New-Item -ItemType File -Path $sourceLog
         & python 'tests/WorldEventDispatchCheck/extract.py' --check 2>&1 | Tee-Object -FilePath $sourceLog
         $sourceCode=$LASTEXITCODE
         $results.Add([ordered]@{name='WorldEventSourceSlices';exitCode=$sourceCode;log=(Get-ReleaseFileRecord $sourceLog)})
         if($sourceCode -ne 0){throw "WorldEventSourceSlices failed (exit $sourceCode)"}
         $sourceLog=Join-Path $evidence 'WorldEventWiring.log'
+        $null=New-Item -ItemType File -Path $sourceLog
         & python 'tests/WorldEventDispatchCheck/verify_wiring.py'  2>&1 | Tee-Object -FilePath $sourceLog
         $sourceCode=$LASTEXITCODE
         $results.Add([ordered]@{name='WorldEventWiring';exitCode=$sourceCode;log=(Get-ReleaseFileRecord $sourceLog)})
         if($sourceCode -ne 0){throw "WorldEventWiring failed (exit $sourceCode)"}
         $sourceLog=Join-Path $evidence 'WorldEventDispatchCheck.log'
+        $null=New-Item -ItemType File -Path $sourceLog
         & dotnet run --project tests/WorldEventDispatchCheck -c Release 2>&1 | Tee-Object -FilePath $sourceLog
         $sourceCode=$LASTEXITCODE
         $results.Add([ordered]@{name='WorldEventDispatchCheck';exitCode=$sourceCode;log=(Get-ReleaseFileRecord $sourceLog)})
