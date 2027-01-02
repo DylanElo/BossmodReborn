@@ -16,12 +16,36 @@ $script:failureMode=''
 $script:toolCalls=[System.Collections.Generic.List[string]]::new()
 $global:__ReleaseIntegritySmoke=[pscustomobject]@{plugin=$Plugin;repo=$repo;failureMode='';toolCalls=$script:toolCalls}
 $script:completed=0
+# Independent BMR phase source fixture inventory; fake source bytes are tracked by synthetic repo.
+$global:__ReleaseIntegritySmoke|Add-Member -NotePropertyName phasePaths -NotePropertyValue @(
+    'BossMod/Encounters/BossModule.cs',
+    'BossMod/Encounters/StateMachineBuilder.cs',
+    'BossMod/Encounters/StateMachine.cs',
+    'BossMod/Integrations/TimelineObservationV1.cs',
+    'BossMod/Modules/Dawntrail/Ultimate/FRU/FRU.cs',
+    'BossMod/Modules/Dawntrail/Ultimate/FRU/FRUStates.cs',
+    'BossMod/Modules/Dawntrail/Ultimate/DMU/DMU.cs',
+    'BossMod/Modules/Dawntrail/Ultimate/DMU/DMUEnums.cs'
+)
 
 function dotnet {
     # Function intentionally shadows executable in this test scope only.
     $a=@($args); $global:__ReleaseIntegritySmoke.toolCalls.Add("dotnet $($a -join ' ')")
     $global:LASTEXITCODE=0
     if($a[0] -eq '--version'){return '10.0.404'}
+    if($a[0] -eq 'run' -and $global:__ReleaseIntegritySmoke.plugin -eq 'BMR' -and 'tests/PhaseTransitionEvidenceCheck' -in $a){
+        $mode=$global:__ReleaseIntegritySmoke.failureMode
+        if($mode -eq 'phase-failed'){$global:LASTEXITCODE=7;return}
+        $n=if($mode -eq 'phase-short'){14}else{15}
+        foreach($i in 1..$n){
+            $label=if($mode -eq 'phase-duplicate' -and $i -eq 15){14}else{$i}
+            Write-Output "PASS synthetic distinct phase control $label"
+        }
+        if($mode -eq 'phase-skipped'){Write-Output 'SKIP: synthetic mandatory phase control'}
+        if($mode -eq 'phase-diagnostic'){Write-Output 'EXPECTED-RED synthetic unresolved actor case'}
+        if($mode -ne 'phase-missing-result'){Write-Output 'PHASE_SOURCE_CONTROLS 15/15 passed; 0 failed; source-fixture only'}
+        return
+    }
     if($a[0] -eq 'run' -and $global:__ReleaseIntegritySmoke.plugin -eq 'BMR' -and 'tests/VersionedJsonSchemaCheck' -in $a){
         if($global:__ReleaseIntegritySmoke.failureMode -eq 'schema-failed'){$global:LASTEXITCODE=7;return}
         if($global:__ReleaseIntegritySmoke.failureMode -eq 'schema-skipped'){Write-Output 'SKIP: two Windows mandatory file-sharing publication checks';Write-Output '119/119 assertions passed';return}
@@ -59,6 +83,21 @@ function dotnet {
 function python {
     $a=@($args); $global:__ReleaseIntegritySmoke.toolCalls.Add("python $($a -join ' ')")
     $global:LASTEXITCODE=0
+    if($a[0] -eq 'tests/PhaseTransitionEvidenceCheck/generate.py' -and $global:__ReleaseIntegritySmoke.plugin -eq 'BMR'){
+        if($global:__ReleaseIntegritySmoke.failureMode -eq 'phase-generator-skipped'){return}
+        $base=$global:__ReleaseIntegritySmoke.repo
+        $binding='tests/PhaseTransitionEvidenceCheck/Generated/SourceBindings.cs'
+        $bindingPath=Join-Path $base $binding
+        $null=New-Item -ItemType Directory -Force -Path (Split-Path -Parent $bindingPath)
+        [IO.File]::WriteAllText($bindingPath,'synthetic generated source binding')
+        foreach($relative in @($global:__ReleaseIntegritySmoke.phasePaths)+@($binding)){
+            $hash=(Get-ReleaseFileRecord (Join-Path $base $relative)).sha256.ToLowerInvariant()
+            if($global:__ReleaseIntegritySmoke.failureMode -eq 'phase-source-mismatch' -and $relative -ceq $binding){$hash='0'*64}
+            Write-Output "SOURCE-SHA256 $hash $relative"
+        }
+        Write-Output 'PHASE_SOURCE_GENERATION 8 source files; 1 generated binding'
+        return
+    }
     $ri=[Array]::IndexOf($a,'--report');$si=[Array]::IndexOf($a,'--source-commit')
     if($ri -ge 0 -and $si -ge 0){
         $sha=$a[$si+1]
@@ -97,6 +136,14 @@ function Run-Entrypoint {
        'profile-mismatch'='Encounter data profile mismatched'
        'schema-failed'='VersionedJsonSchemaCheck failed'
        'schema-skipped'='VersionedJsonSchemaCheck missing complete Windows file-sharing evidence'
+       'phase-failed'='PhaseSourceCheck failed'
+       'phase-skipped'='PhaseSourceCheck missing complete 15/15 source-fixture evidence'
+       'phase-duplicate'='PhaseSourceCheck missing complete 15/15 source-fixture evidence'
+       'phase-diagnostic'='PhaseSourceCheck missing complete 15/15 source-fixture evidence'
+       'phase-short'='PhaseSourceCheck missing complete 15/15 source-fixture evidence'
+       'phase-missing-result'='PhaseSourceCheck missing complete 15/15 source-fixture evidence'
+       'phase-generator-skipped'='PhaseSourceCheck missing complete source binding generation evidence'
+       'phase-source-mismatch'='PhaseSourceCheck source binding digest mismatch'
     }
     if(!$ShouldPass){Assert-Smoke "$Plugin $Case exact rejection reason" ($observedError.Contains($expectedErrors[$Case]))}
     $manifest=Join-Path $ev 'release-manifest.json'
@@ -121,7 +168,8 @@ function Run-Entrypoint {
         if($Plugin -eq 'RSR'){
             Assert-Smoke 'RSR complete gate inventory' ($m.gates.Count -eq 38 -and @($script:toolCalls|Where-Object {$_ -like '*--source-commit*'}).Count -eq 3)
         }else{
-            Assert-Smoke "BMR explicit $Profile and exact copy gate" ($m.profile -ceq $Profile -and $m.gates.Count -eq 4 -and @($m.gates|Where-Object {$_.name -ceq 'VersionedJsonSchemaCheck'}).Count -eq 1)
+            Assert-Smoke "BMR explicit $Profile and exact copy gate" ($m.profile -ceq $Profile -and $m.gates.Count -eq 5 -and @($m.gates|Where-Object {$_.name -ceq 'VersionedJsonSchemaCheck'}).Count -eq 1 -and @($m.gates|Where-Object {$_.name -ceq 'PhaseSourceCheck' -and $_.assertions -eq 15 -and $_.profile -ceq 'offline-source-fixture'}).Count -eq 1)
+            Assert-Smoke 'BMR positive source gate generation and exact fixture entrypoint' (@($script:toolCalls|Where-Object {$_ -clike 'python tests/PhaseTransitionEvidenceCheck/generate.py*'}).Count -eq 1 -and @($script:toolCalls|Where-Object {$_ -clike '*--project tests/PhaseTransitionEvidenceCheck *' -and $_ -notlike '*--unresolved-diagnostics*'}).Count -eq 1)
         }
     }
 }
@@ -143,6 +191,12 @@ try{
         $names=@('ECommons.dll','RebornMaterial.dll','RotationSolver.deps.json','RotationSolver.dll','RotationSolver.json')
     } else {
         Copy-Item -LiteralPath "$PSScriptRoot/Invoke-EncounterReleaseChecks.ps1" -Destination $tools
+        Copy-Item -LiteralPath "$PSScriptRoot/Invoke-PhaseSourceGate.ps1" -Destination $tools
+        foreach($relative in $global:__ReleaseIntegritySmoke.phasePaths){
+            $file=Join-Path $repo $relative
+            $null=New-Item -ItemType Directory -Force -Path (Split-Path -Parent $file)
+            [IO.File]::WriteAllText($file,"synthetic phase source $relative")
+        }
         $bin=(New-Item -ItemType Directory -Force -Path "$repo/BossMod/bin/Release").FullName
         $names=@('BossModReborn.dll','BossModReborn.json','BossModReborn.pdb','RebornMaterial.dll')
     }
@@ -150,6 +204,10 @@ try{
     if($LASTEXITCODE -ne 0){throw 'Synthetic git init failed'}
     $null=& git -C $repo add tools
     if($LASTEXITCODE -ne 0){throw 'Synthetic git add failed'}
+    if($Plugin -eq 'BMR'){
+        $null=& git -C $repo add BossMod
+        if($LASTEXITCODE -ne 0){throw 'Synthetic phase source git add failed'}
+    }
     $null=& git -C $repo -c user.name=fixture -c user.email=fixture@example.invalid commit -qm fixture
     if($LASTEXITCODE -ne 0){throw 'Synthetic git commit failed'}
     foreach($name in $names){[IO.File]::WriteAllText((Join-Path $bin $name),"synthetic $name")}
@@ -168,6 +226,14 @@ try{
         Run-Entrypoint 'stale-copy' $false
         Run-Entrypoint 'schema-failed' $false
         Run-Entrypoint 'schema-skipped' $false
+        Run-Entrypoint 'phase-failed' $false
+        Run-Entrypoint 'phase-short' $false
+        Run-Entrypoint 'phase-duplicate' $false
+        Run-Entrypoint 'phase-diagnostic' $false
+        Run-Entrypoint 'phase-skipped' $false
+        Run-Entrypoint 'phase-missing-result' $false
+        Run-Entrypoint 'phase-generator-skipped' $false
+        Run-Entrypoint 'phase-source-mismatch' $false
         Run-Entrypoint 'missing-data' $false 'actual-game-data'
         $sq=(New-Item -ItemType Directory -Force -Path "$testRoot/fake-sqpack").FullName
         $null=New-Item -ItemType Directory -Force -Path "$sq/ffxiv"
