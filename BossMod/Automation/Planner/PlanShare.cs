@@ -90,6 +90,7 @@ public static class PlanShare
                 node = converters[i](node, version, finfo);
             }
 
+            ValidateAuthoredInput(node!.AsObject());
             var plan = node.Deserialize<Plan>(Serialization.BuildSerializationOptions());
             if (plan == null)
             {
@@ -101,6 +102,7 @@ public static class PlanShare
                 error = "The clipboard plan contains unrecognized or incomplete authored settings; no partial plan was imported.";
                 return null;
             }
+            ValidateDecodedPlan(plan);
             plan.Guid = Guid.NewGuid().ToString();
             return plan;
         }
@@ -109,5 +111,106 @@ public static class PlanShare
             error = $"Couldn't read the plan: {ex.Message}";
             return null;
         }
+    }
+    // Check raw enums before the generated parser can truncate numbers.
+    // Only inspect fields understood by the actual converter. Opaque fields
+    // and existing persisted plans keep their prior behavior.
+    private static void ValidateAuthoredInput(JsonObject plan)
+    {
+        var cls = ReadEnum<Class>(plan[nameof(Plan.Class)]!);
+        if (cls.GetRole() == Role.None || plan[nameof(Plan.Level)]!.GetValue<int>() <= 0)
+            throw new InvalidDataException("Invalid combat class or level.");
+        foreach (var module in plan[nameof(Plan.Modules)]!.AsObject())
+        {
+            var type = RotationModuleRegistry.FindType(module.Key);
+            if (type == null || !RotationModuleRegistry.Modules.TryGetValue(type, out var md))
+                continue; // the converter rejects unknown authored modules
+            foreach (var track in module.Value!.AsObject())
+            {
+                // Only track entries deserialize target fields; scalars and
+                // default option names have their own existing representation.
+                if (md.Definition.Configs.Find(c => c.InternalName == track.Key) is StrategyConfigTrack)
+                    foreach (var entry in track.Value!.AsArray())
+                        ValidateTargetName(entry!.AsObject());
+            }
+        }
+        foreach (var entry in plan[nameof(Plan.Targeting)]!.AsArray())
+            ValidateTargetName(entry!.AsObject());
+    }
+
+    private static void ValidateTargetName(JsonObject entry)
+    {
+        if (entry.TryGetPropertyValue(nameof(StrategyValueTrack.Target), out var authoredTarget))
+            ReadEnum<StrategyTarget>(authoredTarget!);
+    }
+
+    // Check values actually decoded by the production converter, including
+    // upgraded phase timings and scalar defaults. Finite negative pre-pull
+    // offsets and zero-length authored windows remain legal.
+    private static void ValidateDecodedPlan(Plan plan)
+    {
+        foreach (var phase in plan.PhaseDurations)
+            RequireFinite(phase, "phase duration", nonnegative: true);
+        foreach (var module in plan.Modules)
+        {
+            foreach (var value in module.Defaults)
+                ValidateValue(value);
+            foreach (var track in module.Tracks)
+                foreach (var entry in track)
+                    ValidateEntry(entry);
+        }
+        foreach (var entry in plan.Targeting)
+            ValidateEntry(entry);
+    }
+
+    private static void ValidateEntry(Plan.Entry entry)
+    {
+        RequireFinite(entry.TimeSinceActivation, "start offset");
+        RequireFinite(entry.WindowLength, "window length", nonnegative: true);
+        ValidateValue(entry.Value);
+    }
+
+    private static void ValidateValue(StrategyValue value)
+    {
+        if (value is StrategyValueFloat scalar)
+            RequireFinite(scalar.Value, "scalar value");
+        if (value is not StrategyValueTrack track)
+            return;
+        // NaN is the internal sentinel for an omitted priority override.
+        if (!float.IsNaN(track.PriorityOverride))
+            RequireFinite(track.PriorityOverride, "priority override");
+        RequireFinite(track.Offset1, "first target offset");
+        RequireFinite(track.Offset2, "second target offset");
+        var param = track.TargetParam;
+        const StrategyPartyFiltering knownFilters = StrategyPartyFiltering.IncludeSelf | StrategyPartyFiltering.ExcludeTanks
+            | StrategyPartyFiltering.ExcludeHealers | StrategyPartyFiltering.ExcludeMelee | StrategyPartyFiltering.ExcludeRanged
+            | StrategyPartyFiltering.ExcludeNoPredictedDamage;
+        var valid = track.Target switch
+        {
+            StrategyTarget.Count => false,
+            StrategyTarget.PartyByAssignment => (uint)param < (uint)PartyRolesConfig.Assignment.Unassigned,
+            StrategyTarget.PartyWithLowestHP or StrategyTarget.PartyByFilter => ((StrategyPartyFiltering)param & ~knownFilters) == 0,
+            StrategyTarget.EnemyWithHighestPriority => Enum.IsDefined((StrategyEnemySelection)param),
+            StrategyTarget.PointWaymark => (uint)param < (uint)Waymark.Count,
+            // OID is encoded by the existing signed int field, then interpreted
+            // as uint at resolution. Do not reject its high-bit representation.
+            _ => true
+        };
+        if (!valid)
+            throw new InvalidDataException("Invalid target or target parameter.");
+    }
+
+    private static T ReadEnum<T>(JsonNode value) where T : struct, Enum
+    {
+        var name = value.GetValue<string>();
+        if (name.Contains(',') || !Enum.TryParse<T>(name, out var parsed) || !Enum.IsDefined(parsed))
+            throw new InvalidDataException($"Invalid {typeof(T).Name} '{name}'.");
+        return parsed;
+    }
+
+    private static void RequireFinite(float number, string name, bool nonnegative = false)
+    {
+        if (!float.IsFinite(number) || nonnegative && number < 0)
+            throw new InvalidDataException($"Invalid {name}: expected a finite{(nonnegative ? " nonnegative" : "")} number.");
     }
 }

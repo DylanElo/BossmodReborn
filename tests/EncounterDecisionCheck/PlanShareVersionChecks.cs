@@ -44,6 +44,18 @@ internal static partial class EncounterChecks
                     $"{label} clipboard unknown authored module cannot silently disappear");
             else
                 Console.WriteLine($"NOTE {label} unknown-module semantic validation requires the mandatory game-data profile");
+            var baseJson = payload.ToJsonString();
+            foreach (var (caseName, replaced) in new (string, string)[]
+            {
+                ("infinite phase", baseJson.Replace("\"PhaseDurations\":[]", "\"PhaseDurations\":[1e999]")),
+                ("wrapped class", baseJson.Replace("\"Class\":\"MCH\"", "\"Class\":\"287\"")),
+                ("zero level", baseJson.Replace("\"Level\":100", "\"Level\":0")),
+                ("wrapped waymark", baseJson.Replace("\"Targeting\":[]", "\"Targeting\":[{\"StateID\":\"0x00000000\",\"TimeSinceActivation\":0,\"WindowLength\":1,\"Target\":\"PointWaymark\",\"TargetParam\":256}]"))
+            })
+            {
+                Check(replaced != baseJson && PlanShare.Decode(Input(replaced), out var reason) == null && reason.Length > 0,
+                    $"{label} malformed authored {caseName} rejected in real encounter registry");
+            }
             var badOwner = payload.DeepClone();
             badOwner["Executor"] = "UnknownOwner";
             Check(PlanShare.Decode(Input(Envelope(PlanConverter.Schema.CurrentVersion, badOwner)), out var ownerError) == null && ownerError.Contains("unrecognized or incomplete", StringComparison.Ordinal),
