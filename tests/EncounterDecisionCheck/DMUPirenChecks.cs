@@ -489,10 +489,15 @@ internal static partial class EncounterChecks
     private static void CheckPirenFixturesJsonCrossCheck()
     {
         // The copy next to this project is used unless BMR_P2_FIXTURE points at another one, such as the dmu-plans original.
-        var fixturePath = Environment.GetEnvironmentVariable("BMR_P2_FIXTURE")
-            ?? Path.Combine(AppContext.BaseDirectory, "dmu-p2-fixtures-v1.json");
-        using var doc = JsonDocument.Parse(File.ReadAllText(fixturePath));
+        var fixtureOverride = Environment.GetEnvironmentVariable("BMR_P2_FIXTURE");
+        var fixturePath = fixtureOverride ?? Path.Combine(AppContext.BaseDirectory, "dmu-p2-fixtures-v1.json");
+        // Hash exactly the bytes read by this execution, retaining BOM support.
+        var fixtureBytes = File.ReadAllBytes(fixturePath);
+        using var reader = new StreamReader(new MemoryStream(fixtureBytes));
+        using var doc = JsonDocument.Parse(reader.ReadToEnd());
         var root = doc.RootElement;
+        Console.WriteLine($"PIREN_FIXTURE_INPUT {(fixtureOverride == null ? "default-output-copy" : "explicit-override")} SHA256 {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(fixtureBytes))}");
+        PirenFixtureInventoryControls.Run(root, (condition, name) => Check(condition, name));
         var roleToSlot = new Dictionary<string, int>
         {
             ["MT"] = 0, ["ST"] = 1, ["H1"] = 2, ["H2"] = 3,

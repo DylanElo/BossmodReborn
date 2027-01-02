@@ -76,3 +76,16 @@ The existing historical corpus remains seven early progression pulls; no later c
 The same check runs 48 independent Celestriad cases (six element block orders × eight cyclic role shifts), each with three waves and eight role assignments. Earlier tests fix one debuff allocation, so this matrix ensures every role rotates through all three elements and the neutral pair. The reference tower pattern and clockwise element rule are the existing Yan-derived synthetic fixture; tower creation and glow events are supplied in reverse order. Every role must have one eligible tower, and the resulting actual module hint must permit that position. It does not enumerate every possible physical tower geometry, test server latency, or prove the strategy source itself.
 
 P4 AntiLight now also runs 32 mixed-party cases (four cardinal orientations, both physical beam sides, truth/lie, swap/no-swap), with a temporarily missing wound on R2. Previous tests covered the truth/wound matrix on a single slot and a homogeneous party on all slots; the new matrix checks role-specific beam separation and cleanup. P3 Black Hole, elemental/Blizzard, and Stomp tests remain the existing synthetic coverage. No new P3/P4 live data is available. Round 5-8 clone lock, P4 mixed roles, and P5 elemental choices are synthetic coverage, and should not be reported as observed in live runs. The separately fixed M12S export tests distinguish the fixed regression schedule from the editable personal plan.
+
+
+### Piren shared-fixture inventory (independent of positioning)
+
+The native check validates the entire input domain before comparing BMR soakers: all 32 distinct initial vectors (4 support stacks × 4 DPS stacks × 2 complementary marker layouts), unique IDs, exact role-vector metadata, ordered waves 1–9, unique SW/SE soakers, and the four distinct handoff signs. Eight waves are evaluated; wave 9 remains unresolved metadata, not an evaluated position. The same loaded fixture runs negative controls which must fail for the named invariant. No source fixture is rewritten. Each native run logs the SHA256 of the bytes actually read and whether the file was the default output copy or an explicit override.
+
+To run just these checks without BMR, Dalamud or game data:
+
+```sh
+dotnet run --project tests/EncounterFixtureInventoryCheck -c Release
+```
+
+This source-linked test verifies coverage and fixture structure, not the correctness of the guide's expected positions, runtime action hints, or game-data profile. The native suite is still required; the SHA line is evidence of input bytes, not a release-time source/copy equality guarantee.
