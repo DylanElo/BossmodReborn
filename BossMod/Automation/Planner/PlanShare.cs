@@ -1,5 +1,6 @@
 using System.IO;
 using System.IO.Compression;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -8,6 +9,10 @@ namespace BossMod.Autorotation;
 public static class PlanShare
 {
     public const string Prefix = "BMRPLAN1:";
+
+    // Limit both the clipboard text and decompressed JSON, before deserializing.
+    // Measured in UTF-16 characters; large enough for ordinary plan files.
+    private const int ImportCharacterLimit = 16 * 1024 * 1024;
 
     public static string EncodeJson(Plan plan) => JsonSerializer.Serialize(plan, Serialization.BuildSerializationOptions());
 
@@ -33,6 +38,9 @@ public static class PlanShare
         error = "";
         try
         {
+            if (text.Length > ImportCharacterLimit)
+                throw new InvalidDataException("Encoded plan exceeds the import size limit.");
+
             var trimmed = text.Trim();
             string json;
             if (trimmed.StartsWith(Prefix, StringComparison.Ordinal))
@@ -40,7 +48,16 @@ public static class PlanShare
                 var bytes = Convert.FromBase64String(trimmed[Prefix.Length..]);
                 using var input = new DeflateStream(new MemoryStream(bytes), CompressionMode.Decompress);
                 using var reader = new StreamReader(input);
-                json = reader.ReadToEnd();
+                var expanded = new StringBuilder();
+                var buffer = new char[4096];
+                int count;
+                while ((count = reader.Read(buffer, 0, buffer.Length)) != 0)
+                {
+                    if (expanded.Length > ImportCharacterLimit - count)
+                        throw new InvalidDataException("Expanded plan exceeds the import size limit.");
+                    expanded.Append(buffer, 0, count);
+                }
+                json = expanded.ToString();
             }
             else
             {
@@ -60,6 +77,12 @@ public static class PlanShare
                 return null;
             }
 
+            if (version < PlanConverter.Schema.MinSupportedVersion || version > PlanConverter.Schema.CurrentVersion)
+            {
+                error = $"The clipboard plan version {version} is outside the supported range {PlanConverter.Schema.MinSupportedVersion}-{PlanConverter.Schema.CurrentVersion}.";
+                return null;
+            }
+
             var finfo = new FileInfo("<clipboard>");
             var converters = PlanConverter.Schema.Converters;
             for (var i = version - PlanConverter.Schema.MinSupportedVersion; i < converters.Count; ++i)
@@ -71,6 +94,11 @@ public static class PlanShare
             if (plan == null)
             {
                 error = "The plan is for an encounter that isn't supported.";
+                return null;
+            }
+            if (plan.IncompleteMigrationInput)
+            {
+                error = "The clipboard plan contains unrecognized or incomplete authored settings; no partial plan was imported.";
                 return null;
             }
             plan.Guid = Guid.NewGuid().ToString();

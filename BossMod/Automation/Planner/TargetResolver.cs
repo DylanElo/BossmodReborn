@@ -13,7 +13,7 @@ public sealed class TargetResolver(WorldState ws, AIHints hints, BossModuleManag
     public Actor? ResolveTargetOverride(StrategyTarget strategy, int param) => strategy switch
     {
         StrategyTarget.Self => Player,
-        StrategyTarget.PartyByAssignment => _prc.SlotsPerAssignment(WorldState.Party) is var spa && param < spa.Length ? WorldState.Party[spa[param]] : null,
+        StrategyTarget.PartyByAssignment => _prc.SlotsPerAssignment(WorldState.Party) is var spa && (uint)param < (uint)spa.Length ? WorldState.Party[spa[param]] : null,
         StrategyTarget.PartyWithLowestHP => ResolvePartyWithLowestHP((StrategyPartyFiltering)param),
         StrategyTarget.EnemyWithHighestPriority => ResolvePriorityEnemy((StrategyEnemySelection)param),
         StrategyTarget.EnemyByOID => ResolveEnemyByOID((uint)param),

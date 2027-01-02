@@ -411,9 +411,9 @@ public abstract class ColumnPlannerTrack(Timeline timeline, StateMachineTree tre
     {
         foreach (var e in Elements)
         {
-            if (e.ConditionType != default)
+            if (FilterKey(e) is { } key)
             {
-                yield return FilterKey(e)!;
+                yield return key;
             }
         }
     }

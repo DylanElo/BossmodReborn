@@ -366,12 +366,16 @@ public sealed partial class PlanExecution
     {
         switch (data.ConditionType)
         {
+            case StrategyCondition.None:
+                return true;
             case StrategyCondition.AssignedRole:
+                if ((uint)data.ConditionParam > (uint)PartyRolesConfig.Assignment.Unassigned)
+                    return false;
                 var role = (PartyRolesConfig.Assignment)data.ConditionParam;
                 var member = world.Party.Members.BoundSafeAt(playerSlot);
                 return member.ContentId != 0 && _partyRoles[member.ContentId] == role;
             default:
-                return true;
+                return false;
         }
     }
 

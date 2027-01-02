@@ -233,7 +233,7 @@ public class JsonPlanConverter : JsonConverter<Plan>
                             continue;
                     }
 
-                    ReadEntryFields(ref s, in js);
+                    res.IncompleteMigrationInput |= !ReadEntryFields(ref s, in js);
                     track.Add(s);
                 }
             }
@@ -241,7 +241,7 @@ public class JsonPlanConverter : JsonConverter<Plan>
         foreach (var jt in jdoc.RootElement.GetProperty(nameof(Plan.Targeting)).EnumerateArray())
         {
             var s = new Plan.Entry(new StrategyValueTrack());
-            ReadEntryFields(ref s, in jt);
+            res.IncompleteMigrationInput |= !ReadEntryFields(ref s, in jt);
             res.Targeting.Add(s);
         }
         PlanMigration.Upgrade(res, encName);
@@ -326,8 +326,9 @@ public class JsonPlanConverter : JsonConverter<Plan>
         writer.WriteEndObject();
     }
 
-    private void ReadEntryFields(ref Plan.Entry entry, in JsonElement jelem)
+    private bool ReadEntryFields(ref Plan.Entry entry, in JsonElement jelem)
     {
+        var validCondition = true;
         entry.StateID = uint.Parse((jelem.GetProperty(nameof(Plan.Entry.StateID)).GetString() ?? "")[2..], System.Globalization.NumberStyles.HexNumber);
         entry.TimeSinceActivation = jelem.GetProperty(nameof(Plan.Entry.TimeSinceActivation)).GetSingle();
         entry.WindowLength = jelem.GetProperty(nameof(Plan.Entry.WindowLength)).GetSingle();
@@ -338,11 +339,24 @@ public class JsonPlanConverter : JsonConverter<Plan>
 
         if (jelem.TryGetProperty(nameof(Plan.Entry.ConditionType), out var ctype))
         {
-            entry.ConditionType = GeneratedEnumMetadata.Parse<StrategyCondition>(ctype.GetString() ?? "");
+            var authoredCondition = ctype.GetString() ?? "";
+            entry.ConditionType = GeneratedEnumMetadata.Parse<StrategyCondition>(authoredCondition);
             entry.ConditionParam = jelem.GetProperty(nameof(Plan.Entry.ConditionParam)).GetInt32();
+
+            // Generated enum parsing also accepts raw numeric values, including
+            // values that truncate to a valid enum member. Don't reinterpret an
+            // unknown authored condition as None or another known condition.
+            validCondition = Enum.TryParse<StrategyCondition>(authoredCondition, out var parsed)
+                && parsed == entry.ConditionType && Enum.IsDefined(parsed);
+            if (!validCondition && Enum.IsDefined(entry.ConditionType))
+                entry.ConditionType = (StrategyCondition)(-1);
+
+            if (entry.ConditionType == StrategyCondition.AssignedRole)
+                validCondition &= (uint)entry.ConditionParam <= (uint)PartyRolesConfig.Assignment.Unassigned;
         }
 
         entry.Value.DeserializeFields(jelem);
+        return validCondition;
     }
 
     private void WriteEntryFields(Utf8JsonWriter writer, in Plan.Entry entry)

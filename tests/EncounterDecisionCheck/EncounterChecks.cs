@@ -96,6 +96,9 @@ internal static partial class EncounterChecks
         RunGroup("Versioned timeline observation", CheckTimelineObservation);
         RunGroup("Versioned plan occurrence observation", CheckPlanOccurrenceObservation);
         RunGroup("Savage JP role spots", () => CheckSavageRoleSpots());
+        RunGroup("Role and target validation", CheckMalformedRoleTargets);
+        RunGroup("Clipboard plan schema validation", CheckPlanShareVersionValidation);
+        RunGroup("Plan condition validation", CheckPlanConditionValidation);
         var assembly = typeof(BossModule).Assembly.Location;
         Console.WriteLine($"PASS {_passed} assertions against production encounter code; assembly {assembly}");
         Console.WriteLine($"SHA256 {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(assembly)))}");
