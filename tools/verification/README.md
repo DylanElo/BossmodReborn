@@ -20,3 +20,10 @@ synthetic scenarios / 28,800 assertions / 4,608 invalid crossed-kind
 permutations, and preserves the frozen W1–7 source prefix. It records
 source/binding hashes and exact result receipts. Native CI and captured
 real W8/Splatoon agreement are separate, outstanding evidence.
+ForsakenOrderSourceCheck is an additional required named D05 gate:
+source/fixture and generated binding identity, actual fixture copy hash,
+72 exact historical subset snapshots and 27 synthetic/inventory controls.
+Its independent case inventory requires 99 unique positives. Separate
+expected-red unresolved diagnostics are not invoked by the release gate,
+and any diagnostic output mixed into release evidence is rejected.
+This is partial source-linked event reconstruction, not native replay.

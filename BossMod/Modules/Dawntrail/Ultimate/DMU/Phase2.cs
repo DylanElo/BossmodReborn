@@ -23,7 +23,13 @@ sealed class PathOfLight(BossModule module) : Components.GenericTowers(module, (
         if (index >= 0x01 && index <= 0x08 && state == 0x00020001u)
         {
             var angle = (180f - (index - 1) * 45f).Degrees();
-            Towers.Add(new(Arena.Center + angle.ToDirection() * 8f, 4f, 2, 2, default, WorldState.FutureTime(10.1d)));
+            var position = Arena.Center + angle.ToDirection() * 8f;
+            var activation = WorldState.FutureTime(10.1d);
+            // Ignore only an identical still-active map observation in the same world frame.
+            // Real next-wave towers can arrive before the previous pair resolves.
+            if (Towers.Any(t => t.Position == position && t.Activation == activation))
+                return;
+            Towers.Add(new(position, 4f, 2, 2, default, activation));
             UpdateCurrentTowers();
         }
     }
@@ -130,6 +136,7 @@ sealed class ForsakenShapes(BossModule module) : BossComponent(module)
     private static readonly DMUConfig dmuConfig = Service.Config.Get<DMUConfig>();
     public int currentTowerSet = 1; // We start on odd tower set
     private int pathOfLightCasts;
+    private readonly HashSet<(ulong Caster, uint Sequence)> pathOfLightReceipts = [];
 
     public enum Shape { None, Spread, Cone, Stack }
     public Shape[] shapes = new Shape[8];
@@ -169,6 +176,11 @@ sealed class ForsakenShapes(BossModule module) : BossComponent(module)
         {
             return;
         }
+
+        // Only an identified action-effect duplicate is idempotent. Old replays and
+        // synthetic fixtures may omit the sequence; never infer identity from the caster alone.
+        if (spell.GlobalSequence != 0 && !pathOfLightReceipts.Add((caster.InstanceID, spell.GlobalSequence)))
+            return;
 
         if (++pathOfLightCasts == 1)
         {

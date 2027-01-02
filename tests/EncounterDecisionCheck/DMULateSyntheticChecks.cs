@@ -8,6 +8,7 @@ internal static partial class EncounterChecks
     private static void CheckDMULateSynthetic()
     {
         RunGroup("DMU P2 complete native Forsaken timeline", CheckForsakenNativeTimeline);
+        RunGroup("DMU P2 repeated observations", CheckForsakenObservationDuplicates);
         RunGroup("DMU P5 elemental assignments across party roles", CheckCelestriadRolePermutations);
         RunGroup("DMU P4 mixed AntiLight roles", CheckAntiLightMixedRoles);
     }

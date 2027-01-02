@@ -6,7 +6,8 @@ enum IconID { TowerSpreadIcon = 100, TowerConeIcon, TowerStackIcon }
 enum Sign { Bind1, Ignore1, Bind2, Ignore2 }
 record Actor(ulong InstanceID, Job Class);
 record ActionRef(uint ID);
-record ActorCastEvent(ActionRef Action);
+// The W8 fixture has anonymous zero-sequence effects; the separate order suite covers identified receipts.
+record ActorCastEvent(ActionRef Action, uint GlobalSequence = 0);
 enum Job { Support, DPS }
 static class JobExtensions { public static bool IsSupport(this Job c)=> c==Job.Support; }
 sealed class RaidState(int[] mapping) {
