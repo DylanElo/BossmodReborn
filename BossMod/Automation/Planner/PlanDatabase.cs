@@ -18,9 +18,17 @@ public sealed class PlanDatabase
 
     private readonly FileInfo _manifestPath;
     private readonly DirectoryInfo _planStore;
+    private readonly Action<string, string, string> _replaceEditedPlan;
+    private readonly HashSet<string> _uncertainPlanWrites = new(StringComparer.Ordinal);
 
-    public PlanDatabase(string rootPath)
+    public enum PlanEditResult { Committed, Rejected, Uncertain }
+
+    public PlanDatabase(string rootPath) : this(rootPath, File.Replace) { }
+
+    // The operation seam is for exercising the documented partial replacement states.
+    internal PlanDatabase(string rootPath, Action<string, string, string> replaceEditedPlan)
     {
+        _replaceEditedPlan = replaceEditedPlan;
         _manifestPath = new(rootPath + ".manifest.json");
         _planStore = new(rootPath);
         if (!_planStore.Exists)
@@ -349,19 +357,165 @@ public sealed class PlanDatabase
         }
     }
 
+    // This is a single-file edit, not a multi-file plan/manifest transaction.
+    // Keep the old object (and do not fire events) unless publication reports
+    // success and the bytes at the live path match the staged edit.
+    public PlanEditResult UpdatePlan(Plan existing, Plan modified)
+    {
+        if (existing.IncompleteMigrationInput || modified.IncompleteMigrationInput ||
+            existing.Guid != modified.Guid || existing.Encounter != modified.Encounter || existing.Class != modified.Class ||
+            !Plans.TryGetValue(existing.Encounter, out var byClass) || !byClass.TryGetValue(existing.Class, out var list))
+        {
+            TryLogEdit("[Plan edit] Rejected a change to the plan identity or an unstored plan");
+            return PlanEditResult.Rejected;
+        }
+
+        var index = list.Plans.FindIndex(p => ReferenceEquals(p, existing));
+        if (index < 0)
+        {
+            TryLogEdit("[Plan edit] Rejected a stale plan object");
+            return PlanEditResult.Rejected;
+        }
+
+        if (_uncertainPlanWrites.Contains(existing.Guid))
+            return PlanEditResult.Uncertain;
+
+        var path = Path.Combine(_planStore.FullName, existing.Guid + ".json");
+        var staged = path + $".edit-stage-{Guid.NewGuid():N}";
+        var rollback = path + $".edit-rollback-{Guid.NewGuid():N}";
+        string originalHash;
+        string stagedHash;
+        try
+        {
+            originalHash = HashPlanFile(path);
+            WritePlanAtomically(staged, modified, replace: false);
+            stagedHash = HashPlanFile(staged);
+            if (!PlanFileMatches(path, originalHash))
+            {
+                _uncertainPlanWrites.Add(existing.Guid);
+                TryLogEdit($"[Plan edit] Primary changed while staging '{path}'; retained '{staged}', reload required");
+                return PlanEditResult.Uncertain;
+            }
+        }
+        catch (Exception ex)
+        {
+            DeleteEditArtifact(staged);
+            TryLogEdit($"[Plan edit] Rejected before publication '{path}': {ex.Message}");
+            return PlanEditResult.Rejected;
+        }
+
+        try
+        {
+            _replaceEditedPlan(staged, path, rollback);
+            if (!PlanFileMatches(path, stagedHash) || !PlanFileMatches(rollback, originalHash))
+                throw new IOException("Primary or rollback bytes do not match the publication snapshot");
+        }
+        catch (Exception ex)
+        {
+            // Windows ReplaceFile may report failure after moving the prior
+            // destination. Only restore the verified prior bytes, and never
+            // overwrite anything which now occupies the primary pathname.
+            var hasRollback = File.Exists(rollback);
+            if (!File.Exists(path) && hasRollback && PlanFileMatches(rollback, originalHash))
+            {
+                try { File.Move(rollback, path); }
+                catch (Exception restore) { TryLogEdit($"[Plan edit] Restore failed for '{path}': {restore.Message}"); }
+            }
+
+            if (PlanFileMatches(path, originalHash))
+            {
+                if (!hasRollback)
+                    DeleteEditArtifact(staged); // ordinary refusal, no backup was observed
+                TryLogEdit($"[Plan edit] Publication rejected; prior bytes verified at '{path}'. Recovery paths if present: '{rollback}', '{staged}'. {ex.Message}");
+                return PlanEditResult.Rejected;
+            }
+
+            _uncertainPlanWrites.Add(existing.Guid);
+            TryLogEdit($"[Plan edit] Publication uncertain at '{path}'; edits and deletes blocked until reload. Retained recovery paths if present: '{rollback}', '{staged}'. {ex.Message}");
+            return PlanEditResult.Uncertain;
+        }
+
+        DeleteEditArtifact(rollback);
+        list.Plans[index] = modified;
+        // A subscriber or logger may fail after verified storage and memory
+        // have committed. Never turn that into a failed/ambiguous edit receipt.
+        try { PlanModified.Fire(existing, modified); }
+        catch (Exception ex) { TryLogEdit($"[Plan edit] Committed, but change notification failed: {ex.Message}"); }
+        TryLogEdit($"Plan saved successfully to '{path}'");
+        return PlanEditResult.Committed;
+    }
+
+    private static string HashPlanFile(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream));
+    }
+
+    private static bool PlanFileMatches(string path, string hash)
+    {
+        try { return HashPlanFile(path) == hash; }
+        catch (Exception) { return false; }
+    }
+
+    private static void DeleteEditArtifact(string path)
+    {
+        try { File.Delete(path); }
+        catch (Exception ex) { TryLogEdit($"[Plan edit] Could not remove staging artifact '{path}': {ex.Message}"); }
+    }
+
+    private static void TryLogEdit(string message)
+    {
+        try { Service.Log(message); }
+        catch (Exception) { } // diagnostics cannot change the storage outcome
+    }
+
+    // Admission only; legacy deletion durability remains a separate concern.
+    public bool CanModifyStoredPlan(Plan plan)
+        => !_uncertainPlanWrites.Contains(plan.Guid)
+            && Plans.TryGetValue(plan.Encounter, out var byClass)
+            && byClass.TryGetValue(plan.Class, out var list)
+            && list.Plans.Exists(p => ReferenceEquals(p, plan));
+
+    public bool ContainsPlanGuid(string guid)
+    {
+        foreach (var byClass in Plans.Values)
+            foreach (var list in byClass.Values)
+                if (list.Plans.Exists(p => p.Guid == guid))
+                    return true;
+        return false;
+    }
+
     // either existing or modified should be non-null
     public void ModifyPlan(Plan? existing, Plan? modified)
     {
+        if ((existing ?? modified) is { } plan && _uncertainPlanWrites.Contains(plan.Guid))
+        {
+            TryLogEdit($"[Plan edit] Mutation blocked for uncertain plan '{plan.Guid}'; reload required");
+            return;
+        }
+
         if (existing == null)
         {
+            // A stale editor must not recreate a GUID already stored by someone else.
+            if (modified == null || ContainsPlanGuid(modified.Guid))
+            {
+                TryLogEdit("[Plan edit] Rejected duplicate or missing new plan");
+                return;
+            }
             // add new plan
-            SavePlan(modified!);
+            SavePlan(modified);
             GetPlans(modified!.Encounter, modified.Class).Plans.Add(modified);
             ModifyManifest(modified.Encounter, modified.Class);
         }
         else if (modified == null)
         {
-            // delete existing plan
+            // Refuse stale or uncertain objects before deleting any file.
+            if (!CanModifyStoredPlan(existing))
+            {
+                TryLogEdit("[Plan edit] Delete refused for stale or uncertain plan");
+                return;
+            }
+            // delete existing plan (legacy durability is unchanged)
             DeletePlan(existing);
             var plans = Plans[existing.Encounter][existing.Class];
             var index = plans.Plans.IndexOf(existing);
@@ -379,11 +533,8 @@ public sealed class PlanDatabase
         }
         else if (existing.Guid == modified.Guid && existing.Encounter == modified.Encounter && existing.Class == modified.Class)
         {
-            // just modify the plan
-            SavePlan(modified);
-            var plans = Plans[existing.Encounter][existing.Class].Plans;
-            var index = plans.IndexOf(existing);
-            plans[index] = modified;
+            UpdatePlan(existing, modified);
+            return; // UpdatePlan owns the durable edit and event
         }
         else
         {

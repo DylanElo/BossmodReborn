@@ -98,6 +98,8 @@ sealed partial class IPCProvider
                 return false;
             }
 
+            if (!plans.CanModifyStoredPlan(plan))
+                return false;
             plans.ModifyPlan(plan, null);
             return true;
         }, true);

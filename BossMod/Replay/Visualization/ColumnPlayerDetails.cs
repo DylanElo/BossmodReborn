@@ -25,6 +25,7 @@ public sealed class ColumnPlayerDetails : Timeline.ColumnGroup
     private readonly ColumnSeparator _resourceSep;
 
     private int _selectedPlan = -1;
+    private Plan? _sourcePlan;
     private CooldownPlannerColumns? _planner;
     private readonly List<Replay.Action> _plannerActions = [];
 
@@ -107,9 +108,18 @@ public sealed class ColumnPlayerDetails : Timeline.ColumnGroup
     {
         if (_moduleInfo != null && _planner != null && _planner.Modified)
         {
-            var plans = _planDatabase.GetPlans(_moduleInfo.ModuleType, _playerClass);
-            _planDatabase.ModifyPlan(plans.Plans[_selectedPlan], _planner.Plan.MakeClone());
-            _planner.Modified = false;
+            if (_sourcePlan == null)
+                return;
+            var modified = _planner.Plan.MakeClone();
+            if (_planDatabase.UpdatePlan(_sourcePlan, modified) == PlanDatabase.PlanEditResult.Committed)
+            {
+                _sourcePlan = modified;
+                _planner.Modified = false;
+            }
+            else
+            {
+                M3Snackbar.Show(Loc.T("Plan was not saved; reopen or reload before editing"), severity: M3Severity.Error);
+            }
         }
     }
 
@@ -180,20 +190,34 @@ public sealed class ColumnPlayerDetails : Timeline.ColumnGroup
         ImGui.SameLine();
         if (UIMisc.Button("Copy", _planner == null, "No plan selected") && _planner != null && _moduleInfo != null)
         {
-            _planner.Plan.Guid = Guid.NewGuid().ToString();
-            _planner.Plan.Name += " Copy";
+            var copy = _planner.Plan.MakeClone();
+            copy.Guid = Guid.NewGuid().ToString();
+            copy.Name += " Copy";
             var plans = _planDatabase.GetPlans(_moduleInfo.ModuleType, _playerClass);
-            selection = _selectedPlan = plans.Plans.Count;
-            _planDatabase.ModifyPlan(null, _planner.Plan.MakeClone());
-            _planner.Modified = false;
+            _planDatabase.ModifyPlan(null, copy);
+            var copiedIndex = plans.Plans.FindIndex(p => ReferenceEquals(p, copy));
+            if (copiedIndex >= 0)
+            {
+                selection = _selectedPlan = copiedIndex;
+                _sourcePlan = copy;
+                _planner.Plan.Guid = copy.Guid;
+                _planner.Plan.Name = copy.Name;
+                _planner.Modified = false;
+            }
         }
         ImGui.SameLine();
         if (UIMisc.Button("Revert", _planner == null || !_planner.Modified, "Current plan was not modified") && _planner != null && _moduleInfo != null)
         {
             var plans = _planDatabase.GetPlans(_moduleInfo.ModuleType, _playerClass);
-            _planner.Plan = plans.Plans[_selectedPlan].MakeClone();
-            _planner.SyncCreateImport();
-            _planner.Modified = false;
+            var current = _sourcePlan == null ? -1 : plans.Plans.FindIndex(p => p.Guid == _sourcePlan.Guid);
+            if (current >= 0 && _planDatabase.CanModifyStoredPlan(plans.Plans[current]))
+            {
+                selection = _selectedPlan = current;
+                _sourcePlan = plans.Plans[current];
+                _planner.Plan = _sourcePlan.MakeClone();
+                _planner.SyncCreateImport();
+                _planner.Modified = false;
+            }
         }
         ImGui.SameLine();
         if (UIMisc.Button("New", _planner != null && _planner.Modified, "Current plan is modified, save or discard changes") && _moduleInfo != null)
@@ -206,9 +230,15 @@ public sealed class ColumnPlayerDetails : Timeline.ColumnGroup
         ImGui.SameLine();
         if (UIMisc.Button("Delete", 0, (!ImGui.GetIO().KeyShift, "Hold shift to delete"), (_planner == null, "No plan is selected")) && _moduleInfo != null && _selectedPlan >= 0)
         {
-            var plans = _planDatabase.GetPlans(_moduleInfo.ModuleType, _playerClass);
-            _planDatabase.ModifyPlan(plans.Plans[_selectedPlan], null);
-            selection = -1;
+            if (_sourcePlan != null && _planDatabase.CanModifyStoredPlan(_sourcePlan))
+            {
+                _planDatabase.ModifyPlan(_sourcePlan, null);
+                selection = -1;
+            }
+            else
+            {
+                M3Snackbar.Show(Loc.T("Delete refused: plan is stale or its last write is uncertain"), severity: M3Severity.Error);
+            }
         }
 
         return selection;
@@ -227,9 +257,11 @@ public sealed class ColumnPlayerDetails : Timeline.ColumnGroup
             _planner = null;
         }
         _selectedPlan = newSelection;
+        _sourcePlan = null;
         if (_selectedPlan >= 0)
         {
-            _planner = AddBefore(new CooldownPlannerColumns(list.Plans[newSelection].MakeClone(), Timeline, _tree, _phaseBraches, false, _plannerActions, _enc.Time.Start), _actions);
+            _sourcePlan = list.Plans[newSelection];
+            _planner = AddBefore(new CooldownPlannerColumns(_sourcePlan.MakeClone(), Timeline, _tree, _phaseBraches, false, _plannerActions, _enc.Time.Start), _actions);
         }
     }
 

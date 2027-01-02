@@ -159,7 +159,8 @@ public sealed class PlanEditorWindow : RebornPanelWindow
                 break;
             case 2:
                 Save();
-                IsOpen = false;
+                if (!_planner.Modified)
+                    IsOpen = false;
                 break;
         }
     }
@@ -653,6 +654,11 @@ public sealed class PlanEditorWindow : RebornPanelWindow
         }
         if (M3Dialog.Actions(DeleteActions) == 1)
         {
+            if (!_db.CanModifyStoredPlan(_original))
+            {
+                SetStatus(Loc.T("Delete refused: plan is stale or its last write is uncertain"), M3Severity.Error);
+                return;
+            }
             _db.ModifyPlan(_original, null);
             IsOpen = false;
         }
@@ -788,8 +794,27 @@ public sealed class PlanEditorWindow : RebornPanelWindow
     private void Save()
     {
         var newPlan = _planner.Plan.MakeClone();
-        var stillStored = _db.GetPlans(_original.Encounter, _original.Class).Plans.Contains(_original);
-        _db.ModifyPlan(stillStored ? _original : null, newPlan);
+        var stillStored = _db.GetPlans(_original.Encounter, _original.Class).Plans.Exists(p => ReferenceEquals(p, _original));
+        if (!stillStored && _db.ContainsPlanGuid(_original.Guid))
+        {
+            SetStatus(Loc.T("This plan has changed in another editor; reopen it before saving"), M3Severity.Error);
+            return;
+        }
+        if (stillStored)
+        {
+            var result = _db.UpdatePlan(_original, newPlan);
+            if (result != PlanDatabase.PlanEditResult.Committed)
+            {
+                SetStatus(result == PlanDatabase.PlanEditResult.Uncertain
+                    ? Loc.T("Plan write uncertain; reload the database before editing this plan again")
+                    : Loc.T("Plan was not saved; the edit is still pending"), M3Severity.Error);
+                return;
+            }
+        }
+        else
+        {
+            _db.ModifyPlan(null, newPlan);
+        }
         _original = newPlan;
         _planner.Modified = false;
         SetStatus(Loc.F("Saved '{0}'", newPlan.Name), M3Severity.Success);

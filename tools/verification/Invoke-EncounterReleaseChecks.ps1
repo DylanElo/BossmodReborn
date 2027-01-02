@@ -13,7 +13,7 @@ $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $dir=(Resolve-Path -LiteralPath $BuildDirectory).Path
 $dll=Join-Path $dir 'BossModReborn.dll'
 $dalamudDir=Join-Path $env:APPDATA 'XIVLauncher/addon/Hooks/dev'
-$required=@('EncounterDecisionCheck','test-copy-hash','data-profile','VersionedJsonSchemaCheck')
+$required=@('EncounterDecisionCheck','test-copy-hash','data-profile','VersionedJsonSchemaCheck','PlanEditRecoveryCheck','PlanEditCallerWiring')
 $mandatory=@('BossModReborn.dll','BossModReborn.json','BossModReborn.pdb','RebornMaterial.dll')
 # Preserve existing release payload allowlist; fail if a required file is absent.
 $names=@(Get-ChildItem -LiteralPath $dir -File |
@@ -80,6 +80,16 @@ try{
            @($schemaLines|Where-Object {$_ -like 'SKIP:*'}).Count -ne 0){
             throw 'VersionedJsonSchemaCheck missing complete Windows file-sharing evidence'
         }
+        $sourceLog=Join-Path $evidence 'PlanEditCallerWiring.log'
+        & python 'tests/PlanEditRecoveryCheck/verify_callers.py'  2>&1 | Tee-Object -FilePath $sourceLog
+        $sourceCode=$LASTEXITCODE
+        $results.Add([ordered]@{name='PlanEditCallerWiring';exitCode=$sourceCode;log=(Get-ReleaseFileRecord $sourceLog)})
+        if($sourceCode -ne 0){throw "PlanEditCallerWiring failed (exit $sourceCode)"}
+        $sourceLog=Join-Path $evidence 'PlanEditRecoveryCheck.log'
+        & dotnet run --project tests/PlanEditRecoveryCheck -c Release 2>&1 | Tee-Object -FilePath $sourceLog
+        $sourceCode=$LASTEXITCODE
+        $results.Add([ordered]@{name='PlanEditRecoveryCheck';exitCode=$sourceCode;log=(Get-ReleaseFileRecord $sourceLog)})
+        if($sourceCode -ne 0 -or @(Get-Content -LiteralPath $sourceLog | Where-Object {$_ -ceq 'RESULT 56 passed / 0 failed'}).Count -ne 1){throw "PlanEditRecoveryCheck failed or missing complete source-linked result (exit $sourceCode)"}
         $gate=New-ReleaseGateResult $snapshot $required ($results.ToArray())
         Write-ReleaseJson $gateReceipt $gate
         Assert-ReleaseFileSnapshot $dir @($snapshot.files)

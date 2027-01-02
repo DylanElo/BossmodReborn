@@ -276,6 +276,11 @@ internal sealed class PlansPage(PlanDatabase db, WorldState ws, Func<BossModuleR
         {
             if (ImGui.GetIO().KeyShift)
             {
+                if (!db.CanModifyStoredPlan(plan))
+                {
+                    M3Snackbar.Show(Loc.T("Delete refused: plan is stale or its last write is uncertain"), severity: M3Severity.Error);
+                    return false;
+                }
                 db.ModifyPlan(plan, null);
                 return true;
             }
